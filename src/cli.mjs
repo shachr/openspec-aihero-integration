@@ -9,6 +9,7 @@ import { checkSpecCoverage } from "./check-spec-coverage.mjs";
 import { classifyAndSwitch, promoteToAihero } from "./classify-schema.mjs";
 import { promoteOnArchive } from "./archive-promote.mjs";
 import { runArchive } from "./archive.mjs";
+import { createChangeSet, checkAutoArchive } from "./changeset.mjs";
 
 function printHelp() {
   console.log(`openspec-aihero v${getCliVersion()}
@@ -32,6 +33,7 @@ Repo & change commands:
   classify-schema --promote <id> [--repo <dir>] [--reason <text>] [--json]
   archive-promote [--repo <dir>] --change <id> [--json]
   archive [--repo <dir>] --change <id> [--yes] [--json]
+  changeset create|check-archive [--repo <dir>] [--slug <slug>] [--changes a,b] [--replace-change <id>] [--json]
 `);
 }
 
@@ -52,6 +54,11 @@ function parseFlags(argv) {
     schema: "",
     reason: undefined,
     promote: "",
+    slug: "",
+    title: "",
+    changes: [],
+    replaceChange: "",
+    preset: "aihero",
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -70,6 +77,11 @@ function parseFlags(argv) {
     else if (a === "--change" && argv[i + 1]) opts.change = argv[++i];
     else if ((a === "--schema" || a === "--reason") && argv[i + 1] !== undefined) opts[a.slice(2)] = argv[++i];
     else if (a === "--promote" && argv[i + 1]) opts.promote = argv[++i];
+    else if (a === "--slug" && argv[i + 1]) opts.slug = argv[++i];
+    else if (a === "--title" && argv[i + 1]) opts.title = argv[++i];
+    else if (a === "--changes" && argv[i + 1]) opts.changes = argv[++i].split(",").map((s) => s.trim()).filter(Boolean);
+    else if (a === "--replace-change" && argv[i + 1]) opts.replaceChange = argv[++i];
+    else if (a === "--preset" && argv[i + 1]) opts.preset = argv[++i];
   }
   return opts;
 }
@@ -197,6 +209,27 @@ export function main(args) {
       if (res.ok) console.log("Archived change " + opts.change);
       else console.error("ARCHIVE ERROR (" + res.failedStep + "): " + res.error);
     }
+    process.exit(res.ok ? 0 : 1);
+  }
+
+  if (cmd === "changeset") {
+    const sub = args[1];
+    const csOpts = parseFlags(args.slice(2));
+    let res;
+    if (sub === "create") {
+      res = createChangeSet({
+        repoDir: csOpts.repo, slug: csOpts.slug, title: csOpts.title,
+        changes: csOpts.changes, replaceChange: csOpts.replaceChange, preset: csOpts.preset,
+      });
+    } else if (sub === "check-archive") {
+      res = checkAutoArchive({ repoDir: csOpts.repo });
+    } else {
+      console.error("Usage: openspec-aihero changeset <create|check-archive> [options]");
+      process.exit(2);
+    }
+    if (csOpts.json) console.log(JSON.stringify(res, null, 2));
+    else if (res.ok) console.log(JSON.stringify(res));
+    else console.error("CHANGESET ERROR: " + res.error);
     process.exit(res.ok ? 0 : 1);
   }
 

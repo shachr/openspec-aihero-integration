@@ -1,0 +1,138 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(__dirname, "..");
+const CLI_BIN = path.join(REPO_ROOT, "bin", "openspec-aihero.mjs");
+const OPENSPEC_BIN = path.join(REPO_ROOT, "node_modules", ".bin", "openspec");
+
+const DELTA = `# Spec Delta
+
+## Purpose
+Demo capability.
+
+## ADDED Requirements
+
+### Requirement: Works
+The system SHALL work.
+
+#### Scenario: Basic
+- **WHEN** invoked
+- **THEN** it works
+`;
+
+test("changeset create links x-change-set, replaces oversized change, passes openspec validate --strict, and auto-archives on final archive", () => {
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-08-"));
+  const home = path.join(sandbox, "home");
+  const xdg = path.join(sandbox, "xdg");
+  const target = path.join(sandbox, "target");
+  fs.mkdirSync(home, { recursive: true });
+  fs.mkdirSync(xdg, { recursive: true });
+  fs.mkdirSync(target, { recursive: true });
+  const env = { ...process.env, HOME: home, XDG_DATA_HOME: xdg };
+
+  try {
+    execFileSync(OPENSPEC_BIN, ["init", "--tools", "none", "--force"], { cwd: target, stdio: "pipe" });
+    execFileSync(process.execPath, [CLI_BIN, "install"], { env, stdio: "pipe" });
+    execFileSync(process.execPath, [CLI_BIN, "setup", "--target", target, "--path", REPO_ROOT, "--openspec-bin", OPENSPEC_BIN], { env, stdio: "pipe" });
+
+    // Verify preset lifecycle lists changeset-auto-archive on change.archive.completed
+    const lc = execFileSync(OPENSPEC_BIN, ["lifecycle", "actions"], { cwd: target, encoding: "utf8" });
+    assert.match(lc, /change\.archive\.completed/);
+    assert.match(lc, /changeset-auto-archive \(auto\)/);
+
+    execFileSync(OPENSPEC_BIN, ["new", "change", "mega"], { cwd: target, stdio: "pipe" });
+    const created = JSON.parse(
+      execFileSync(process.execPath, [CLI_BIN, "changeset", "create", "--repo", target, "--slug", "pay-v2", "--changes", "auth-s,bill-s", "--replace-change", "mega", "--json"], { encoding: "utf8" })
+    );
+    assert.equal(created.ok, true);
+    assert.equal(fs.existsSync(path.join(target, "openspec", "changes", "mega")), false);
+    assert.match(fs.readFileSync(path.join(target, "openspec", "changes", "auth-s", ".openspec.yaml"), "utf8"), /^x-change-set: pay-v2$/m);
+    const csDir = path.join(target, "openspec", "changesets", "pay-v2");
+    const csBefore = {
+      readme: fs.readFileSync(path.join(csDir, "README.md"), "utf8"),
+      json: fs.readFileSync(path.join(csDir, "changeset.json"), "utf8"),
+    };
+    assert.doesNotMatch(csBefore.readme, /status/i);
+    assert.deepEqual(Object.keys(JSON.parse(csBefore.json)).sort(), ["changes", "created", "slug", "title"]);
+    assert.equal("status" in created, false);
+    assert.equal("state" in created, false);
+
+    for (const id of ["auth-s", "bill-s"]) {
+      const d = path.join(target, "openspec", "changes", id);
+      fs.mkdirSync(path.join(d, "specs", id), { recursive: true });
+      fs.writeFileSync(path.join(d, "specs", id, "spec.md"), DELTA);
+      fs.mkdirSync(path.join(d, "tickets"), { recursive: true });
+      fs.writeFileSync(path.join(d, "tickets", "01-" + id + ".md"), "# 01: " + id + "\n\n**Blocked by:** None (can start immediately)\n\n**Status:** done\n\n- [x] Delivered\n");
+      execFileSync(OPENSPEC_BIN, ["validate", id, "--strict"], { cwd: target, stdio: "pipe" });
+    }
+
+    execFileSync(OPENSPEC_BIN, ["archive", "auth-s", "--yes"], { cwd: target, stdio: "pipe" });
+    const check1 = JSON.parse(execFileSync(process.execPath, [CLI_BIN, "changeset", "check-archive", "--repo", target, "--json"], { encoding: "utf8" }));
+    assert.equal(check1.archived.length, 0);
+
+    execFileSync(OPENSPEC_BIN, ["archive", "bill-s", "--yes"], { cwd: target, stdio: "pipe" });
+    const check2 = JSON.parse(execFileSync(process.execPath, [CLI_BIN, "changeset", "check-archive", "--repo", target, "--json"], { encoding: "utf8" }));
+    assert.equal(check2.archived.length, 1);
+    assert.ok(fs.existsSync(path.join(target, "openspec", "changesets", "archive", "pay-v2", "changeset.json")));
+    assert.equal(fs.existsSync(csDir), false);
+    const archivedCs = path.join(target, "openspec", "changesets", "archive", "pay-v2");
+    assert.equal(fs.readFileSync(path.join(archivedCs, "README.md"), "utf8"), csBefore.readme);
+    assert.equal(fs.readFileSync(path.join(archivedCs, "changeset.json"), "utf8"), csBefore.json);
+  } finally {
+    fs.rmSync(sandbox, { recursive: true, force: true });
+  }
+});
+
+test("terminal archive runs change-set completion only after a successful archive", (t) => {
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-08-archive-"));
+  t.after(() => fs.rmSync(sandbox, { recursive: true, force: true }));
+  const home = path.join(sandbox, "home");
+  const target = path.join(sandbox, "target");
+  fs.mkdirSync(home);
+  fs.mkdirSync(target);
+  const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, "config"), XDG_DATA_HOME: path.join(home, "data"), OPENSPEC_TELEMETRY: "0" };
+  const osRun = (...args) => execFileSync(OPENSPEC_BIN, args, { cwd: target, env, encoding: "utf8", stdio: "pipe" });
+  const cli = (...args) => {
+    try {
+      return { status: 0, data: JSON.parse(execFileSync(process.execPath, [CLI_BIN, ...args], { cwd: target, env, encoding: "utf8", stdio: "pipe" })) };
+    } catch (e) {
+      if (!e.stdout) throw e;
+      return { status: e.status ?? 1, data: JSON.parse(e.stdout.toString()) };
+    }
+  };
+  osRun("init", "--tools", "none", "--force");
+  assert.equal(cli("setup", "--target", target, "--path", REPO_ROOT, "--skip-doctor", "--json").status, 0);
+  assert.equal(cli("changeset", "create", "--repo", target, "--slug", "pair", "--changes", "first,second", "--json").status, 0);
+  for (const id of ["first", "second"]) {
+    const d = path.join(target, "openspec", "changes", id);
+    fs.writeFileSync(path.join(d, ".openspec.yaml"), fs.readFileSync(path.join(d, ".openspec.yaml"), "utf8") + "skip_specs: true\n");
+    fs.writeFileSync(path.join(d, "proposal.md"), "# Proposal\n\n## Why\nTest the terminal archive sequence for a change set.\n\n## What Changes\n\n- Test archive.\n");
+  }
+  const active = path.join(target, "openspec", "changesets", "pair");
+  const archived = path.join(target, "openspec", "changesets", "archive", "pair");
+
+  const first = cli("archive", "--repo", target, "--change", "first", "--yes", "--json");
+  assert.equal(first.status, 0, JSON.stringify(first.data));
+  assert.ok(fs.existsSync(active));
+
+  const fake = path.join(sandbox, "fail-openspec");
+  fs.writeFileSync(fake, "#!" + process.execPath + "\n" +
+    "if(process.argv[2]==='archive'){console.error('archive failed');process.exit(1);}\n" +
+    "const r=require('node:child_process').spawnSync(" + JSON.stringify(OPENSPEC_BIN) + ",process.argv.slice(2),{stdio:'inherit'});process.exit(r.status??1);\n", { mode: 0o755 });
+  const failed = cli("archive", "--repo", target, "--change", "second", "--yes", "--json", "--openspec-bin", fake);
+  assert.equal(failed.status, 1);
+  assert.deepEqual(failed.data.steps.map((s) => s.step), ["change.archive.before:archive-promote", "openspec archive"]);
+  assert.ok(fs.existsSync(active));
+
+  const second = cli("archive", "--repo", target, "--change", "second", "--yes", "--json");
+  assert.equal(second.status, 0, JSON.stringify(second.data));
+  assert.deepEqual(second.data.steps.map((s) => s.step), ["change.archive.before:archive-promote", "openspec archive", "change.archive.completed:changeset-auto-archive"]);
+  assert.equal(fs.existsSync(active), false);
+  assert.ok(fs.existsSync(path.join(archived, "changeset.json")));
+});

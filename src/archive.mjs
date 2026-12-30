@@ -9,6 +9,7 @@ import { checkSpecCoverage } from "./check-spec-coverage.mjs";
 import { checkGlossaryDelta } from "./glossary-delta.mjs";
 import { checkPurposeLength } from "./check-purpose.mjs";
 import { explainMetadataError } from "./metadata-error.mjs";
+import { checkAutoArchive } from "./changeset.mjs";
 
 
 function snapshotTree(dir, snap) {
@@ -70,6 +71,18 @@ const actions = {
     if (!result.ok) return { ok: false, error: result.error, result };
     return { ok: true, result, message: "Promoted " + result.promotedAdrs.length + " ADR(s), skipped " + result.skippedAdrs.length + ", merged " + result.mergedTerms.length + " term(s)." };
   },
+};
+
+actions["changeset-auto-archive"] = (root) => {
+  const result = checkAutoArchive({ repoDir: root });
+  if (!result.ok) return { ok: false, error: result.error || "Change-set archive check failed.", result };
+  return {
+    ok: true,
+    result,
+    message: result.archived.length
+      ? "Archived change set(s): " + result.archived.map((c) => c.slug).join(", ")
+      : "No completed change sets to archive.",
+  };
 };
 
 export function registerArchiveAction(id, action) {
