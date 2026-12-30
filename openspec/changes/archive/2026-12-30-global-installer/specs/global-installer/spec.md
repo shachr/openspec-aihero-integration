@@ -58,3 +58,10 @@ On Windows, the home directory SHALL come from `USERPROFILE`, and the data direc
 #### Scenario: Simulated Windows directories and CRLF checkout
 - **WHEN** path logic runs with `platform=win32` and a checkout uses CRLF line endings
 - **THEN** the data directory is under LOCALAPPDATA and integrity hashes match the LF content
+
+### Requirement: Windows command resolver lives in the global installer
+On Windows, the shared command resolver SHALL locate the JavaScript entry of `openspec` from local and PATH directories and run it with Node. Every caller SHALL use child-process options with `shell: false`.
+
+#### Scenario: Windows command resolution avoids a shell
+- **WHEN** a command is resolved and executed through the shared helper
+- **THEN** the child process is started with an argument array and `shell: false`

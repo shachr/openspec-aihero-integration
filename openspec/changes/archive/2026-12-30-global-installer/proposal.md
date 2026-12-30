@@ -15,6 +15,8 @@ Copying AI Hero skills and helper scripts into every target repository causes ve
 - Require vendored AI Hero skills and OpenSpec-managed `openspec-*` skills to remain unchanged; only this project's CLI, preset, and schema carry overrides.
 - Add `openspec-aihero doctor --global` to run only machine-level checks.
 
+- Resolve Windows `openspec` commands to the underlying JavaScript entry so every caller can run them with an argument array and `shell: false`.
+
 ## Capabilities
 
 ### New Capabilities

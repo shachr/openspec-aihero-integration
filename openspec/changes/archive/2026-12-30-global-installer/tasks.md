@@ -16,3 +16,7 @@
 
 - [x] 3.1 Resolve USERPROFILE and LOCALAPPDATA on Windows and normalize integrity hashes across CRLF
 - [x] 3.2 Add simulated Windows path tests and a CRLF checkout integrity test
+
+## 4. Windows Process Invocation
+
+- [x] 4.1 Move this slice's Windows process invocation into this slice and run the tests

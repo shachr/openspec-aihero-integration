@@ -5,21 +5,40 @@ export function toPosixPath(value) {
   return String(value).replace(/\\/g, "/");
 }
 
-export function resolveCommand(command, platform = process.platform) {
+function openspecJsFrom(dir) {
+  const candidates = [
+    path.join(dir, "node_modules", "@fission-ai", "openspec", "bin", "openspec.js"),
+    path.join(dir, "..", "@fission-ai", "openspec", "bin", "openspec.js"),
+    path.join(dir, "..", "openspec", "bin", "openspec.js"),
+  ];
+  return candidates.find((candidate) => fs.existsSync(candidate)) || null;
+}
+
+export function resolveCommand(command, platform = process.platform, env = process.env) {
   if (platform !== "win32") return { command, prefixArgs: [] };
   const base = path.win32.basename(command).replace(/\.(cmd|exe|bat)$/i, "").toLowerCase();
   if (base !== "openspec" && base !== "npm") return { command, prefixArgs: [] };
-  const candidates = [];
+  if (base === "npm") {
+    const npmCli = path.win32.join(path.win32.dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js");
+    if (fs.existsSync(npmCli)) return { command: process.execPath, prefixArgs: [npmCli] };
+    return { command, prefixArgs: [] };
+  }
+  if (command.toLowerCase().endsWith(".js") && fs.existsSync(command)) {
+    return { command: process.execPath, prefixArgs: [command] };
+  }
+  const dirs = [];
   if (path.win32.isAbsolute(command) || command.includes("\\") || command.includes("/")) {
-    const dir = path.win32.dirname(command);
-    candidates.push(path.win32.join(dir, "..", "@fission-ai", "openspec", "bin", "openspec.js"));
-    candidates.push(path.win32.join(dir, "node_modules", "@fission-ai", "openspec", "bin", "openspec.js"));
+    dirs.push(path.win32.dirname(command));
+  } else {
+    for (const dir of String(env.PATH || env.Path || "").split(path.win32.delimiter)) {
+      if (dir) dirs.push(dir);
+    }
   }
-  for (const candidate of candidates) {
-    if (fs.existsSync(candidate)) return { command: process.execPath, prefixArgs: [candidate] };
+  for (const dir of dirs) {
+    const js = openspecJsFrom(dir);
+    if (js) return { command: process.execPath, prefixArgs: [js] };
   }
-  const cmd = command.toLowerCase().endsWith(".cmd") ? command : command + ".cmd";
-  return { command: cmd, prefixArgs: [], windowsCmd: true };
+  return { command, prefixArgs: [] };
 }
 
 export function spawnOptions(extra = {}) {
