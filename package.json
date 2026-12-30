@@ -1,0 +1,15 @@
+{
+  "name": "openspec-aihero-integration",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "OpenSpec + AI Hero (mattpocock/skills) integration: custom schemas, lifecycle triggers, scripts, setup skill, and deterministic evals",
+  "scripts": {
+    "test": "node --test evals/**/*.test.mjs",
+    "evals": "node --test evals/**/*.test.mjs",
+    "openspec:validate": "openspec validate --all --strict"
+  },
+  "devDependencies": {
+    "@fission-ai/openspec": "^2.5.0"
+  }
+}
