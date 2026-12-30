@@ -21,7 +21,18 @@ function mkEnv() {
   fs.mkdirSync(target, { recursive: true });
   execFileSync(OPENSPEC_BIN, ["init", "--tools", "none", "--force"], { cwd: target, stdio: "pipe" });
   const env = { ...process.env, HOME: home, XDG_DATA_HOME: xdg };
+  installOpenSpecWorkflows(home);
   return { sandbox, home, xdg, target, env };
+}
+
+function installOpenSpecWorkflows(home) {
+  for (const base of [".claude/skills", ".agents/skills"]) {
+    for (const d of ["openspec-propose","openspec-explore","openspec-apply-change","openspec-update-change","openspec-sync-specs","openspec-archive-change","openspec-verify-change"]) {
+      const dir = path.join(home, base, d);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, "SKILL.md"), "# " + d + "\n");
+    }
+  }
 }
 
 function runCli(args, env, cwd = REPO_ROOT) {
@@ -161,7 +172,7 @@ test("setup leaves installed openspec-* skills untouched in a fixture repository
     assert.ok(Object.keys(before).some((p) => p.startsWith(home)));
     assert.equal(runCli(["install"], env).status, 0);
     for (let i = 0; i < 2; i++) {
-      const res = runCli(["setup", "--target", target, "--path", REPO_ROOT, "--force", "--openspec-bin", OPENSPEC_BIN, "--json"], env);
+      const res = runCli(["setup", "--target", target, "--path", REPO_ROOT, "--force", "--skip-doctor", "--openspec-bin", OPENSPEC_BIN, "--json"], env);
       assert.equal(res.status, 0, res.stdout + res.stderr);
       assert.deepEqual(collect(), before);
     }

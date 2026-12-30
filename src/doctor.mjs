@@ -6,6 +6,7 @@ import { getCliVersion, readManifest, sha256File } from "./installer.mjs";
 import { PINNED_UPSTREAM_COMMIT } from "./upstream-pin.mjs";
 import { resolveCommand, spawnOptions } from "./platform.mjs";
 import { checkTrackerConfig, checkAgentPointers } from "./doctor-repo.mjs";
+import { checkOpenSpecWorkflows } from "./verify-workflow.mjs";
 
 export function compareSemver(a, b) {
   const pa = a.replace(/^v/, "").split(".").map((n) => Number.parseInt(n, 10) || 0);
@@ -162,6 +163,12 @@ export function runDoctor({ repoDir = process.cwd(), openspecBin = "", global = 
   if (!global && fs.existsSync(path.join(resolvedRepo, "openspec"))) {
     checks.push(checkTrackerConfig(resolvedRepo));
     checks.push(checkAgentPointers(resolvedRepo));
+  }
+
+  if (global) {
+    checks.push(...checkOpenSpecWorkflows(resolvedRepo, { global: true }));
+  } else if (fs.existsSync(path.join(resolvedRepo, "openspec")) || fs.existsSync(path.join(resolvedRepo, ".git"))) {
+    checks.push(...checkOpenSpecWorkflows(resolvedRepo));
   }
 
   const ok = checks.every((c) => c.passed);
