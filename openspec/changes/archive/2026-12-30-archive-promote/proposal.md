@@ -17,6 +17,8 @@ Accepted unnumbered ADRs and `glossary-delta.md` inside `openspec/changes/<id>/`
 
 - Make `openspec-aihero archive` all-or-nothing: snapshot the ADRs and `GLOSSARY.md` that archive-promote touches and restore them if `openspec archive` fails or aborts.
 
+- Run `check-spec-coverage` in the auto `change.apply.before` preflight and in the archive preflight for aihero changes.
+
 ## Capabilities
 
 ### New Capabilities

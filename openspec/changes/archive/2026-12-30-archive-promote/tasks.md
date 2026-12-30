@@ -21,3 +21,8 @@
 
 - [x] 4.1 Snapshot and restore promotion paths when archive fails
 - [x] 4.2 Test restoration after a failing delta merge
+
+## 5. Spec Coverage Preflight
+
+- [x] 5.1 Include check-spec-coverage in the apply.before preflight instructions
+- [x] 5.2 Make archive preflight fail when aihero spec coverage fails, and test it

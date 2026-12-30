@@ -102,6 +102,7 @@ function archiveFixture(t) {
   fs.mkdirSync(path.join(dir, "adrs"));
   fs.writeFileSync(path.join(dir, "adrs", "use-health.md"), "# Use health checks\n\nStatus: Accepted\n");
   fs.writeFileSync(path.join(dir, "glossary-delta.md"), "### Health\n\nService availability.\n");
+  fs.writeFileSync(path.join(dir, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n- ### Requirement: Health endpoint\n");
   return { sandbox, target, dir, ticket, env, cli, osRun };
 }
 
@@ -167,6 +168,7 @@ test("preset delivers the auto change.apply.before preflight with check-layout a
   assert.match(out, /apply-preflight/);
   assert.match(out, /openspec-aihero check-layout --repo \. --change <change-id>/);
   assert.match(out, /classify-schema --check-fit/);
+  assert.match(out, /check-spec-coverage --repo \. --change <change-id>/);
   assert.match(out, /"mode": "auto"/);
 
   const dir = f.dir;
@@ -194,6 +196,7 @@ test("archive restores promoted ADRs and glossary when the delta merge fails", (
   const glossary = path.join(f.target, "GLOSSARY.md");
   fs.writeFileSync(glossary, "# Glossary\n\n### Existing\n\nOriginal term.\n");
   fs.writeFileSync(path.join(f.dir, "glossary-delta.md"), "### Added\n\nNew term.\n");
+  fs.writeFileSync(path.join(f.dir, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n- ### Requirement: Missing\n");
   const spec = path.join(f.dir, "specs", "health", "spec.md");
   fs.writeFileSync(spec, "# Spec Delta\n\n## Purpose\nHealth.\n\n## MODIFIED Requirements\n\n### Requirement: Missing\nThe service SHALL change.\n\n#### Scenario: Changed\n- **WHEN** called\n- **THEN** changed\n");
   const beforeGlossary = fs.readFileSync(glossary, "utf8");
@@ -209,4 +212,14 @@ test("archive restores promoted ADRs and glossary when the delta merge fails", (
   assert.equal(fs.readFileSync(glossary, "utf8"), beforeGlossary);
   const afterDocs = fs.existsSync(docsAdr) ? fs.readdirSync(docsAdr).sort() : null;
   assert.deepEqual(afterDocs, beforeDocs);
+});
+
+test("archive preflight refuses missing spec coverage before promoting", (t) => {
+  const f = archiveFixture(t);
+  fs.writeFileSync(path.join(f.dir, "design.md"), "# Spec\n> Source: grilling-context.md\n");
+  const out = f.cli("archive", "--repo", f.target, "--change", "finish-me", "--yes", "--json");
+  assert.equal(out.status, 1, out.stdout + out.stderr);
+  assert.match(out.stdout + out.stderr, /Spec coverage check failed/);
+  assert.ok(fs.existsSync(f.dir));
+  assert.equal(fs.existsSync(path.join(f.target, "docs", "adr")), false);
 });

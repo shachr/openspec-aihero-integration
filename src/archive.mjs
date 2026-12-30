@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { PACKAGE_ROOT } from "./paths.mjs";
 import { promoteOnArchive } from "./archive-promote.mjs";
 import { auditChangeLayout } from "./check-layout.mjs";
+import { checkSpecCoverage } from "./check-spec-coverage.mjs";
 
 
 function snapshotTree(dir, snap) {
@@ -135,6 +136,9 @@ export function runArchive({ repo = process.cwd(), change = "", yes = false, ope
 
     const layout = auditChangeLayout(root, change);
     if (!layout.ok) return fail("Layout check failed for '" + change + "'; nothing was changed. " + layout.errors.join(" "));
+
+    const coverage = checkSpecCoverage({ repoDir: root, changeId: change });
+    if (!coverage.ok) return fail("Spec coverage check failed for '" + change + "'; nothing was changed. " + coverage.errors.join(" "));
 
     const remaining = apply.progress?.remaining || 0;
     if (remaining > 0 && !yes) {

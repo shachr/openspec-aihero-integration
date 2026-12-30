@@ -18,6 +18,9 @@ lifecycle:
         Then run:
         openspec-aihero classify-schema --check-fit --change <change-id>
         If it fails, run `openspec-aihero classify-schema --promote <change-id>` and resume at grilling.
+        For an aihero change, also run:
+        openspec-aihero check-spec-coverage --repo . --change <change-id>
+        If it fails, update the ## OpenSpec coverage section in design.md and rerun it before implementing.
     archive-promote:
       title: Promote accepted ADRs and glossary delta to root
       description: Numbers and moves accepted unnumbered ADRs from openspec/changes/<id>/adrs/ into docs/adr/ and merges glossary-delta.md into root GLOSSARY.md.
