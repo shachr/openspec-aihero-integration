@@ -108,3 +108,25 @@ test("split fails clearly outside a git repository", (t) => {
   assert.match(out.stdout + out.stderr, /not a git repository|git is unavailable/);
   assert.equal(fs.existsSync(path.join(tmp, "openspec", "changes", "src", "proposal.md")), true);
 });
+
+test("changeset update validates every operation before writing or committing", (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-09-validate-"));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  assert.equal(runCli(["changeset", "create", "--repo", tmp, "--slug", "dyn", "--changes", "a,b"]).status, 0);
+  initGit(tmp);
+  const beforeJson = fs.readFileSync(path.join(tmp, "openspec", "changesets", "dyn", "changeset.json"), "utf8");
+  const beforeHead = git(tmp, "rev-parse", "HEAD");
+  const beforeStatus = git(tmp, "status", "--short");
+
+  const badReorder = runCli(["changeset", "update", "--repo", tmp, "--slug", "dyn", "--add", "c", "--reorder", "missing", "--json"]);
+  assert.equal(badReorder.status, 1);
+  assert.equal(fs.existsSync(path.join(tmp, "openspec", "changes", "c")), false);
+  assert.equal(fs.readFileSync(path.join(tmp, "openspec", "changesets", "dyn", "changeset.json"), "utf8"), beforeJson);
+
+  const badSplit = runCli(["changeset", "update", "--repo", tmp, "--slug", "dyn", "--add", "d", "--split", "missing:x1,x2", "--json"]);
+  assert.equal(badSplit.status, 1);
+  assert.equal(fs.existsSync(path.join(tmp, "openspec", "changes", "d")), false);
+  assert.equal(fs.readFileSync(path.join(tmp, "openspec", "changesets", "dyn", "changeset.json"), "utf8"), beforeJson);
+  assert.equal(git(tmp, "rev-parse", "HEAD"), beforeHead);
+  assert.equal(git(tmp, "status", "--short"), beforeStatus);
+});

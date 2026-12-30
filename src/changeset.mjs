@@ -309,6 +309,26 @@ export function updateChangeSet({ repoDir, slug, add = [], remove = [], reorder 
   const data = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
   let members = [...(data.changes || [])];
 
+  let planned = [...members];
+  for (const id of add) {
+    if (!planned.includes(id)) planned.push(id);
+  }
+  for (const id of remove) planned = planned.filter((m) => m !== id);
+  if (split && split.target) {
+    if (!Array.isArray(split.into) || split.into.length < 2) {
+      return { ok: false, error: "Cannot split '" + split.target + "': provide at least two replacement change ids. Nothing was changed." };
+    }
+    const idx = planned.indexOf(split.target);
+    if (idx === -1) return { ok: false, error: "Cannot split '" + split.target + "': not a member of '" + slug + "'. Nothing was changed." };
+    planned.splice(idx, 1, ...split.into);
+  }
+  if (reorder.length > 0) {
+    if ([...planned].sort().join(",") !== [...reorder].sort().join(",")) {
+      return { ok: false, error: "Reorder list must contain the exact same member changes: [" + planned.join(", ") + "]. Nothing was changed." };
+    }
+    planned = [...reorder];
+  }
+
   for (const id of add) {
     if (!members.includes(id)) members.push(id);
     setChangeSetField(root, id, slug, preset);

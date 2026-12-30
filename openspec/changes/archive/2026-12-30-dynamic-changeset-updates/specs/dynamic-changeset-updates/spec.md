@@ -23,3 +23,10 @@ Keeps active change sets editable (add, remove, reorder, split) via `openspec-ai
 #### Scenario: Split outside git
 - **WHEN** split runs where git is unavailable or the directory is not a git repository
 - **THEN** the command exits non-zero with a clear error and leaves the source folder in place
+
+### Requirement: Change set update validates before writing
+`openspec-aihero changeset update` SHALL validate every requested add, remove, split, and reorder before writing files or creating commits. A bad combined update SHALL change nothing.
+
+#### Scenario: Bad reorder after an add
+- **WHEN** an update adds a change and also requests an invalid reorder or split
+- **THEN** the command exits non-zero, creates no files or commits, and leaves the change set unchanged

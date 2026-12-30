@@ -14,6 +14,8 @@ Active change sets evolve as individual proposals are written. `openspec-aihero 
 
 - On split, preserve the source change folder in a git commit, remove it only after that commit, and record its path and full commit sha in the change set README as a historical origin that is not an active artifact. Split stages only the paths it touches and fails clearly when git is unavailable.
 
+- Validate every requested add, remove, split, and reorder before writing, so a bad combined update changes nothing and makes no commits.
+
 ## Capabilities
 
 ### New Capabilities

@@ -15,3 +15,8 @@
 - [x] 3.1 Commit the source change as-is, then remove it and record the origin reference in the change set README
 - [x] 3.2 Stage only split paths and fail clearly when git is unavailable
 - [x] 3.3 Add behavioral tests for both commits, git show of the original proposal, and the non-git failure
+
+## 4. Validate Updates Before Writing
+
+- [x] 4.1 Validate add, remove, split, and reorder before any write or commit
+- [x] 4.2 Test that a bad combined update changes nothing
