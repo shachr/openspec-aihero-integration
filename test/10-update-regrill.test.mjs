@@ -11,6 +11,16 @@ const REPO_ROOT = path.resolve(__dirname, "..");
 const CLI_BIN = path.join(REPO_ROOT, "bin", "openspec-aihero.mjs");
 const OPENSPEC_BIN = path.join(REPO_ROOT, "node_modules", ".bin", "openspec");
 
+function installOpenSpecWorkflows(home) {
+  for (const base of [".claude/skills", ".agents/skills"]) {
+    for (const d of ["openspec-propose","openspec-explore","openspec-apply-change","openspec-update-change","openspec-sync-specs","openspec-archive-change","openspec-verify-change"]) {
+      const dir = path.join(home, base, d);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, "SKILL.md"), "# " + d + "\n");
+    }
+  }
+}
+
 const GRILLING = "# Grilling\n\n## API Shape & SLA\nGET /health 200 OK, p99 < 50ms.\n\n## Event Shape\nN/A — confirmed with user: none.\n\n## DB Schema & Rollout/Migration\nN/A — confirmed with user: stateless.\n";
 const DELTA = "# Spec Delta\n\n## Purpose\nHealth.\n\n## ADDED Requirements\n\n### Requirement: Health\nThe system SHALL return 200.\n\n#### Scenario: Ok\n- **WHEN** called\n- **THEN** 200\n";
 
@@ -29,6 +39,7 @@ test("update-regrill augments grilling-context.md, deletes stale spec.md, and ma
   const xdg = path.join(sandbox, "xdg");
   const target = path.join(sandbox, "target");
   fs.mkdirSync(home, { recursive: true });
+  installOpenSpecWorkflows(home);
   fs.mkdirSync(xdg, { recursive: true });
   fs.mkdirSync(target, { recursive: true });
   const env = { ...process.env, HOME: home, XDG_DATA_HOME: xdg };
@@ -73,6 +84,7 @@ function setupTicketChange() {
   const xdg = path.join(sandbox, "xdg");
   const target = path.join(sandbox, "target");
   for (const d of [home, xdg, target]) fs.mkdirSync(d, { recursive: true });
+  installOpenSpecWorkflows(home);
   const env = { ...process.env, HOME: home, XDG_DATA_HOME: xdg };
   execFileSync(OPENSPEC_BIN, ["init", "--tools", "none", "--force"], { cwd: target, stdio: "pipe" });
   execFileSync(process.execPath, [CLI_BIN, "install"], { env, stdio: "pipe" });
