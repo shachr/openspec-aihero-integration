@@ -9,7 +9,7 @@ import { checkSpecCoverage } from "./check-spec-coverage.mjs";
 import { checkGlossaryDelta } from "./glossary-delta.mjs";
 import { checkPurposeLength } from "./check-purpose.mjs";
 import { explainMetadataError } from "./metadata-error.mjs";
-import { checkAutoArchive } from "./changeset.mjs";
+import { checkAutoArchive, changeSetProgress } from "./changeset.mjs";
 
 
 function snapshotTree(dir, snap) {
@@ -73,7 +73,7 @@ const actions = {
   },
 };
 
-actions["changeset-auto-archive"] = (root) => {
+const changeSetArchiveAction = (root) => {
   const result = checkAutoArchive({ repoDir: root });
   if (!result.ok) return { ok: false, error: result.error || "Change-set archive check failed.", result };
   return {
@@ -84,6 +84,9 @@ actions["changeset-auto-archive"] = (root) => {
       : "No completed change sets to archive.",
   };
 };
+
+actions["changeset-auto-archive"] = changeSetArchiveAction;
+actions["changeset-check-archive"] = changeSetArchiveAction;
 
 export function registerArchiveAction(id, action) {
   actions[id] = action;
@@ -220,7 +223,13 @@ export function runArchive({ repo = process.cwd(), change = "", yes = false, ope
     promotionSnapshot = null;
     const completedError = execute(completed, "change.archive.completed");
     if (completedError) return fail(completedError, { archived: true });
-    return { ok: true, change, archived: true, steps };
+    stage = "change-set progress";
+    const progress = changeSetProgress({ repoDir: root, changeId: change });
+    if (progress) {
+      steps.push({ step: stage, ok: true, message: "Change set '" + progress.slug + "': " + progress.message });
+      if (progress.warning) steps.push({ step: stage, ok: true, warning: true, message: "Warning: " + progress.warning });
+    }
+    return { ok: true, change, archived: true, steps, ...(progress ? { changeSet: progress } : {}) };
   } catch (err) {
     if (promotionSnapshot) {
       try {

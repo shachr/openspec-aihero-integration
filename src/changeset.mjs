@@ -112,3 +112,100 @@ export function checkAutoArchive({ repoDir }) {
   }
   return { ok: true, archived, stillActive };
 }
+
+function readMeta(dir) {
+  const meta = path.join(dir, ".openspec.yaml");
+  return fs.existsSync(meta) ? fs.readFileSync(meta, "utf8") : "";
+}
+
+function archivedChangeDir(root, changeId) {
+  const archiveRoot = path.join(root, "openspec", "changes", "archive");
+  if (!fs.existsSync(archiveRoot)) return null;
+  const name = fs.readdirSync(archiveRoot).find((entry) => entry === changeId || entry.endsWith("-" + changeId));
+  return name ? path.join(archiveRoot, name) : null;
+}
+
+function changeSetOf(root, changeId) {
+  const active = path.join(root, "openspec", "changes", changeId);
+  const dir = fs.existsSync(active) ? active : archivedChangeDir(root, changeId);
+  if (!dir) return null;
+  const m = readMeta(dir).match(/^x-change-set:\s*["']?([^"'\n]+)["']?/m);
+  return m ? m[1].trim() : null;
+}
+
+function findSet(root, slug) {
+  for (const base of [path.join(root, "openspec", "changesets", slug), path.join(root, "openspec", "changesets", "archive", slug)]) {
+    const json = path.join(base, "changeset.json");
+    if (fs.existsSync(json)) return JSON.parse(fs.readFileSync(json, "utf8"));
+  }
+  return null;
+}
+
+function trackedFiles(dir) {
+  const tickets = path.join(dir, "tickets");
+  if (fs.existsSync(tickets)) {
+    const files = fs.readdirSync(tickets).filter((f) => f.endsWith(".md")).map((f) => path.join(tickets, f));
+    if (files.length) return files;
+  }
+  const tasks = path.join(dir, "tasks.md");
+  return fs.existsSync(tasks) ? [tasks] : [];
+}
+
+function memberDone(root, changeId) {
+  if (isChangeArchived(root, changeId)) return true;
+  const dir = path.join(root, "openspec", "changes", changeId);
+  if (!fs.existsSync(dir)) return false;
+  const files = trackedFiles(dir);
+  if (!files.length) return false;
+  let boxes = 0;
+  for (const f of files) {
+    for (const line of fs.readFileSync(f, "utf8").split(/\r?\n/)) {
+      const m = line.match(/^\s*[-*]\s+\[([ xX])\]/);
+      if (!m) continue;
+      boxes++;
+      if (m[1] === " ") return false;
+    }
+  }
+  return boxes > 0;
+}
+
+export function checkChangeSetOrder({ repoDir, changeId }) {
+  const root = path.resolve(repoDir);
+  if (!changeId) return { ok: false, error: "A change id is required" };
+  const slug = changeSetOf(root, changeId);
+  if (!slug) return { ok: true, skipped: true, change: changeId, message: "Change '" + changeId + "' is not in a change set; order check skipped." };
+  const set = findSet(root, slug);
+  if (!set) return { ok: false, error: "Change set '" + slug + "' linked from '" + changeId + "' was not found." };
+  const members = set.changes || [];
+  const index = members.indexOf(changeId);
+  const blockers = index > 0 ? members.slice(0, index).filter((id) => !memberDone(root, id)) : [];
+  if (blockers.length) {
+    return { ok: false, change: changeId, slug, blockers, error: "Change '" + changeId + "' is blocked by earlier change-set member '" + blockers[0] + "' in '" + slug + "', which is not done. Finish " + blockers.join(", ") + " first." };
+  }
+  return { ok: true, change: changeId, slug, blockers: [], message: "Change '" + changeId + "' is not blocked by earlier members of change set '" + slug + "'." };
+}
+
+export function changeSetProgress({ repoDir, changeId }) {
+  const root = path.resolve(repoDir);
+  const slug = changeSetOf(root, changeId);
+  if (!slug) return null;
+  const set = findSet(root, slug);
+  if (!set) return null;
+  const members = set.changes || [];
+  const archived = members.filter((id) => isChangeArchived(root, id));
+  const index = members.indexOf(changeId);
+  const earlierOpen = index > 0 ? members.slice(0, index).filter((id) => !isChangeArchived(root, id)) : [];
+  const result = checkAutoArchive({ repoDir: root });
+  const setArchived = result.archived.some((c) => c.slug === slug) || (!fs.existsSync(path.join(root, "openspec", "changesets", slug)) && fs.existsSync(path.join(root, "openspec", "changesets", "archive", slug)));
+  const next = members.find((id) => !isChangeArchived(root, id)) || null;
+  return {
+    slug,
+    archived: archived.length,
+    total: members.length,
+    next,
+    setArchived,
+    outOfOrder: earlierOpen,
+    message: archived.length + " of " + members.length + " archived" + (next ? "; next: " + next : "; change set '" + slug + "' archived"),
+    warning: earlierOpen.length ? "Change '" + changeId + "' was archived before earlier change-set member '" + earlierOpen[0] + "'." : "",
+  };
+}

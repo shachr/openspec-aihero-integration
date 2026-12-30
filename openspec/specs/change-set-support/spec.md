@@ -30,3 +30,21 @@ After `openspec archive` succeeds, `openspec-aihero archive` SHALL run the AI He
 #### Scenario: OpenSpec archive fails
 - **WHEN** `openspec archive` fails inside the wrapper
 - **THEN** `changeset check-archive` does not run
+
+### Requirement: Change sets work through project lifecycle for every schema
+The aihero preset SHALL NOT declare the change-set archive trigger. Setup SHALL merge a project-level lifecycle into openspec/config.yaml idempotently, without duplicating preset action ids. That lifecycle SHALL check change-set archiving after archive, and SHALL block apply while an earlier change-set member is not done. A member is done when all its tracked tickets or tasks are ticked, or it is archived. The failure SHALL name the blocking member.
+
+#### Scenario: Setup writes the project lifecycle once
+- **WHEN** setup runs twice in a repository
+- **THEN** openspec/config.yaml contains one lifecycle block with the change-set archive check and the apply order check, and lifecycle actions resolve without duplicate action ids
+
+#### Scenario: Apply order names the blocking member
+- **WHEN** a change belongs to a change set and an earlier member is not done
+- **THEN** changeset check-order exits non-zero and names that earlier member
+
+### Requirement: Terminal archive reports change-set progress for every schema
+openspec-aihero archive SHALL, after archiving a change that belongs to a change set, report progress such as the number archived of the total and the next member, archive the set when the last member is archived, and warn without blocking when the member is archived before an earlier member.
+
+#### Scenario: Archive reports progress and warns on out-of-order archive
+- **WHEN** a later member of a change set is archived before an earlier member
+- **THEN** archive succeeds, reports how many members are archived and the next member, and warns that the member was archived out of order

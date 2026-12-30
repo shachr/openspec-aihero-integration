@@ -16,6 +16,10 @@ Oversized proposals bundling multiple independently shippable capabilities shoul
 
 - Keep the terminal archive fixture valid when archive preflight checks spec coverage, by writing `design.md` with an empty coverage section for changes that skip specs.
 
+- Make change sets schema-independent: remove the changeset-auto-archive trigger from presets/aihero.yaml, and have setup write a project-level lifecycle block in openspec/config.yaml with a change.archive.completed change-set archive check and a change.apply.before order check that blocks apply when an earlier member is not done.
+- Make setup merge that lifecycle idempotently, without duplicate action ids versus the presets.
+- Make openspec-aihero archive change-set aware regardless of schema: report progress after archiving, archive the set when the last member is archived, and warn without blocking when a member is archived out of order.
+
 ## Capabilities
 
 ### New Capabilities

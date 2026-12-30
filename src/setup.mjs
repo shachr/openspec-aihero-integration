@@ -132,6 +132,60 @@ export function runSetup({
   }
   actions.push("Linked preset(s) " + useList + " in openspec/config.yaml");
 
+  // Project-level change-set lifecycle, combined by OpenSpec with every preset.
+  {
+    const doc = parseDocument(fs.readFileSync(configPath, "utf8"));
+    if (doc.errors.length) return { ok: false, errors: ["Cannot parse " + configPath + ": " + doc.errors[0].message], actions };
+    let lifecycle = doc.get("lifecycle");
+    if (!lifecycle) {
+      doc.set("lifecycle", doc.createNode({}));
+      lifecycle = doc.get("lifecycle");
+    }
+    if (!lifecycle.get("actions")) lifecycle.set("actions", doc.createNode({}));
+    if (!lifecycle.get("triggers")) lifecycle.set("triggers", doc.createNode([]));
+    const actionsNode = lifecycle.get("actions");
+    const triggersNode = lifecycle.get("triggers");
+    const wanted = {
+      "changeset-check-archive": {
+        title: "Archive completed change sets",
+        description: "Moves a change set to openspec/changesets/archive/<slug> when all of its member changes are archived, regardless of schema.",
+        instructions: "Requires openspec-aihero CLI >= 0.1.0 (if missing, run openspec-aihero doctor).\nAfter archiving a change, run:\nopenspec-aihero changeset check-archive --repo .\nIf a change set moved to openspec/changesets/archive/<slug>, report that to the user.",
+      },
+      "changeset-apply-order": {
+        title: "Block apply until earlier change-set members are done",
+        description: "Blocks apply when the change belongs to a change set and an earlier member in the set order is not done.",
+        instructions: "Requires openspec-aihero CLI >= 0.1.0 (if missing, run openspec-aihero doctor).\nBefore implementing a change that has x-change-set, run:\nopenspec-aihero changeset check-order --repo . --change <change-id>\nIf it fails, stop. Do not start implementation until the earlier member it names is done (all tracked tickets or tasks ticked, or the member archived).",
+      },
+    };
+    let added = false;
+    for (const [id, value] of Object.entries(wanted)) {
+      if (!actionsNode.has(id)) {
+        actionsNode.set(id, doc.createNode(value));
+        added = true;
+      }
+    }
+    const triggers = [
+      { on: "change.archive.completed", action: "changeset-check-archive", mode: "auto" },
+      { on: "change.apply.before", action: "changeset-apply-order", mode: "auto" },
+    ];
+    for (const trigger of triggers) {
+      const exists = triggersNode.items.some((item) => {
+        const v = item && typeof item.toJSON === "function" ? item.toJSON() : item;
+        return v && v.on === trigger.on && v.action === trigger.action;
+      });
+      if (!exists) {
+        triggersNode.add(doc.createNode(trigger));
+        added = true;
+      }
+    }
+    if (added) {
+      fs.writeFileSync(configPath, String(doc), "utf8");
+      actions.push("Wrote project lifecycle for schema-independent change sets in openspec/config.yaml");
+    } else {
+      actions.push("Project lifecycle for change sets already present in openspec/config.yaml");
+    }
+  }
+
   // 5. Enable missing OpenSpec workflows before doctor checks them
   const workflows = enableMissingWorkflows({ repoDir: root, openspecBin });
   for (const m of workflows.messages) actions.push(m);

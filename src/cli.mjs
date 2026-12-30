@@ -9,7 +9,7 @@ import { checkSpecCoverage } from "./check-spec-coverage.mjs";
 import { classifyAndSwitch, promoteToAihero } from "./classify-schema.mjs";
 import { promoteOnArchive } from "./archive-promote.mjs";
 import { runArchive } from "./archive.mjs";
-import { createChangeSet, checkAutoArchive } from "./changeset.mjs";
+import { createChangeSet, checkAutoArchive, checkChangeSetOrder } from "./changeset.mjs";
 
 function printHelp() {
   console.log(`openspec-aihero v${getCliVersion()}
@@ -223,12 +223,18 @@ export function main(args) {
       });
     } else if (sub === "check-archive") {
       res = checkAutoArchive({ repoDir: csOpts.repo });
+    } else if (sub === "check-order") {
+      if (!csOpts.change) { console.error("Missing --change <id>"); process.exit(2); }
+      res = checkChangeSetOrder({ repoDir: csOpts.repo, changeId: csOpts.change });
     } else {
-      console.error("Usage: openspec-aihero changeset <create|check-archive> [options]");
+      console.error("Usage: openspec-aihero changeset <create|update|check-archive|check-order> [options]");
       process.exit(2);
     }
     if (csOpts.json) console.log(JSON.stringify(res, null, 2));
-    else if (res.ok) console.log(JSON.stringify(res));
+    else if (res.ok) {
+      if (sub === "check-order") console.log(res.message);
+      else console.log(JSON.stringify(res));
+    }
     else console.error("CHANGESET ERROR: " + res.error);
     process.exit(res.ok ? 0 : 1);
   }

@@ -14,3 +14,11 @@
 ## 3. Spec Coverage Fixture
 
 - [x] 3.1 Give the terminal archive fixture a `design.md` coverage section so archive preflight can succeed
+
+## 4. Schema-Independent Change Sets
+
+- [x] 4.1 Move the change-set archive trigger from the aihero preset to a project lifecycle written by setup
+- [x] 4.2 Add the change-set apply order check and changeset check-order
+- [x] 4.3 Report change-set progress, completion, and out-of-order warnings from archive
+- [x] 4.4 Add behavioral tests
+

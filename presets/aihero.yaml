@@ -50,6 +50,3 @@ lifecycle:
     - on: change.apply.before
       action: apply-preflight
       mode: auto
-    - on: change.archive.completed
-      action: changeset-auto-archive
-      mode: auto

@@ -8,7 +8,7 @@ Oversized proposals can bundle independently shippable capabilities. They are sp
 
 A change set lives under `openspec/changesets/<slug>` while active and under `openspec/changesets/archive/<slug>` when every member is archived. Folder location is the state. No status field is stored.
 
-Member changes link to the set with `x-change-set`. The auto `change.archive.completed` action checks whether a set can move to the archive folder. `openspec-aihero archive` runs that check after a successful OpenSpec archive.
+Member changes link to the set with `x-change-set`. The project-level lifecycle written by setup declares an auto `change.archive.completed` action that checks whether a set can move to the archive folder, so the check applies to every schema. The same project lifecycle declares an auto `change.apply.before` action that blocks apply while an earlier member is not done. `openspec-aihero archive` runs that check after a successful OpenSpec archive and reports change-set progress, including a non-blocking warning when a member is archived out of order.
 
 ## Alternatives rejected
 
