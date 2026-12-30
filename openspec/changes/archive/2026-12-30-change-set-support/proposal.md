@@ -25,6 +25,8 @@ Oversized proposals bundling multiple independently shippable capabilities shoul
 
 - Remove the "No completed change sets to archive." line entirely. When no change set was archived, the change-set archive action prints nothing.
 
+- Tell agents to check for an existing x-change-set key instead of adding a second copy.
+
 ## Capabilities
 
 ### New Capabilities

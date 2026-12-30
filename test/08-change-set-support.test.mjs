@@ -363,3 +363,12 @@ sys.exit(os.waitstatus_to_exitcode(status))
   assert.equal(accepted.output.split("[y/N]").length - 1, 1, accepted.output);
   assert.equal(fs.existsSync(path.join(f.target, "openspec", "changes", "beta")), false);
 });
+
+test("change-set proposal instruction avoids adding a second x-change-set key", () => {
+  const schema = fs.readFileSync(path.join(REPO_ROOT, "schemas", "aihero", "schema.yaml"), "utf8");
+  const line = schema.split("\n").find((l) => l.includes("every smaller change created when decomposing"));
+  assert.ok(line);
+  assert.match(line, /Make sure/);
+  assert.ok(line.includes("changeset create normally sets it; don't add a second copy"));
+  assert.match(line, /Do NOT set it on standalone single-capability changes/);
+});

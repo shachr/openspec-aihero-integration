@@ -43,3 +43,8 @@
 - [x] 11.1 Fold the out-of-order warning into the usual archive prompt on a TTY
 - [x] 11.2 End the out-of-order check-archive-order message with the confirmation sentence
 - [x] 11.3 Add tests and run the test suite and strict validation
+
+## Round 10: Change-set metadata instruction
+
+- [x] R10.1 Tell agents to check for an existing x-change-set key instead of adding a second copy.
+- [x] R10.2 Add tests and run npm test and strict validation

@@ -26,3 +26,7 @@ Tools decide whether a set is active by where its folder is. Archive completion 
 changeset check-archive prints readable progress unless --json is passed. Before archive, the preflight checks whether an earlier member is still unarchived. If so, it warns and asks for confirmation. --yes continues, and a non-interactive run without --yes aborts with nothing changed. Setup writes changeset-check-archive-order on change.archive.before so the agent can run that structural check and confirm with the user. The post-archive out-of-order warning is removed. The check is a confirmation, not a block.
 
 On a TTY, the out-of-order warning is printed above the usual archive question, and that one answer decides whether archive continues. The check-archive-order message ends by asking the agent to confirm with the user, and the command still exits 0.
+
+## Change-set metadata instruction
+
+changeset create writes x-change-set to each member. The proposal instruction therefore tells the agent to make sure the key exists rather than telling the agent to set it, and warns against a second copy.

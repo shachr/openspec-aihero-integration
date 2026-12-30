@@ -94,3 +94,10 @@ When changeset check-archive-order reports an earlier unarchived member, its mes
 #### Scenario: Out-of-order check message
 - **WHEN** changeset check-archive-order finds an earlier unarchived member
 - **THEN** it exits 0 and its message ends with Confirm with the user before archiving.
+
+### Requirement: Change-set instruction avoids duplicate metadata
+The aihero proposal instruction for decomposing a change SHALL tell the agent to make sure each smaller change has x-change-set in .openspec.yaml, noting that changeset create normally sets it and that the agent must not add a second copy.
+
+#### Scenario: Agent decomposes a change
+- **WHEN** the agent reads the change-set decomposition instruction
+- **THEN** it says changeset create normally sets x-change-set and warns against adding a second copy
