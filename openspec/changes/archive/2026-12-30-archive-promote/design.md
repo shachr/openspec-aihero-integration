@@ -30,3 +30,7 @@ Archive preflight and archive-promote refuse a new capability spec whose ## Purp
 ## Duplicate metadata diagnostics
 
 OpenSpec reports duplicate YAML keys in preset metadata as a generic unreadable-preset error. The archive wrapper translates only that error, and only when parsing .openspec.yaml finds duplicate keys. The diagnostic names the keys and the file. Archive still fails and does not repair the file.
+
+## Duplicate metadata check before promotion
+
+archive-promote is the aihero change.archive.before action. After confirming the change directory exists, it runs the same structural duplicate-key check used to explain archive and review-gate errors, before checking Purpose or glossary content and before moving any files. A duplicate fails the command and the agent is told to stop and fix the metadata. The bugfix and docs-only presets do not declare archive-promote.

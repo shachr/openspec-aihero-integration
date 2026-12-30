@@ -33,6 +33,8 @@ Accepted unnumbered ADRs and `glossary-delta.md` inside `openspec/changes/<id>/`
 
 - Name duplicate metadata keys and the metadata file when archive reports an unreadable preset.
 
+- Check for duplicate change metadata keys first in archive-promote, before promoting anything.
+
 ## Capabilities
 
 ### New Capabilities

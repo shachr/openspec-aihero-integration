@@ -517,3 +517,44 @@ test("archive names duplicate metadata keys and preserves other preset errors", 
   assert.match(other.output, /Can't tell which preset/);
   assert.doesNotMatch(other.output, /Duplicate key/);
 });
+
+test("archive-promote rejects duplicate metadata before promoting and accepts corrected metadata", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-promote-duplicate-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const dir = path.join(root, "openspec", "changes", "add-health");
+  fs.mkdirSync(path.join(dir, "adrs"), { recursive: true });
+  const meta = path.join(dir, ".openspec.yaml");
+  const adr = path.join(dir, "adrs", "health.md");
+  fs.writeFileSync(adr, "# Health\n\nStatus: Accepted\n");
+  const duplicate = "preset: aihero\nskip_specs: true\nskip_specs: true\n";
+  fs.writeFileSync(meta, duplicate);
+  // Another preflight would also fail; the duplicate-key error must come first.
+  fs.writeFileSync(path.join(dir, "glossary-delta.md"), "invalid glossary\n");
+  const run = (...extra) => {
+    try {
+      const stdout = execFileSync(process.execPath, [CLI_BIN, "archive-promote", "--repo", root, "--change", "add-health", ...extra], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+      return { status: 0, stdout, stderr: "" };
+    } catch (err) {
+      return { status: err.status ?? 1, stdout: err.stdout?.toString() || "", stderr: err.stderr?.toString() || "" };
+    }
+  };
+  const expected = "Duplicate key 'skip_specs' in " + meta;
+  const human = run();
+  assert.equal(human.status, 1);
+  assert.ok(human.stderr.includes(expected), human.stderr);
+  const json = run("--json");
+  assert.equal(json.status, 1);
+  const data = JSON.parse(json.stdout);
+  assert.equal(data.ok, false);
+  assert.ok(data.error.includes(expected), json.stdout);
+  assert.ok(fs.existsSync(adr));
+  assert.equal(fs.existsSync(path.join(root, "docs", "adr")), false);
+  assert.equal(fs.readFileSync(meta, "utf8"), duplicate);
+
+  fs.unlinkSync(path.join(dir, "glossary-delta.md"));
+  fs.writeFileSync(meta, "preset: aihero\nskip_specs: true\n");
+  const fixed = run("--json");
+  assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr);
+  assert.equal(JSON.parse(fixed.stdout).promotedAdrs.length, 1);
+  assert.equal(fs.existsSync(adr), false);
+});

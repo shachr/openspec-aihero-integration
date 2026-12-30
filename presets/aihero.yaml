@@ -29,6 +29,7 @@ lifecycle:
         archives the change with OpenSpec, and then runs completed actions.
         If the agent archive workflow performs lifecycle actions individually, run before archiving:
         openspec-aihero archive-promote --repo . --change <change-id>
+        If archive-promote fails, stop and do not run openspec archive until the reported error is fixed.
         Verify the promoted ADRs in docs/adr/ and merged terms in GLOSSARY.md.
         glossary-delta.md is merged in place into the root GLOSSARY.md. If archive created GLOSSARY.md, fill its description line.
         Judge whether each term belongs in the glossary. After a rename, check bold cross-references to the old term and update them if needed.

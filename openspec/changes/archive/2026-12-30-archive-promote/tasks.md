@@ -57,3 +57,8 @@
 
 - [x] R10.1 Name duplicate metadata keys and the metadata file when archive reports an unreadable preset.
 - [x] R10.2 Add tests and run npm test and strict validation
+
+## Round 11: Duplicate metadata check before promotion
+
+- [x] R11.1 Check for duplicate change metadata keys first in archive-promote, before promoting anything.
+- [x] R11.2 Add tests and run npm test and strict validation

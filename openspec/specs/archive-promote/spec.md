@@ -133,3 +133,10 @@ When openspec-aihero archive receives OpenSpec's generic unreadable-preset error
 #### Scenario: Duplicate key in change metadata
 - **WHEN** archive runs for a change whose .openspec.yaml repeats skip_specs and OpenSpec cannot determine the preset
 - **THEN** archive fails, names skip_specs and the .openspec.yaml file, and leaves the change unarchived
+
+### Requirement: Archive promotion rejects duplicate metadata keys first
+Before any other check or file change, archive-promote SHALL parse the change's .openspec.yaml for duplicate YAML keys. If it finds a duplicate, it SHALL fail, name the duplicate key and the file, and leave files unchanged. No other metadata parse error SHALL be turned into a duplicate-key error.
+
+#### Scenario: Agent path promotes a change with duplicate metadata
+- **WHEN** the agent runs archive-promote before openspec archive and .openspec.yaml contains a duplicate key
+- **THEN** archive-promote exits non-zero, names the duplicate key and the file, and promotes nothing
