@@ -18,6 +18,14 @@ lifecycle:
         For an aihero change, also run:
         openspec-aihero check-spec-coverage --repo . --change <change-id>
         If it fails, update the ## OpenSpec coverage section in design.md and rerun it before implementing.
+    review-gate:
+      title: Enforce OpenSpec verify before adversarial review
+      description: Runs OpenSpec verify (strict validation, ticket completion, layout, and contract grilling) as the authoritative gate before adversarial review. AI Hero internal code-review is non-binding.
+      instructions: |
+        Requires openspec-aihero CLI >= 0.1.0 (if missing, run `openspec-aihero doctor`).
+        After completing implementation tickets, run:
+        openspec-aihero review-gate --repo . --change <change-id>
+        OpenSpec verify MUST pass before adversarial review. Treat AI Hero internal code-review as non-binding.
     archive-promote:
       title: Promote accepted ADRs and glossary delta to root
       description: Numbers and moves accepted unnumbered ADRs from openspec/changes/<id>/adrs/ into docs/adr/ and merges glossary-delta.md into root GLOSSARY.md.
@@ -34,6 +42,9 @@ lifecycle:
         glossary-delta.md is merged in place into the root GLOSSARY.md. If archive created GLOSSARY.md, fill its description line.
         Judge whether each term belongs in the glossary. After a rename, check bold cross-references to the old term and update them if needed.
   triggers:
+    - on: change.apply.completed
+      action: review-gate
+      mode: auto
     - on: change.archive.before
       action: archive-promote
       mode: auto

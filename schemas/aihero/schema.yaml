@@ -172,3 +172,7 @@ apply:
     - At most, you may open a **draft** pull request (`gh pr create --draft`).
     - NEVER mark a draft PR ready for review (explicitly overrides `implement-spec` step 8; do NOT run `gh pr ready` or flip draft status to ready).
     - Close each ticket in its own file `openspec/changes/<id>/tickets/NN-<slug>.md` once it is merged onto the integration branch: tick every acceptance-criterion checkbox (`- [x]`) and set `**Status:** done`. Ticking the acceptance boxes and setting `Status: done` in the ticket file is how a ticket closes; there is no separate `tasks.md`.
+
+    **Review Gate Override (overrides `implement-spec` step 7 authority)**:
+    - OpenSpec verify (`openspec-verify-change` and `openspec-aihero review-gate --repo . --change <id>`, requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`) is the sole authority and MUST pass before any adversarial review.
+    - AI Hero's internal `code-review` (step 7 of `implement-spec`) is strictly advisory / **non-binding**; passing AI Hero's internal review does NOT satisfy or bypass OpenSpec verify.

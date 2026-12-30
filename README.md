@@ -1,12 +1,111 @@
 # openspec-aihero-integration
 
-OpenSpec + AI Hero (`github.com/mattpocock/skills`) integration repository.
+Integrates **OpenSpec (2.5.0+)** with **AI Hero** (Matt Pocock's engineering skills, `github.com/mattpocock/skills`) for Claude Code and Cursor via:
 
-This repository is built in stacked slices, one OpenSpec change and one pull request per capability-map slice. See the open PR stack for each slice's implementation and the final `integration-evals` PR for the full documentation and eval suite.
+1. **One global CLI (`openspec-aihero`)** installed once per machine from GitHub (free, no npm publishing).
+2. **One OpenSpec preset collection** (`presets/aihero.yaml`, `presets/bugfix.yaml`, `presets/docs-only.yaml`, plus `schemas/`) linked by commit SHA in each target repo's `openspec/config.yaml`.
+3. **Reusable preset configuration** — schemas and skill files stay in the integration package; setup writes only the preset link, agent guidance, and hook configuration into a target repository. Upstream AI Hero skills and OpenSpec-managed `openspec-*` skills and commands remain unmodified; workflow overrides live inside schema and preset `instruction` fields.
 
-## Archiving a change from the terminal
+## 1. Install, Update, and Uninstall the Global CLI
 
-Run `openspec-aihero archive --repo . --change <id>` (add `--yes` to confirm without a prompt). This runs the change's archive.before actions, such as `archive-promote`, and then `openspec archive`, followed by the archive.completed actions, such as `changeset check-archive`. If a step fails, later steps do not run.
+### Install once per machine
+
+```bash
+npm i -g github:shachr/openspec-aihero-integration#<tag-or-branch>
+openspec-aihero install
+openspec-aihero doctor
+```
+
+- `openspec-aihero install` installs the pinned, unchanged upstream AI Hero skills (`mattpocock/skills@558baad`) plus `openspec-aihero-setup` globally into `~/.claude/skills` and `~/.cursor/skills`.
+- Ownership is recorded with SHA-256 hashes in a manifest under:
+  - **Linux / XDG**: `$XDG_DATA_HOME/openspec-aihero/manifest.json` (default `~/.local/share/openspec-aihero/manifest.json`)
+  - **macOS**: `~/Library/Application Support/openspec-aihero/manifest.json` (unless `XDG_DATA_HOME` is set)
+  - **Windows (best-effort)**: `%LOCALAPPDATA%\openspec-aihero\manifest.json`
+- `install` refuses to clobber same-named skills it did not install unless `--force` is passed.
+
+### Update
+
+```bash
+npm i -g github:shachr/openspec-aihero-integration#<new-tag>
+openspec-aihero update
+openspec-aihero doctor
+```
+
+`update` replaces **only** manifest-owned files and prints added/updated/unchanged/removed counts.
+
+### Uninstall
+
+```bash
+openspec-aihero uninstall
+npm uninstall -g openspec-aihero-integration
+```
+
+`uninstall` deletes **only** the exact files listed in the manifest (plus the manifest itself), leaving user-created skills untouched.
+
+## 2. Link a Target Repository (Preset Pinning & Change Management)
+
+Each target repository pins the preset collection by full commit SHA in `openspec/config.yaml`:
+
+```yaml
+# min-cli-version: 0.1.0
+presets:
+  - repo: https://github.com/shachr/openspec-aihero-integration
+    sha: <full-40-char-commit-sha>
+    use: [aihero, bugfix, docs-only]
+```
+
+Run the globally installed `openspec-aihero-setup` skill or CLI inside the target repo:
+
+```bash
+openspec-aihero setup --target . --sha <full-40-char-commit-sha>
+# Or for local testing before pushing:
+openspec-aihero setup --target . --path /path/to/openspec-aihero-integration
+```
+
+### Setup hooks, agent guidance, and diagnostics
+
+`openspec-aihero setup` merges `check-layout --hook` into Claude Code's `.claude/settings.json` (PreToolUse) and Cursor's `.cursor/hooks.json` (preToolUse). Existing settings and hooks are preserved, and rerunning setup does not duplicate hooks. Use `--no-hooks` to skip this step.
+
+Setup also adds or updates a pointer to `docs/agents/issue-tracker.md` in the existing `AGENTS.md` and/or `CLAUDE.md`, creating `AGENTS.md` only if neither exists.
+
+- `openspec-aihero doctor --global` runs machine checks only.
+- In a repository, `openspec-aihero doctor` warns if OpenSpec's verify workflow is missing for Claude Code or Cursor. To enable it:
+
+```bash
+openspec config set workflows '["propose","explore","apply","update","sync","archive","verify"]'
+openspec config set profile custom
+openspec update
+```
+
+**Change-management model**:
+- **Repo owners** upgrade their workflow by bumping `sha:` in `openspec/config.yaml` in a normal pull request (or running `openspec preset update`).
+- **Developers** pin their machine's CLI version via the GitHub tag (`npm i -g github:shachr/openspec-aihero-integration#<tag>`). `openspec-aihero doctor` verifies both the preset link and that the installed CLI meets the repo's required minimum version.
+
+## 3. Workflow (`aihero` Preset)
+
+1. **`proposal`**: Write `proposal.md`. Classify against golden-path presets (`bugfix`, `docs-only`) via `openspec-aihero classify-schema`. If no golden path matches and Addy Osmani's Phase 0 Scope Check triggers, split into a change set via `openspec-aihero changeset create` (`x-change-set: <slug>` in `.openspec.yaml`). Active change sets stay editable via `openspec-aihero changeset update`. The folder location is the only state: `openspec/changesets/<slug>` is active and `openspec/changesets/archive/<slug>` is archived. Splitting a change removes its source folder if it contains only `.openspec.yaml` and/or `proposal.md`; otherwise the command retains it and warns you to transfer its remaining artifacts.
+2. **`grilling`**: Single stage reading unchanged AI Hero `grill-with-docs`/`grilling`/`domain-modeling` `SKILL.md`, overridden in `schemas/aihero/schema.yaml` to write only inside `openspec/changes/<id>/` (`grilling-context.md` with mandatory answered API Shape & SLA, Event Shape, and DB Schema & Rollout/Migration sections; `glossary-delta.md`; unnumbered `adrs/<slug>.md`). Verified via `openspec-aihero validate-grilling`.
+3. **`specs`**: OpenSpec delta specs under `openspec/changes/<id>/specs/<capability>/spec.md`.
+4. **`to-spec`**: Synthesizes `openspec/changes/<id>/spec.md` solely from `grilling-context.md`. Mid-change updates via `openspec-update-change` run `openspec-aihero update-regrill` (appends round, deletes stale `spec.md`, requires committed tickets in git, re-runs `/to-spec`). Tickets are then updated under these rules: done tickets are frozen (add a rework ticket instead), not-started tickets may be rewritten, obsolete ones get `Status: superseded` with a one-line reason and plain bullets instead of checkboxes, new tickets are numbered after the highest existing NN, and in-progress tickets need the user's decision first. `openspec-aihero check-tickets --repo . --change <id> [--base <ref>]` enforces this by comparing tickets against git `HEAD` (or the given ref).
+5. **`tickets`**: Follows AI Hero `/to-tickets` and writes one ticket file per vertical slice at `openspec/changes/<id>/tickets/NN-<slug>.md` (`# NN: title`, **Blocked by**, **Status**, `- [ ]` acceptance criteria). OpenSpec tracks those acceptance checkboxes directly (`generates` and `apply.tracks` are both `tickets/*.md`); there is no `tasks.md`. A ticket closes when its acceptance boxes are ticked and its `Status` is `done`. The golden-path `bugfix` and `docs-only` schemas keep their own simple `tasks.md` checklist.
+6. **`apply`**: Follows unchanged AI Hero `implement-spec/SKILL.md` with schema overrides: **draft-PR-only** (never opens a regular PR, never marks a draft PR ready for review, overriding step 8) and **OpenSpec verify authority** (`change.apply.completed` runs `openspec-aihero review-gate`; AI Hero's internal `code-review` is non-binding).
+7. **`archive`**: To archive from the terminal, run `openspec-aihero archive --repo . --change <id>` (add `--yes` to confirm). It runs the before actions, then `openspec archive`, then the completed actions, stopping if any step fails:
+   - `change.archive.before` (`auto`): `openspec-aihero archive-promote` numbers/moves accepted ADRs to `docs/adr/` and merges `glossary-delta.md` into `GLOSSARY.md`.
+   - `change.archive.completed` (`auto`): `openspec-aihero changeset check-archive` moves completed change sets to `openspec/changesets/archive/<slug>`.
+
+## 4. Behavioral Tests & Dogfooding Guide
+
+Run the CLI + OpenSpec behavioral test suite locally:
+
+```bash
+npm test
+npx openspec validate --all --strict
+```
+
+**Dogfooding**:
+1. Install globally and run `openspec-aihero install && openspec-aihero doctor`.
+2. In a test repo, run `openspec-aihero setup --target . --sha <sha>` and verify `npx openspec lifecycle actions`.
+3. Start a change with `/openspec-propose` in Claude Code or Cursor; verify golden-path switching, mandatory contract grilling, draft-only PR behavior in `/openspec-apply`, and ADR/glossary promotion on `/openspec-archive`.
 
 ## Bumping vendored AI Hero skills
 

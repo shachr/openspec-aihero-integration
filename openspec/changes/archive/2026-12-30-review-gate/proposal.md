@@ -1,0 +1,25 @@
+# Proposal: review-gate
+
+## Why
+
+AI Hero's `/implement-spec` runs an internal `code-review` (step 7). OpenSpec verify must remain the authoritative gate before adversarial review, enforced via `openspec-aihero review-gate` on the preset's `change.apply.completed` trigger, with AI Hero's internal review explicitly non-binding.
+
+## What Changes
+
+- Add `src/review-gate.mjs` wired to `openspec-aihero review-gate`.
+- Add Review Gate Override to `schemas/aihero/schema.yaml` `apply.instruction` and `change.apply.completed` (`mode: auto`) to `presets/aihero.yaml`.
+- Add behavioral test `test/11-review-gate.test.mjs` and complete `README.md` for the global CLI + preset architecture.
+
+- Make the review gate use git for ticket comparisons, including optional `--base`, and document the setup, doctor, splitting, and terminal archive commands in the complete README.
+
+## Capabilities
+
+### New Capabilities
+
+- `review-gate`: Enforces OpenSpec verify as the authoritative gate before adversarial review via `openspec-aihero review-gate` and `presets/aihero.yaml` `change.apply.completed`.
+
+### Modified Capabilities
+
+## Impact
+
+- New `src/review-gate.mjs`, updated `src/cli.mjs`, `schemas/aihero/schema.yaml`, `presets/aihero.yaml`, `README.md`, new `test/11-review-gate.test.mjs`.
