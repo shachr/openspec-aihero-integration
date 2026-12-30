@@ -37,3 +37,9 @@
 - [x] 10.1 Print readable changeset check-archive progress and tell the lifecycle instruction to relay it
 - [x] 10.2 Confirm out-of-order archive before changing files, add check-archive-order, and remove the post-archive warning
 - [x] 10.3 Update tests and help, then run the test suite and strict validation
+
+## 11. Single Archive Prompt and Order Message
+
+- [x] 11.1 Fold the out-of-order warning into the usual archive prompt on a TTY
+- [x] 11.2 End the out-of-order check-archive-order message with the confirmation sentence
+- [x] 11.3 Add tests and run the test suite and strict validation

@@ -118,7 +118,18 @@ function confirmTerminal(change) {
   fs.writeSync(2, "Archive change '" + change + "' and run its archive lifecycle actions? [y/N] ");
   let answer = "";
   const buf = Buffer.alloc(1);
-  while (fs.readSync(0, buf, 0, 1, null) === 1) {
+  while (true) {
+    let n = 0;
+    try {
+      n = fs.readSync(0, buf, 0, 1, null);
+    } catch (err) {
+      if (err.code === "EAGAIN") {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+        continue;
+      }
+      throw err;
+    }
+    if (n !== 1) break;
     const ch = buf.toString();
     if (ch === "\n") break;
     answer += ch;
@@ -182,11 +193,13 @@ export function runArchive({ repo = process.cwd(), change = "", yes = false, ope
 
     const order = checkArchiveOrder({ repoDir: root, changeId: change });
     if (!order.ok) return fail(order.error || "Change-set archive order check failed.");
+    let orderConfirmed = false;
     if (order.outOfOrder && order.outOfOrder.length && !yes) {
       const warning = "Warning: " + order.warning;
       if (process.stdin.isTTY && process.stderr.isTTY) {
         process.stderr.write(warning + "\n");
         if (!confirmTerminal(change)) return fail(warning + " Archive cancelled; nothing was changed.");
+        orderConfirmed = true;
       } else {
         return fail(warning + " Rerun with --yes to confirm; nothing was changed.");
       }
@@ -199,7 +212,7 @@ export function runArchive({ repo = process.cwd(), change = "", yes = false, ope
     const validation = os(["validate", change, "--type", "change"]);
     if (!validation.ok) return fail((validation.stderr + validation.stdout).trim() || "Change validation failed.");
 
-    let confirmed = yes;
+    let confirmed = yes || orderConfirmed;
     if (!confirmed) {
       const specDir = path.join(changeDir, "specs");
       const hasSpecs = fs.existsSync(specDir) && fs.readdirSync(specDir).length > 0;

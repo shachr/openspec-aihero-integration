@@ -227,7 +227,7 @@ export function checkArchiveOrder({ repoDir, changeId }) {
       slug,
       outOfOrder: earlierOpen,
       warning: "Change '" + changeId + "' is being archived before earlier change-set member '" + earlierOpen[0] + "' in '" + slug + "'.",
-      message: "Change '" + changeId + "' is out of order in change set '" + slug + "'. Confirm with the user before archiving.",
+      message: "Change '" + changeId + "' is being archived before earlier change-set member '" + earlierOpen[0] + "' in '" + slug + "'. Confirm with the user before archiving.",
     };
   }
   return { ok: true, change: changeId, slug, outOfOrder: [], message: "Change '" + changeId + "' is in order in change set '" + slug + "'." };

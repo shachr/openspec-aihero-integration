@@ -40,3 +40,6 @@ Oversized proposals bundling multiple independently shippable capabilities shoul
 - Make changeset check-archive print a readable progress line unless --json is passed, and tell the changeset-check-archive lifecycle instruction to relay that line.
 - Check archive order before archive. If an earlier member is still unarchived, warn and ask for confirmation. --yes continues. A non-interactive run without --yes aborts with nothing changed.
 - Add project-level change.archive.before action changeset-check-archive-order, and remove the post-archive out-of-order warning.
+
+- On a TTY, fold the out-of-order archive warning and the usual archive confirmation into one prompt. Print the order warning above the usual question, so one y continues and n cancels with nothing changed.
+- When changeset check-archive-order reports an earlier unarchived member, end its message with "Confirm with the user before archiving." and still exit 0.

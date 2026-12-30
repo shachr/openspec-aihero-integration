@@ -239,7 +239,8 @@ export function main(args) {
     }
     if (csOpts.json) console.log(JSON.stringify(res, null, 2));
     else if (res.ok) {
-      if (sub === "check-order" || sub === "check-archive-order") console.log(res.warning || res.message);
+      if (sub === "check-archive-order") console.log(res.outOfOrder && res.outOfOrder.length ? res.message : (res.message || res.warning));
+      else if (sub === "check-order") console.log(res.message);
       else if (sub === "check-archive") {
         for (const line of formatCheckArchive({ repoDir: csOpts.repo, result: res })) console.log(line);
       } else console.log(JSON.stringify(res));

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -294,4 +294,72 @@ test("archive confirms an out-of-order member before changing files", (t) => {
   const data = JSON.parse(later.stdout);
   assert.equal(data.changeSet.warning, "");
   assert.ok(!data.steps.some((s) => /Warning:/.test(s.message || "")));
+});
+
+test("out-of-order archive asks once on a TTY and check-archive-order asks to confirm", (t) => {
+  const f = csFixture(t);
+  assert.equal(f.cli("setup", "--target", f.target, "--path", REPO_ROOT, "--skip-doctor").status, 0);
+  assert.equal(f.cli("changeset", "create", "--repo", f.target, "--slug", "prog", "--changes", "alpha,beta").status, 0);
+  for (const id of ["alpha", "beta"]) {
+    const d = path.join(f.target, "openspec", "changes", id);
+    fs.writeFileSync(path.join(d, ".openspec.yaml"), fs.readFileSync(path.join(d, ".openspec.yaml"), "utf8") + "skip_specs: true\n");
+    fs.writeFileSync(path.join(d, "proposal.md"), "# Proposal\n\n## Why\nTest a single archive confirmation prompt.\n\n## What Changes\n\n- Test prompt.\n");
+    fs.writeFileSync(path.join(d, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n");
+  }
+  const order = f.cli("changeset", "check-archive-order", "--repo", f.target, "--change", "beta");
+  assert.equal(order.status, 0, order.stdout + order.stderr);
+  assert.match(order.stdout, /Confirm with the user before archiving\./);
+
+  const runPty = (answer) => {
+    const cmd = "script -qefc " + JSON.stringify(process.execPath + " " + CLI_BIN + " archive --repo " + f.target + " --change beta") + " /dev/null";
+    return null;
+  };
+  const py = `
+import os, pty, sys, select, time
+answer = sys.argv[1].encode()
+args = sys.argv[2:]
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvp(args[0], args)
+out = b""
+sent = False
+deadline = time.time() + 20
+while time.time() < deadline:
+    r, _, _ = select.select([fd], [], [], 0.5)
+    if fd in r:
+        try:
+            chunk = os.read(fd, 4096)
+        except OSError:
+            break
+        if not chunk:
+            break
+        out += chunk
+        if (not sent) and b"[y/N]" in out:
+            os.write(fd, answer + b"\\n")
+            sent = True
+    else:
+        wpid, status = os.waitpid(pid, os.WNOHANG)
+        if wpid:
+            sys.stdout.buffer.write(out)
+            sys.exit(os.waitstatus_to_exitcode(status))
+else:
+    os.kill(pid, 9)
+sys.stdout.buffer.write(out)
+_, status = os.waitpid(pid, 0)
+sys.exit(os.waitstatus_to_exitcode(status))
+`;
+  const ptyRun = (answer) => {
+    const res = spawnSync("python3", ["-c", py, answer, process.execPath, CLI_BIN, "archive", "--repo", f.target, "--change", "beta"], { encoding: "utf8", env: f.env });
+    return { status: res.status, output: (res.stdout || "") + (res.stderr || "") };
+  };
+  const declined = ptyRun("n");
+  assert.match(declined.output, /Archive cancelled; nothing was changed/);
+  assert.equal(declined.output.split("[y/N]").length - 1, 1, declined.output);
+  assert.match(declined.output, /before earlier change-set member 'alpha'/);
+  assert.ok(fs.existsSync(path.join(f.target, "openspec", "changes", "beta")));
+
+  const accepted = ptyRun("y");
+  assert.equal(accepted.status, 0, accepted.output);
+  assert.equal(accepted.output.split("[y/N]").length - 1, 1, accepted.output);
+  assert.equal(fs.existsSync(path.join(f.target, "openspec", "changes", "beta")), false);
 });

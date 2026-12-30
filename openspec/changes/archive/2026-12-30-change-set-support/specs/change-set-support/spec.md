@@ -80,3 +80,17 @@ Archive preflight SHALL warn and ask for confirmation when an earlier member is 
 #### Scenario: Non-interactive out-of-order archive without yes
 - **WHEN** a later change-set member is archived without --yes and stdin is not a terminal, and an earlier member is still unarchived
 - **THEN** archive exits non-zero, prints the warning, and changes nothing
+
+### Requirement: Out-of-order archive uses one terminal prompt
+On a TTY, an out-of-order openspec-aihero archive SHALL print the order warning above the usual archive question and SHALL ask only once. One y SHALL continue, and n SHALL cancel with nothing changed. --yes SHALL skip the prompt. A non-interactive run without --yes SHALL abort with nothing changed.
+
+#### Scenario: One prompt on a terminal
+- **WHEN** an out-of-order archive runs on a TTY
+- **THEN** the order warning is printed above the usual archive question, and only one confirmation is asked
+
+### Requirement: Archive order check asks the agent to confirm
+When changeset check-archive-order reports an earlier unarchived member, its message SHALL end with "Confirm with the user before archiving." The command SHALL still exit 0.
+
+#### Scenario: Out-of-order check message
+- **WHEN** changeset check-archive-order finds an earlier unarchived member
+- **THEN** it exits 0 and its message ends with Confirm with the user before archiving.
