@@ -30,3 +30,7 @@
 - [x] 5.2 Store match criteria and disqualifiers in golden-path schema descriptions
 - [x] 5.3 Update proposal, preset, and artifact instructions to agentic wording
 - [x] 5.4 Update README and replace tests with mechanical coverage
+
+## 6. Purpose Length Guidance
+
+- [x] 6.1 Require a 50-character Purpose for new capabilities in the bugfix specs instruction and test it

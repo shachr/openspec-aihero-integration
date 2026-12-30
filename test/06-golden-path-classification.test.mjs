@@ -271,3 +271,10 @@ test("promote records the promotion and says golden-path delta specs must be rev
   assert.match(fs.readFileSync(path.join(dir, ".openspec.yaml"), "utf8"), /^x-promoted-from: bugfix$/m);
 });
 
+
+test("bugfix specs instruction requires a 50-character Purpose for a new capability", async () => {
+  const fs = await import("node:fs");
+  const assert = (await import("node:assert/strict")).default;
+  const schema = fs.readFileSync(new URL("../schemas/bugfix/schema.yaml", import.meta.url), "utf8");
+  assert.ok(schema.includes("A new capability's spec needs a " + String.fromCharCode(96) + "## Purpose" + String.fromCharCode(96) + " of at least 50 characters"));
+});

@@ -14,6 +14,8 @@ Isolated bug fixes and documentation-only edits should be classified at the end 
 - Make the bugfix and docs-only auto change.apply.before actions run the deterministic check-layout and then ask the agent to judge fit. Use the same agentic wording in bugfix specs and tasks and docs-only tasks. Do not add the fit check to the review gate or archive.
 - Add behavioral tests for the mechanics and document that judgment quality is covered by future agentic evals.
 
+- Tell the bugfix specs instruction that a new capability's spec needs a ## Purpose of at least 50 characters, which OpenSpec strict validation requires.
+
 ## Capabilities
 
 ### New Capabilities

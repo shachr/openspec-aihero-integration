@@ -87,3 +87,10 @@ classify-schema --promote SHALL say in its output that existing delta specs came
 #### Scenario: Promote reports delta specs to revisit
 - **WHEN** a golden-path change is promoted to aihero
 - **THEN** the output says existing delta specs came from the golden path and must be revisited after grilling, and the change metadata records the promotion
+
+### Requirement: Bugfix specs instruction requires a sufficient Purpose for new capabilities
+The bugfix specs instruction SHALL state that a new capability's spec needs a ## Purpose of at least 50 characters, which OpenSpec strict validation requires.
+
+#### Scenario: Agent reads the bugfix specs instruction
+- **WHEN** the bugfix specs instruction is read
+- **THEN** it states the 50-character minimum for a new capability's ## Purpose

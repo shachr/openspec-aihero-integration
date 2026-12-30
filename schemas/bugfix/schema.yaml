@@ -16,6 +16,7 @@ artifacts:
     template: spec.md
     instruction: |
       Write a focused delta spec under `specs/<capability>/spec.md` capturing the regression scenario.
+      A new capability's spec needs a `## Purpose` of at least 50 characters, which OpenSpec strict validation requires.
 
       Before writing or updating this artifact, re-read the proposal and any delta specs and judge them against these disqualifiers: a new capability, a new API or endpoint, an event, a DB migration or schema change, or non-trivial design decisions (alternatives, architecture). State a one-line verdict with a reason. If any disqualifier applies, stop and run openspec-aihero classify-schema --promote <id> --reason "<reason>", then resume at grilling.
     requires:
