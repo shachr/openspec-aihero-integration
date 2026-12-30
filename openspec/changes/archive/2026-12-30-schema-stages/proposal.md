@@ -18,6 +18,9 @@ The `aihero` preset needs a custom OpenSpec schema (`proposal → grilling → s
 
 - Make the grilling instruction require every contract section to be explicitly confirmed with the user or marked N/A — confirmed with user: <reason>, with no unconfirmed assumptions. The validate-grilling command checks only structure and literal template leftovers.
 
+- Add a glossary-delta.md template to the aihero schema templates, modeled on delta specs, with ADDED, MODIFIED, REMOVED, and RENAMED Terms sections whose term blocks use the AI Hero glossary format. An ADDED term may name its target subheading with a Group: <subheading> line directly above the term. Point the grilling instruction at the template and at the AI Hero glossary format, and leave to the agent whether a term belongs in the glossary and updating bold cross-references after a rename.
+- Tell the specs instruction that a new capability's spec needs a ## Purpose of at least 50 characters, which OpenSpec strict validation requires.
+
 ## Capabilities
 
 ### New Capabilities

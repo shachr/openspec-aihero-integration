@@ -210,3 +210,16 @@ test("grilling instruction requires each contract section to be confirmed with t
   const assert = (await import("node:assert/strict")).default;
   assert.ok(instruction.includes('Each contract section must be explicitly confirmed with the user or marked "N/A — confirmed with user: <reason>", with no unconfirmed assumptions.'));
 });
+
+test("glossary delta template and grilling instruction follow the AI Hero glossary format", () => {
+  const template = fs.readFileSync(path.join(REPO_ROOT, "schemas", "aihero", "templates", "glossary-delta.md"), "utf8");
+  for (const h of ["## ADDED Terms", "## MODIFIED Terms", "## REMOVED Terms", "## RENAMED Terms"]) assert.ok(template.includes(h), h);
+  assert.match(template, /Group: <subheading>/);
+  assert.ok(template.includes("**Term**:"));
+  const schema = fs.readFileSync(path.join(REPO_ROOT, "schemas", "aihero", "schema.yaml"), "utf8");
+  assert.ok(schema.includes("glossary-delta.md" + String.fromCharCode(96) + " and follow the AI Hero glossary format"));
+  assert.ok(schema.includes("GLOSSARY-FORMAT.md"));
+  assert.ok(schema.includes("whether each term belongs in this project's glossary"));
+  assert.ok(schema.includes("bold cross-references"));
+  assert.ok(schema.includes("## Purpose" + String.fromCharCode(96) + " of at least 50 characters"));
+});

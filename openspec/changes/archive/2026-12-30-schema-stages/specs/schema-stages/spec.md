@@ -58,3 +58,17 @@ The aihero grilling instruction SHALL tell the agent that each contract section 
 #### Scenario: Agent receives grilling instructions
 - **WHEN** OpenSpec returns the grilling instruction for an aihero change
 - **THEN** the instruction requires explicit user confirmation or a user-confirmed N/A for each contract section and forbids unconfirmed assumptions
+
+### Requirement: Glossary delta template follows delta-spec sections and the AI Hero format
+The aihero schema templates SHALL include glossary-delta.md with ADDED, MODIFIED, REMOVED, and RENAMED Terms sections. Term blocks SHALL use the AI Hero glossary format. An ADDED term MAY name its target subheading with a Group: <subheading> line directly above it. The grilling instruction SHALL point to the template and the AI Hero glossary format, and SHALL leave glossary membership and bold cross-reference updates after a rename to the agent.
+
+#### Scenario: Agent reads the glossary delta template and grilling instruction
+- **WHEN** the glossary-delta.md template and the aihero grilling instruction are read
+- **THEN** the template contains the four Terms sections and the Group: line guidance, and the grilling instruction names the template, the AI Hero glossary format, and the agent judgments
+
+### Requirement: Specs instruction requires a sufficient Purpose for new capabilities
+The aihero specs instruction SHALL state that a new capability's spec needs a ## Purpose of at least 50 characters, which OpenSpec strict validation requires.
+
+#### Scenario: Agent reads the specs instruction
+- **WHEN** OpenSpec returns the specs instruction for an aihero change
+- **THEN** the instruction states the 50-character minimum for a new capability's ## Purpose

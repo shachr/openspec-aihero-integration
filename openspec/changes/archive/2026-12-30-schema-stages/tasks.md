@@ -22,3 +22,9 @@
 ## 5. Confirmed Contract Decisions
 
 - [x] 5.1 Update the grilling instruction to require user confirmation of each contract section and add a test
+
+## 6. Glossary Delta Template and Purpose Length
+
+- [x] 6.1 Add the glossary-delta.md template and point the grilling instruction to it and the AI Hero format
+- [x] 6.2 Require a 50-character Purpose for new capabilities in the specs instruction
+- [x] 6.3 Add tests and run the test suite and strict validation

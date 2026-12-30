@@ -37,6 +37,8 @@ artifacts:
       - Write ALL outputs strictly inside `openspec/changes/<id>/`:
         1. `openspec/changes/<id>/grilling-context.md` — persisted Q&A, decisions, and agreed testing seams. This file will be the SOLE input to `/to-spec`.
         2. `openspec/changes/<id>/glossary-delta.md` — ONLY new or changed domain terms (delta glossary). Do NOT edit root `GLOSSARY.md`.
+           Start from the schema template `glossary-delta.md` and follow the AI Hero glossary format in `domain-modeling/GLOSSARY-FORMAT.md`: term blocks are a `**Term**:` line, the definition on the following lines, and an optional `_Avoid_:` line. Record changes under `## ADDED Terms`, `## MODIFIED Terms`, `## REMOVED Terms`, and `## RENAMED Terms` (`FROM:` / `TO:` lines). An ADDED term may name its target subheading with a `Group: <subheading>` line directly above it. Omit the file when the change does not touch the glossary.
+           Judge with the user whether each term belongs in this project's glossary. After a rename, update the bold cross-references to the old term in other definitions by recording those definitions under `## MODIFIED Terms`.
         3. `openspec/changes/<id>/adrs/<slug>.md` — UNNUMBERED ADR files (no `NNNN-` prefix). Do NOT write to root `docs/adr/`.
       - Do NOT write to `.scratch/` or outside `openspec/changes/<id>/`.
 
@@ -60,6 +62,7 @@ artifacts:
       Create OpenSpec delta specification files under `openspec/changes/<id>/specs/<capability>/spec.md`, one per capability listed in `proposal.md`.
       - Ground requirements and scenarios in the decisions recorded in `grilling-context.md`.
       - NEVER write a file at `openspec/changes/<id>/specs/design.md` (the AI Hero spec belongs at the change root `openspec/changes/<id>/design.md`).
+      - A new capability's spec needs a `## Purpose` of at least 50 characters, which OpenSpec strict validation requires.
       - Use standard OpenSpec delta sections: `## Purpose`, `## ADDED Requirements`, `## MODIFIED Requirements`, `## REMOVED Requirements`, with `### Requirement:` and `#### Scenario:` blocks.
     requires:
       - grilling
