@@ -14,11 +14,15 @@ Links a target repository to the pinned `aihero` OpenSpec preset, enforces the l
 - **THEN** `openspec new change` in `<repo>` creates a change with `preset: aihero` and neither `openspec/schemas/` nor `scripts/` is created in `<repo>`
 
 ### Requirement: Setup fails clearly when required settings are overridden
-`openspec-aihero setup` SHALL exit non-zero without `--force` if `docs/agents/issue-tracker.md` overrides the tracker to GitHub/GitLab/`.scratch/` or if `openspec/config.yaml` pins an incompatible schema.
+Without `--force`, `openspec-aihero setup` SHALL exit non-zero if an existing `docs/agents/issue-tracker.md` does not contain the literal path `openspec/changes/`, or if `openspec/config.yaml` pins an incompatible schema. Setup SHALL NOT infer the tracker's meaning from natural-language patterns.
 
 #### Scenario: GitHub issue tracker override fails without force
-- **WHEN** `docs/agents/issue-tracker.md` configures `gh issue create` and `openspec-aihero setup` runs without `--force`
+- **WHEN** `docs/agents/issue-tracker.md` configures `gh issue create` without naming `openspec/changes/` and `openspec-aihero setup` runs without `--force`
 - **THEN** setup exits non-zero explaining the overridden setting
+
+#### Scenario: Compatible structural tracker path
+- **WHEN** an existing tracker file contains `openspec/changes/` and setup runs without `--force`
+- **THEN** setup does not reject that file based on words or phrases elsewhere in it
 
 ### Requirement: Setup points agent instruction files to the issue tracker
 `openspec-aihero setup` SHALL ensure both root `AGENTS.md` and `CLAUDE.md` point to `docs/agents/issue-tracker.md`, creating either file when missing and preserving surrounding user content. A `CLAUDE.md` that imports `AGENTS.md` with `@AGENTS.md` SHALL be left unchanged when `AGENTS.md` contains the pointer. Rerunning setup SHALL add no duplicates.
@@ -42,7 +46,7 @@ When a repository does not link the `aihero` preset, `openspec-aihero doctor` SH
 - **THEN** all `openspec-*` skill files and links remain unchanged
 
 ### Requirement: Doctor checks tracker configuration and agent pointers
-In repository mode, `openspec-aihero doctor` SHALL fail when `docs/agents/issue-tracker.md` is missing or does not configure local markdown under `openspec/changes/<id>/`, including `design.md` and `tickets/`, while forbidding `.scratch` and `gh` or `glab` issues. It SHALL also fail when `AGENTS.md` or `CLAUDE.md` does not point to the tracker, unless `CLAUDE.md` imports an `AGENTS.md` that contains the pointer. Each failure SHALL recommend `openspec-aihero setup`.
+In repository mode, `openspec-aihero doctor` SHALL fail when `docs/agents/issue-tracker.md` is missing or does not name local markdown under `openspec/changes/<id>/`, including `design.md` and `tickets/`. It SHALL also fail when `AGENTS.md` or `CLAUDE.md` does not point to the tracker, unless `CLAUDE.md` imports an `AGENTS.md` that contains the pointer. Each failure SHALL recommend `openspec-aihero setup`.
 
 #### Scenario: Tracker configuration is missing
 - **WHEN** doctor runs in a repository without a valid local tracker configuration
@@ -94,3 +98,10 @@ When the repository tracker configuration is missing or invalid, `openspec-aiher
 #### Scenario: Invalid tracker configuration
 - **WHEN** `docs/agents/issue-tracker.md` exists but does not configure the local markdown tracker
 - **THEN** doctor fails, names that file path, and suggests `openspec-aihero setup --force`
+
+### Requirement: Setup agent judges issue tracker configuration
+The `openspec-aihero-setup` skill SHALL instruct the agent to read any existing `docs/agents/issue-tracker.md` before setup, explain any incompatibility with the local markdown tracker, and ask the user before overwriting an incompatible or customized file. After setup, the agent SHALL read the resulting file and confirm that it directs all work to the local markdown tracker.
+
+#### Scenario: Existing tracker uses an external tracker
+- **WHEN** the agent finds an existing tracker that directs work to GitHub, GitLab, `.scratch/`, or another external tracker
+- **THEN** the skill tells the agent to stop and ask the user whether to replace it before running setup

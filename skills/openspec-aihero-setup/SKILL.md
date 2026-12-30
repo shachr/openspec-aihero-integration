@@ -13,6 +13,10 @@ This skill is installed globally by `openspec-aihero install`. Run it inside any
 
 ## Steps
 
+Before running setup, read the existing tracker configuration:
+
+   If `docs/agents/issue-tracker.md` exists, read it and judge whether it directs all work to the local markdown tracker under `openspec/changes/<id>/`, or to GitHub, GitLab, `.scratch/`, or another external tracker. Setup checks only that the file names `openspec/changes/` and then writes the standard tracker configuration. If the existing file is incompatible or contains custom instructions that would be lost, explain this to the user and ask whether to replace it before running setup. Do not use `--force` without the user's agreement.
+
 1. Link the pinned preset and enforce the local markdown issue tracker:
 
    ```bash
@@ -27,7 +31,9 @@ This skill is installed globally by `openspec-aihero install`. Run it inside any
    - **Overridden required setting**: reconcile `docs/agents/issue-tracker.md` or `openspec/config.yaml`, or re-run with `--force`.
    - **Doctor failure**: follow the printed `Fix:` instructions (e.g. run `openspec-aihero install` or upgrade OpenSpec >= 2.5.0).
 
-3. Verify with OpenSpec:
+3. Read the resulting `docs/agents/issue-tracker.md` and judge whether it directs designs, grilling artifacts, and tickets to `openspec/changes/<id>/` and avoids external trackers and `.scratch/`. If it does not, stop and resolve the problem with the user. Doctor verifies only that the required paths are named; it does not judge the meaning of the instructions.
+
+4. Verify with OpenSpec:
 
    ```bash
    npx openspec validate --all

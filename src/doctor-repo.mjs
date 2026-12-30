@@ -18,13 +18,11 @@ export function checkTrackerConfig(root) {
     if (!/openspec\/changes\/<[^>]+>\//.test(text)) problems.push("does not point to local markdown under openspec/changes/<id>/");
     if (!/openspec\/changes\/<[^>]+>\/design\.md/.test(text)) problems.push("does not name openspec/changes/<id>/design.md");
     if (!/openspec\/changes\/<[^>]+>\/tickets\//.test(text)) problems.push("does not name openspec/changes/<id>/tickets/");
-    if (!/\.scratch/.test(text) || !/(never|do not|don't|must not|forbid)[^\n]*\.scratch/i.test(text)) problems.push("does not forbid .scratch/");
-    if (!/\bgh\b/.test(text) || !/\bglab\b/.test(text) || !/(do not|don't|never|must not|forbid)[^\n]*\b(gh|glab)\b/i.test(text)) problems.push("does not forbid gh/glab issues");
   }
   if (problems.length) {
     return { name: "repo-issue-tracker", passed: false, detail: file + ": " + problems.join("; "), fix: "Run 'openspec-aihero setup --force' to rewrite " + file + ", or fix the file by hand. Setup: openspec-aihero setup --target . --force --sha <40-char-commit-sha> (or --path <dir>)" };
   }
-  return { name: "repo-issue-tracker", passed: true, detail: "docs/agents/issue-tracker.md configures the local markdown tracker under openspec/changes/<id>/" };
+  return { name: "repo-issue-tracker", passed: true, detail: "docs/agents/issue-tracker.md names the local markdown paths under openspec/changes/<id>/. The agent must read the file to judge whether its instructions direct all work there." };
 }
 
 export function checkAgentPointers(root) {

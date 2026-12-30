@@ -43,9 +43,7 @@ export function runSetup({
   if (fs.existsSync(trackerPath) && !force) {
     const existing = fs.readFileSync(trackerPath, "utf8");
     const pointsToChanges = existing.includes("openspec/changes/");
-    const usesGh = /\bgh issue create\b/i.test(existing) && !/do not run\b.*\bgh issue create/i.test(existing);
-    const usesScratch = /\.scratch\//.test(existing) && !/never write to.*\.scratch\//i.test(existing);
-    if (!pointsToChanges || usesGh || usesScratch) {
+    if (!pointsToChanges) {
       errors.push(
         "Required setting overridden: " +
           trackerPath +

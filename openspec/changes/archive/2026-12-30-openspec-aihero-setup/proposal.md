@@ -26,6 +26,8 @@ Target repositories should adopt the OpenSpec + AI Hero integration by linking a
 - Make setup merge its preset link into an existing `openspec/config.yaml` idempotently, preserving other settings and comments.
 - Make the doctor tracker failure name the tracker file path and suggest `openspec-aihero setup --force`.
 
+- Make setup and doctor tracker checks structural only: setup checks for the literal path openspec/changes/, and doctor checks for the required local artifact paths. The setup skill tells the agent to read the existing tracker before setup and judge whether it sends work to GitHub, GitLab, .scratch/, or another external tracker, stopping to ask the user before overwriting it, and to read the resulting tracker after setup. Every judgment call is agentic; deterministic code performs only structural checks.
+
 ## Capabilities
 
 ### New Capabilities

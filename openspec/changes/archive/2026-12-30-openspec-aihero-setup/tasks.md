@@ -33,3 +33,9 @@
 - [x] 6.2 Merge the preset link into existing openspec/config.yaml idempotently
 - [x] 6.3 Name the tracker file and suggest setup --force in the doctor tracker failure
 - [x] 6.4 Add behavioral tests and update setup documentation
+
+## 7. Agentic Tracker Judgment
+
+- [x] 7.1 Remove natural-language tracker patterns from setup and doctor, keeping structural path checks
+- [x] 7.2 Instruct the setup agent to judge existing and resulting tracker configuration
+- [x] 7.3 Update tests and run the test suite and strict validation

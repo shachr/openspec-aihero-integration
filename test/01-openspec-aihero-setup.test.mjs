@@ -324,3 +324,33 @@ test("doctor tracker failure names the tracker path and suggests setup --force",
   assert.ok(check.detail.includes(tracker), check.detail);
   assert.match(check.fix, /openspec-aihero setup --force/);
 });
+
+test("tracker checks are structural and the setup skill assigns tracker judgment to the agent", async () => {
+  const { checkTrackerConfig } = await import("../src/doctor-repo.mjs");
+  const { sandbox, target, env } = mkEnv();
+  try {
+    assert.equal(runCli(["install"], env).status, 0);
+    const tracker = path.join(target, "docs", "agents", "issue-tracker.md");
+    fs.mkdirSync(path.dirname(tracker), { recursive: true });
+    const structural = [
+      "openspec/changes/<id>/",
+      "openspec/changes/<id>/design.md",
+      "openspec/changes/<id>/tickets/",
+      "gh issue create",
+      ".scratch/",
+    ].join("\n");
+    fs.writeFileSync(tracker, structural);
+    assert.equal(checkTrackerConfig(target).passed, true);
+    fs.writeFileSync(tracker, structural.split("\n").slice(0, 2).filter((l) => !l.includes("design.md")).join("\n"));
+    assert.equal(checkTrackerConfig(target).passed, false);
+    fs.writeFileSync(tracker, structural);
+    const result = runCli(["setup", "--target", target, "--path", REPO_ROOT, "--skip-doctor", "--openspec-bin", OPENSPEC_BIN, "--json"], env);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    const skill = fs.readFileSync(path.join(REPO_ROOT, "skills", "openspec-aihero-setup", "SKILL.md"), "utf8");
+    assert.match(skill, /Before running setup, read the existing tracker configuration/);
+    assert.match(skill, /ask whether to replace it before running setup/);
+    assert.match(skill, /Read the resulting/);
+  } finally {
+    fs.rmSync(sandbox, { recursive: true, force: true });
+  }
+});
