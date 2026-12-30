@@ -9,3 +9,9 @@
 
 - [x] 2.1 Remove stub source changes after a split and warn when retaining sources with artifacts
 - [x] 2.2 Update schema instructions and add behavioral tests for both split outcomes
+
+## 3. Preserve Split Origins in Git
+
+- [x] 3.1 Commit the source change as-is, then remove it and record the origin reference in the change set README
+- [x] 3.2 Stage only split paths and fail clearly when git is unavailable
+- [x] 3.3 Add behavioral tests for both commits, git show of the original proposal, and the non-git failure

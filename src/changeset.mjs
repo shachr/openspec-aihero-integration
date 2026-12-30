@@ -2,6 +2,25 @@ import fs from "node:fs";
 import path from "node:path";
 import { duplicateMetadataError } from "./metadata-error.mjs";
 
+import { spawnSync } from "node:child_process";
+
+function git(root, args) {
+  const r = spawnSync("git", ["-C", root, ...args], { encoding: "utf8" });
+  if (r.error) return { ok: false, stdout: "", stderr: r.error.message };
+  return { ok: r.status === 0, stdout: (r.stdout || "").trim(), stderr: (r.stderr || "").trim() };
+}
+
+function commitPaths(root, message, paths) {
+  const add = git(root, ["add", "-A", "--", ...paths]);
+  if (!add.ok) return { ok: false, error: add.stderr || "git add failed" };
+  const commit = git(root, ["commit", "--allow-empty", "-m", message, "--", ...paths]);
+  if (!commit.ok) return { ok: false, error: commit.stderr || commit.stdout || "git commit failed" };
+  const sha = git(root, ["rev-parse", "HEAD"]);
+  if (!sha.ok) return { ok: false, error: sha.stderr || "git rev-parse failed" };
+  return { ok: true, sha: sha.stdout };
+}
+
+
 function todayIso() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -41,13 +60,23 @@ export function renderChangeSetReadme(data) {
     lines.push("| " + (idx + 1) + " | `" + id + "` | `x-change-set: " + data.slug + "` |");
   });
   lines.push("");
+  if (data.origins && data.origins.length) {
+    lines.push("## Split Origins");
+    lines.push("");
+    for (const o of data.origins) {
+      lines.push("- " + o.path + " at commit " + o.commit + " (split into " + o.into.join(", ") + "). Historical origin of the split; not an active artifact. Read it with git show " + o.commit + ":" + o.path + "/proposal.md.");
+    }
+    lines.push("");
+  }
   return lines.join("\n");
 }
 
 export function writeChangeSetFiles(csDir, data) {
   fs.mkdirSync(csDir, { recursive: true });
-  const { slug, title, created, changes } = data;
-  fs.writeFileSync(path.join(csDir, "changeset.json"), JSON.stringify({ slug, title, created, changes }, null, 2) + "\n", "utf8");
+  const { slug, title, created, changes, origins } = data;
+  const stored = { slug, title, created, changes };
+  if (origins && origins.length) stored.origins = origins;
+  fs.writeFileSync(path.join(csDir, "changeset.json"), JSON.stringify(stored, null, 2) + "\n", "utf8");
   fs.writeFileSync(path.join(csDir, "README.md"), renderChangeSetReadme(data), "utf8");
 }
 
@@ -108,7 +137,7 @@ export function checkAutoArchive({ repoDir }) {
     const csDir = path.join(csRoot, entry.name);
     const jsonPath = path.join(csDir, "changeset.json");
     if (!fs.existsSync(jsonPath)) continue;
-    const data = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
+  const data = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
     const members = data.changes || [];
     const remaining = members.filter((id) => !isChangeArchived(root, id));
     if (members.length > 0 && remaining.length === 0) {
@@ -271,6 +300,12 @@ export function updateChangeSet({ repoDir, slug, add = [], remove = [], reorder 
     return { ok: false, error: "Active change set not found: " + slug };
   }
 
+    if (split && split.target && fs.existsSync(path.join(root, "openspec", "changes", split.target))) {
+  const inside = git(root, ["rev-parse", "--is-inside-work-tree"]);
+  if (!inside.ok || inside.stdout !== "true") {
+    return { ok: false, error: "Cannot split '" + split.target + "': git is unavailable or " + root + " is not a git repository. Split records the source in git history." };
+  }
+  }
   const data = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
   let members = [...(data.changes || [])];
 
@@ -286,7 +321,6 @@ export function updateChangeSet({ repoDir, slug, add = [], remove = [], reorder 
     const idx = members.indexOf(split.target);
     if (idx === -1) return { ok: false, error: "Cannot split '" + split.target + "': not a member of '" + slug + "'" };
     members.splice(idx, 1, ...split.into);
-    setChangeSetField(root, split.target, null);
     for (const newId of split.into) setChangeSetField(root, newId, slug, preset);
   }
   if (reorder.length > 0) {
@@ -305,23 +339,31 @@ export function updateChangeSet({ repoDir, slug, add = [], remove = [], reorder 
     let stat = null;
     try { stat = fs.lstatSync(source); } catch (err) { if (err.code !== "ENOENT") throw err; }
     if (stat) {
-      const safeId = /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(split.target) && split.target !== "archive";
-      let stub = false;
-      if (safeId && stat.isDirectory() && !members.includes(split.target)) {
-        const entries = fs.readdirSync(source, { withFileTypes: true });
-        stub = entries.every((e) => (e.name === ".openspec.yaml" || e.name === "proposal.md") && e.isFile());
+      const inside = git(root, ["rev-parse", "--is-inside-work-tree"]);
+      if (!inside.ok || inside.stdout !== "true") {
+        return { ok: false, error: "Cannot split '" + split.target + "': git is unavailable or " + root + " is not a git repository. Split records the source in git history." };
       }
-      if (stub) {
-        fs.rmSync(source, { recursive: true });
-        result.removedSplitSource = split.target;
-      } else {
-        result.retainedSplitSource = split.target;
-        result.warnings = [
-          "Retained " + rel + " after splitting because it contains additional content or remains linked. " +
-          "Review that folder, move any needed specs, context, tickets, and ADRs into the replacement changes (" +
-          split.into.join(", ") + "), then remove the old source folder when its content has been transferred."
-        ];
-      }
+      const preserved = commitPaths(root, "changeset(" + slug + "): preserve origin " + split.target, [rel]);
+      if (!preserved.ok) return { ok: false, error: "Cannot preserve split origin for '" + split.target + "': " + preserved.error };
+      fs.rmSync(source, { recursive: true, force: true });
+      data.origins = [...(data.origins || []), {
+        change: split.target,
+        path: rel,
+        commit: preserved.sha,
+        into: split.into,
+        note: "Historical origin of the split; not an active artifact.",
+      }];
+      writeChangeSetFiles(csDir, data);
+      const touched = [
+        rel,
+        "openspec/changesets/" + slug,
+        ...split.into.map((id) => "openspec/changes/" + id),
+      ];
+      const recorded = commitPaths(root, "changeset(" + slug + "): split " + split.target + " into " + split.into.join(", "), touched);
+      if (!recorded.ok) return { ok: false, error: "Split origin was preserved at " + preserved.sha + " but the split commit failed: " + recorded.error };
+      result.removedSplitSource = split.target;
+      result.originCommit = preserved.sha;
+      result.splitCommit = recorded.sha;
     }
   }
   return result;

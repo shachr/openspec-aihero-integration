@@ -12,6 +12,8 @@ Active change sets evolve as individual proposals are written. `openspec-aihero 
 
 - Clean up the source change after `changeset update --split` when it is an empty stub, and retain and warn about sources that contain further artifacts.
 
+- On split, preserve the source change folder in a git commit, remove it only after that commit, and record its path and full commit sha in the change set README as a historical origin that is not an active artifact. Split stages only the paths it touches and fails clearly when git is unavailable.
+
 ## Capabilities
 
 ### New Capabilities

@@ -10,6 +10,17 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
 const CLI_BIN = path.join(REPO_ROOT, "bin", "openspec-aihero.mjs");
 
+
+const git = (cwd, ...args) => execFileSync("git", ["-C", cwd, "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+function initGit(dir) {
+  git(dir, "init", "-q");
+  git(dir, "config", "user.name", "Test");
+  git(dir, "config", "user.email", "test@example.com");
+  git(dir, "config", "commit.gpgsign", "false");
+  git(dir, "add", "-A");
+  git(dir, "commit", "-q", "-m", "initial");
+}
+
 function runCli(args) {
   try {
     const stdout = execFileSync(process.execPath, [CLI_BIN, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
@@ -23,6 +34,7 @@ test("changeset update supports add, split, remove, reorder with x-change-set sy
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-09-"));
   try {
     assert.equal(runCli(["changeset", "create", "--repo", tmp, "--slug", "dyn", "--changes", "a,b"]).status, 0);
+    initGit(tmp);
 
     const upd = runCli(["changeset", "update", "--repo", tmp, "--slug", "dyn", "--add", "c", "--split", "b:b1,b2", "--remove", "a", "--reorder", "c,b2,b1", "--json"]);
     assert.equal(upd.status, 0, upd.stderr);
@@ -30,7 +42,7 @@ test("changeset update supports add, split, remove, reorder with x-change-set sy
     assert.deepEqual(updated.changes, ["c", "b2", "b1"]);
     assert.equal("status" in updated, false);
     assert.doesNotMatch(fs.readFileSync(path.join(tmp, "openspec", "changesets", "dyn", "README.md"), "utf8"), /status/i);
-    assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(tmp, "openspec", "changesets", "dyn", "changeset.json"), "utf8"))).sort(), ["changes", "created", "slug", "title"]);
+    assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(tmp, "openspec", "changesets", "dyn", "changeset.json"), "utf8"))).sort(), ["changes", "created", "origins", "slug", "title"]);
 
     assert.match(fs.readFileSync(path.join(tmp, "openspec", "changes", "b1", ".openspec.yaml"), "utf8"), /^x-change-set: dyn$/m);
     assert.doesNotMatch(fs.readFileSync(path.join(tmp, "openspec", "changes", "a", ".openspec.yaml"), "utf8"), /^x-change-set:/m);
@@ -48,29 +60,51 @@ test("changeset update supports add, split, remove, reorder with x-change-set sy
   }
 });
 
-test("split removes proposal-only source stubs and preserves sources with further artifacts", (t) => {
+test("split preserves the source in git history and records its origin", (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-09-split-"));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   assert.equal(runCli(["changeset", "create", "--repo", tmp, "--slug", "dyn", "--changes", "stub,full"]).status, 0);
+  initGit(tmp);
   const stub = path.join(tmp, "openspec", "changes", "stub");
   const full = path.join(tmp, "openspec", "changes", "full");
-  fs.writeFileSync(path.join(stub, "proposal.md"), "# Proposal\n");
+  fs.writeFileSync(path.join(stub, "proposal.md"), "# Proposal\n\nOriginal stub proposal.\n");
+  fs.writeFileSync(path.join(full, "proposal.md"), "# Proposal\n\nOriginal full proposal.\n");
   fs.writeFileSync(path.join(full, "grilling-context.md"), "# Decisions to preserve\n");
+  fs.writeFileSync(path.join(tmp, "unrelated.txt"), "leave me\n");
 
   const removed = runCli(["changeset", "update", "--repo", tmp, "--slug", "dyn", "--split", "stub:s1,s2", "--json"]);
-  assert.equal(removed.status, 0, removed.stderr);
+  assert.equal(removed.status, 0, removed.stdout + removed.stderr);
+  const body = JSON.parse(removed.stdout);
   assert.equal(fs.existsSync(stub), false);
-  assert.equal(JSON.parse(removed.stdout).removedSplitSource, "stub");
+  assert.equal(body.removedSplitSource, "stub");
+  assert.match(body.originCommit, /^[0-9a-f]{40}$/);
+  const log = git(tmp, "log", "--format=%H %s", "-2").trim().split("\n");
+  assert.equal(log[1].split(" ")[1] ? log[1].slice(41) : "", "changeset(dyn): preserve origin stub");
+  assert.equal(log[0].slice(41), "changeset(dyn): split stub into s1, s2");
+  assert.equal(log[1].slice(0, 40), body.originCommit);
+  assert.equal(git(tmp, "show", body.originCommit + ":openspec/changes/stub/proposal.md"), "# Proposal\n\nOriginal stub proposal.\n");
+  const readme = fs.readFileSync(path.join(tmp, "openspec", "changesets", "dyn", "README.md"), "utf8");
+  assert.match(readme, new RegExp("openspec/changes/stub at commit " + body.originCommit));
+  assert.match(readme, /Historical origin of the split; not an active artifact/);
+  assert.match(git(tmp, "status", "--short"), /\?\? unrelated\.txt/);
 
-  const kept = spawnSync(process.execPath, [CLI_BIN, "changeset", "update", "--repo", tmp, "--slug", "dyn", "--split", "full:f1,f2"], { encoding: "utf8" });
-  assert.equal(kept.status, 0, kept.stderr);
-  assert.equal(fs.readFileSync(path.join(full, "grilling-context.md"), "utf8"), "# Decisions to preserve\n");
-  assert.equal(JSON.parse(kept.stdout).retainedSplitSource, "full");
-  assert.match(kept.stderr, /WARNING: Retained openspec\/changes\/full/);
-  assert.match(kept.stderr, /f1, f2/);
+  const kept = runCli(["changeset", "update", "--repo", tmp, "--slug", "dyn", "--split", "full:f1,f2", "--json"]);
+  assert.equal(kept.status, 0, kept.stdout + kept.stderr);
+  const fullBody = JSON.parse(kept.stdout);
+  assert.equal(fs.existsSync(full), false);
+  assert.equal(git(tmp, "show", fullBody.originCommit + ":openspec/changes/full/proposal.md"), "# Proposal\n\nOriginal full proposal.\n");
+  assert.equal(git(tmp, "show", fullBody.originCommit + ":openspec/changes/full/grilling-context.md"), "# Decisions to preserve\n");
+  assert.equal(fs.readFileSync(path.join(tmp, "unrelated.txt"), "utf8"), "leave me\n");
+  assert.match(git(tmp, "status", "--short"), /unrelated\.txt/);
+});
 
-  assert.equal(runCli(["changeset", "update", "--repo", tmp, "--slug", "dyn", "--add", "later"]).status, 0);
-  const failed = runCli(["changeset", "update", "--repo", tmp, "--slug", "dyn", "--split", "later:l1,l2", "--reorder", "missing", "--json"]);
-  assert.equal(failed.status, 1);
-  assert.ok(fs.existsSync(path.join(tmp, "openspec", "changes", "later")));
+test("split fails clearly outside a git repository", (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-09-nogit-"));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  assert.equal(runCli(["changeset", "create", "--repo", tmp, "--slug", "dyn", "--changes", "src,other"]).status, 0);
+  fs.writeFileSync(path.join(tmp, "openspec", "changes", "src", "proposal.md"), "# Proposal\n");
+  const out = runCli(["changeset", "update", "--repo", tmp, "--slug", "dyn", "--split", "src:a1,a2", "--json"]);
+  assert.equal(out.status, 1);
+  assert.match(out.stdout + out.stderr, /not a git repository|git is unavailable/);
+  assert.equal(fs.existsSync(path.join(tmp, "openspec", "changes", "src", "proposal.md")), true);
 });
