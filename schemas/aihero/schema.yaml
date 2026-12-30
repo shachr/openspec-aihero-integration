@@ -104,6 +104,10 @@ artifacts:
       - NEVER write to `.scratch/`, NEVER write to `openspec/changes/<id>/specs/spec.md`, and NEVER publish to GitHub/GitLab issues.
       - Include an explicit reference to `grilling-context.md` as the source at the top of `spec.md`.
 
+      **Update path (`openspec-update-change`)**:
+      - Whenever requirements change mid-flight via `openspec-update-change`, do NOT hand-patch `spec.md`.
+      - Augment `grilling-context.md` with the new Q&A decisions and delete the stale `spec.md` (via `node scripts/openspec-aihero/update-regrill.mjs --repo . --change <id> --delta "..."`), then re-run `/to-spec` so a fresh `spec.md` is synthesized solely from the updated `grilling-context.md`.
+
       Verify before completing this stage:
       `node scripts/openspec-aihero/validate-grilling.mjs --repo . --change <id> --check-spec`
     requires:
