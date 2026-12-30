@@ -149,7 +149,12 @@ export function runSetup({
       "changeset-check-archive": {
         title: "Archive completed change sets",
         description: "Moves a change set to openspec/changesets/archive/<slug> when all of its member changes are archived, regardless of schema.",
-        instructions: "Requires openspec-aihero CLI >= 0.1.0 (if missing, run openspec-aihero doctor).\nAfter archiving a change, run:\nopenspec-aihero changeset check-archive --repo .\nIf a change set moved to openspec/changesets/archive/<slug>, report that to the user.",
+        instructions: "Requires openspec-aihero CLI >= 0.1.0 (if missing, run openspec-aihero doctor).\nAfter archiving a change, run:\nopenspec-aihero changeset check-archive --repo .\nRelay the printed line to the user. The line is informational: no action is needed beyond continuing with next if you are continuing.",
+      },
+      "changeset-check-archive-order": {
+        title: "Confirm change-set archive order",
+        description: "Reports when an earlier member of the change set is still unarchived, so the agent can confirm with the user before archive continues.",
+        instructions: "Requires openspec-aihero CLI >= 0.1.0 (if missing, run openspec-aihero doctor).\nBefore archiving, run:\nopenspec-aihero changeset check-archive-order --repo . --change <change-id>\nIf it reports that an earlier member is still unarchived, confirm with the user before continuing. This is a confirmation, not a block.",
       },
       "changeset-apply-order": {
         title: "Block apply until earlier change-set members are done",
@@ -162,9 +167,17 @@ export function runSetup({
       if (!actionsNode.has(id)) {
         actionsNode.set(id, doc.createNode(value));
         added = true;
+      } else if (id === "changeset-check-archive") {
+        const current = actionsNode.get(id);
+        const text = current && typeof current.toJSON === "function" ? current.toJSON() : null;
+        if (!text || text.instructions !== value.instructions) {
+          actionsNode.set(id, doc.createNode(value));
+          added = true;
+        }
       }
     }
     const triggers = [
+      { on: "change.archive.before", action: "changeset-check-archive-order", mode: "auto" },
       { on: "change.archive.completed", action: "changeset-check-archive", mode: "auto" },
       { on: "change.apply.before", action: "changeset-apply-order", mode: "auto" },
     ];

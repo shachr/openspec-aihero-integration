@@ -36,3 +36,7 @@ Oversized proposals bundling multiple independently shippable capabilities shoul
 ## Impact
 
 - New `src/changeset.mjs`, updated `schemas/aihero/schema.yaml` and `presets/aihero.yaml`, new `test/08-change-set-support.test.mjs`.
+
+- Make changeset check-archive print a readable progress line unless --json is passed, and tell the changeset-check-archive lifecycle instruction to relay that line.
+- Check archive order before archive. If an earlier member is still unarchived, warn and ask for confirmation. --yes continues. A non-interactive run without --yes aborts with nothing changed.
+- Add project-level change.archive.before action changeset-check-archive-order, and remove the post-archive out-of-order warning.

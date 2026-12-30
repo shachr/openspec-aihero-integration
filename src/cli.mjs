@@ -9,7 +9,7 @@ import { checkSpecCoverage } from "./check-spec-coverage.mjs";
 import { classifyAndSwitch, promoteToAihero } from "./classify-schema.mjs";
 import { promoteOnArchive } from "./archive-promote.mjs";
 import { runArchive } from "./archive.mjs";
-import { createChangeSet, checkAutoArchive, checkChangeSetOrder } from "./changeset.mjs";
+import { createChangeSet, checkAutoArchive, checkChangeSetOrder, checkArchiveOrder, formatCheckArchive } from "./changeset.mjs";
 
 function printHelp() {
   console.log(`openspec-aihero v${getCliVersion()}
@@ -36,6 +36,8 @@ Repo & change commands:
   changeset create|check-archive [--repo <dir>] [--slug <slug>] [--changes a,b] [--replace-change <id>] [--json]
   changeset check-order [--repo <dir>] --change <id> [--json]
       Block apply when an earlier member of the change set is not done, naming that member.
+  changeset check-archive-order [--repo <dir>] --change <id> [--json]
+      Report whether an earlier member of the change set is still unarchived.
 `);
 }
 
@@ -228,14 +230,19 @@ export function main(args) {
     } else if (sub === "check-order") {
       if (!csOpts.change) { console.error("Missing --change <id>"); process.exit(2); }
       res = checkChangeSetOrder({ repoDir: csOpts.repo, changeId: csOpts.change });
+    } else if (sub === "check-archive-order") {
+      if (!csOpts.change) { console.error("Missing --change <id>"); process.exit(2); }
+      res = checkArchiveOrder({ repoDir: csOpts.repo, changeId: csOpts.change });
     } else {
-      console.error("Usage: openspec-aihero changeset <create|update|check-archive|check-order> [options]");
+      console.error("Usage: openspec-aihero changeset <create|update|check-archive|check-order|check-archive-order> [options]");
       process.exit(2);
     }
     if (csOpts.json) console.log(JSON.stringify(res, null, 2));
     else if (res.ok) {
-      if (sub === "check-order") console.log(res.message);
-      else console.log(JSON.stringify(res));
+      if (sub === "check-order" || sub === "check-archive-order") console.log(res.warning || res.message);
+      else if (sub === "check-archive") {
+        for (const line of formatCheckArchive({ repoDir: csOpts.repo, result: res })) console.log(line);
+      } else console.log(JSON.stringify(res));
     }
     else console.error("CHANGESET ERROR: " + res.error);
     process.exit(res.ok ? 0 : 1);

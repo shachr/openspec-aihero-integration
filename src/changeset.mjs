@@ -206,6 +206,44 @@ export function changeSetProgress({ repoDir, changeId }) {
     setArchived,
     outOfOrder: earlierOpen,
     message: archived.length + " of " + members.length + " archived" + (next ? "; next: " + next : "; change set '" + slug + "' archived"),
-    warning: earlierOpen.length ? "Change '" + changeId + "' was archived before earlier change-set member '" + earlierOpen[0] + "'." : "",
+    warning: "",
   };
+}
+
+export function checkArchiveOrder({ repoDir, changeId }) {
+  const root = path.resolve(repoDir);
+  if (!changeId) return { ok: false, error: "A change id is required" };
+  const slug = changeSetOf(root, changeId);
+  if (!slug) return { ok: true, skipped: true, change: changeId, outOfOrder: [], message: "Change '" + changeId + "' is not in a change set; archive order check skipped." };
+  const set = findSet(root, slug);
+  if (!set) return { ok: false, error: "Change set '" + slug + "' linked from '" + changeId + "' was not found." };
+  const members = set.changes || [];
+  const index = members.indexOf(changeId);
+  const earlierOpen = index > 0 ? members.slice(0, index).filter((id) => !isChangeArchived(root, id)) : [];
+  if (earlierOpen.length) {
+    return {
+      ok: true,
+      change: changeId,
+      slug,
+      outOfOrder: earlierOpen,
+      warning: "Change '" + changeId + "' is being archived before earlier change-set member '" + earlierOpen[0] + "' in '" + slug + "'.",
+      message: "Change '" + changeId + "' is out of order in change set '" + slug + "'. Confirm with the user before archiving.",
+    };
+  }
+  return { ok: true, change: changeId, slug, outOfOrder: [], message: "Change '" + changeId + "' is in order in change set '" + slug + "'." };
+}
+
+export function formatCheckArchive({ repoDir, result }) {
+  const root = path.resolve(repoDir);
+  const lines = [];
+  for (const item of result.archived || []) lines.push("Change set " + item.slug + " was archived.");
+  for (const item of result.stillActive || []) {
+    const jsonPath = path.join(root, "openspec", "changesets", item.slug, "changeset.json");
+    const data = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
+    const members = data.changes || [];
+    const archived = members.filter((id) => isChangeArchived(root, id)).length;
+    const next = members.find((id) => !isChangeArchived(root, id));
+    lines.push(archived + " of " + members.length + " archived in " + item.slug + (next ? "; next: " + next : ""));
+  }
+  return lines;
 }

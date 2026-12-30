@@ -9,7 +9,7 @@ import { checkSpecCoverage } from "./check-spec-coverage.mjs";
 import { checkGlossaryDelta } from "./glossary-delta.mjs";
 import { checkPurposeLength } from "./check-purpose.mjs";
 import { explainMetadataError } from "./metadata-error.mjs";
-import { checkAutoArchive, changeSetProgress } from "./changeset.mjs";
+import { checkAutoArchive, changeSetProgress, checkArchiveOrder } from "./changeset.mjs";
 
 
 function snapshotTree(dir, snap) {
@@ -87,6 +87,11 @@ const changeSetArchiveAction = (root) => {
 
 actions["changeset-auto-archive"] = changeSetArchiveAction;
 actions["changeset-check-archive"] = changeSetArchiveAction;
+actions["changeset-check-archive-order"] = (root, change) => {
+  const result = checkArchiveOrder({ repoDir: root, changeId: change });
+  if (!result.ok) return { ok: false, error: result.error, result };
+  return { ok: true, result, message: result.warning || result.message || "" };
+};
 
 export function registerArchiveAction(id, action) {
   actions[id] = action;
@@ -175,6 +180,18 @@ export function runArchive({ repo = process.cwd(), change = "", yes = false, ope
     const purpose = checkPurposeLength({ repoDir: root, changeId: change });
     if (!purpose.ok) return fail("Purpose length check failed for '" + change + "'; nothing was changed. " + purpose.errors.join(" "));
 
+    const order = checkArchiveOrder({ repoDir: root, changeId: change });
+    if (!order.ok) return fail(order.error || "Change-set archive order check failed.");
+    if (order.outOfOrder && order.outOfOrder.length && !yes) {
+      const warning = "Warning: " + order.warning;
+      if (process.stdin.isTTY && process.stderr.isTTY) {
+        process.stderr.write(warning + "\n");
+        if (!confirmTerminal(change)) return fail(warning + " Archive cancelled; nothing was changed.");
+      } else {
+        return fail(warning + " Rerun with --yes to confirm; nothing was changed.");
+      }
+    }
+
     const remaining = apply.progress?.remaining || 0;
     if (remaining > 0 && !yes) {
       return fail("Change '" + change + "' has " + remaining + " incomplete task(s); nothing was changed.");
@@ -227,7 +244,6 @@ export function runArchive({ repo = process.cwd(), change = "", yes = false, ope
     const progress = changeSetProgress({ repoDir: root, changeId: change });
     if (progress) {
       steps.push({ step: stage, ok: true, message: "Change set '" + progress.slug + "': " + progress.message });
-      if (progress.warning) steps.push({ step: stage, ok: true, warning: true, message: "Warning: " + progress.warning });
     }
     return { ok: true, change, archived: true, steps, ...(progress ? { changeSet: progress } : {}) };
   } catch (err) {

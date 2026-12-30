@@ -43,11 +43,11 @@ The aihero preset SHALL NOT declare the change-set archive trigger. Setup SHALL 
 - **THEN** changeset check-order exits non-zero and names that earlier member
 
 ### Requirement: Terminal archive reports change-set progress for every schema
-openspec-aihero archive SHALL, after archiving a change that belongs to a change set, report progress such as the number archived of the total and the next member, archive the set when the last member is archived, and warn without blocking when the member is archived before an earlier member.
+openspec-aihero archive SHALL, after archiving a change that belongs to a change set, report progress such as the number archived of the total and the next member, archive the set when the last member is archived, and SHALL NOT warn after archive when the member was archived before an earlier member.
 
 #### Scenario: Archive reports progress and warns on out-of-order archive
 - **WHEN** a later member of a change set is archived before an earlier member
-- **THEN** archive succeeds, reports how many members are archived and the next member, and warns that the member was archived out of order
+- **THEN** archive succeeds, reports how many members are archived and the next member, and does not warn after archive
 
 ### Requirement: Archive omits redundant change-set output
 openspec-aihero archive SHALL NOT print "No completed change sets to archive.". When no change set was archived, the change-set archive action SHALL print nothing.
@@ -66,3 +66,17 @@ openspec-aihero help SHALL list changeset check-order with a one-line descriptio
 #### Scenario: Show help
 - **WHEN** the user runs openspec-aihero --help
 - **THEN** the help lists changeset check-order and describes that it blocks apply until earlier change-set members are done
+
+### Requirement: Change-set check-archive prints readable progress
+openspec-aihero changeset check-archive SHALL print a readable line for each change set unless --json is passed: "<n> of <m> archived in <slug>; next: <id>", or that the set was archived. The changeset-check-archive lifecycle instruction SHALL tell the agent to relay that line to the user.
+
+#### Scenario: Human check-archive output
+- **WHEN** changeset check-archive runs without --json on an active change set
+- **THEN** it prints the archived count, the slug, and the next member, and does not print a JSON blob
+
+### Requirement: Archive confirms out-of-order change-set members before archiving
+Archive preflight SHALL warn and ask for confirmation when an earlier member is still unarchived. --yes SHALL continue. A non-interactive run without --yes SHALL abort with nothing changed. Setup SHALL add a project change.archive.before action telling the agent to run changeset check-archive-order and confirm with the user. The check SHALL NOT block.
+
+#### Scenario: Non-interactive out-of-order archive without yes
+- **WHEN** a later change-set member is archived without --yes and stdin is not a terminal, and an earlier member is still unarchived
+- **THEN** archive exits non-zero, prints the warning, and changes nothing

@@ -31,3 +31,9 @@
 ## 9. Remove Empty Change-Set Message
 
 - [x] 9.1 Stop printing "No completed change sets to archive." and update the test
+
+## 10. Readable Progress and Archive Order Confirmation
+
+- [x] 10.1 Print readable changeset check-archive progress and tell the lifecycle instruction to relay it
+- [x] 10.2 Confirm out-of-order archive before changing files, add check-archive-order, and remove the post-archive warning
+- [x] 10.3 Update tests and help, then run the test suite and strict validation

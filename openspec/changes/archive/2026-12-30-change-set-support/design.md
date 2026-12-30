@@ -20,3 +20,7 @@ When archive reports change-set progress, it clears the redundant no-completed-c
 ## Consequences
 
 Tools decide whether a set is active by where its folder is. Archive completion can move a finished set without a separate status update.
+
+## Archive order confirmation
+
+changeset check-archive prints readable progress unless --json is passed. Before archive, the preflight checks whether an earlier member is still unarchived. If so, it warns and asks for confirmation. --yes continues, and a non-interactive run without --yes aborts with nothing changed. Setup writes changeset-check-archive-order on change.archive.before so the agent can run that structural check and confirm with the user. The post-archive out-of-order warning is removed. The check is a confirmation, not a block.

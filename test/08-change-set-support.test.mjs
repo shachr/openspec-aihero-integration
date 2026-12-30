@@ -140,12 +140,12 @@ test("terminal archive runs change-set completion only after a successful archiv
     "const r=require('node:child_process').spawnSync(" + JSON.stringify(OPENSPEC_BIN) + ",process.argv.slice(2),{stdio:'inherit'});process.exit(r.status??1);\n", { mode: 0o755 });
   const failed = cli("archive", "--repo", target, "--change", "second", "--yes", "--json", "--openspec-bin", fake);
   assert.equal(failed.status, 1);
-  assert.deepEqual(failed.data.steps.map((s) => s.step), ["change.archive.before:archive-promote", "openspec archive"]);
+  assert.deepEqual(failed.data.steps.map((s) => s.step), ["change.archive.before:changeset-check-archive-order", "change.archive.before:archive-promote", "openspec archive"]);
   assert.ok(fs.existsSync(active));
 
   const second = cli("archive", "--repo", target, "--change", "second", "--yes", "--json");
   assert.equal(second.status, 0, JSON.stringify(second.data));
-  assert.deepEqual(second.data.steps.map((s) => s.step), ["change.archive.before:archive-promote", "openspec archive", "change.archive.completed:changeset-check-archive", "change-set progress"]);
+  assert.deepEqual(second.data.steps.map((s) => s.step), ["change.archive.before:changeset-check-archive-order", "change.archive.before:archive-promote", "openspec archive", "change.archive.completed:changeset-check-archive", "change-set progress"]);
   assert.equal(fs.existsSync(active), false);
   assert.ok(fs.existsSync(path.join(archived, "changeset.json")));
 });
@@ -171,7 +171,8 @@ test("setup writes the project change-set lifecycle once and keeps preset action
   for (let i = 0; i < 2; i++) assert.equal(f.cli("setup", "--target", f.target, "--path", REPO_ROOT, "--skip-doctor").status, 0);
   const cfg = fs.readFileSync(path.join(f.target, "openspec", "config.yaml"), "utf8");
   assert.equal(cfg.match(/^lifecycle:$/gm).length, 1);
-  assert.equal(cfg.match(/changeset-check-archive/g).length, 2);
+  assert.equal(cfg.match(/changeset-check-archive/g).length, 4);
+  assert.equal(cfg.match(/changeset-check-archive-order/g).length, 2);
   assert.equal(cfg.match(/changeset-apply-order/g).length, 2);
   const lc = f.osRun("lifecycle", "actions");
   assert.match(lc, /changeset-check-archive \(auto\)/);
@@ -197,7 +198,7 @@ test("changeset check-order blocks a member until earlier members are done and n
   assert.equal(f.cli("changeset", "check-order", "--repo", f.target, "--change", "two").status, 1);
 });
 
-test("archive reports change-set progress and warns when archived out of order", (t) => {
+test("archive reports change-set progress without a post-archive out-of-order warning", (t) => {
   const f = csFixture(t);
   assert.equal(f.cli("setup", "--target", f.target, "--path", REPO_ROOT, "--skip-doctor").status, 0);
   assert.equal(f.cli("changeset", "create", "--repo", f.target, "--slug", "prog", "--changes", "alpha,beta").status, 0);
@@ -211,7 +212,7 @@ test("archive reports change-set progress and warns when archived out of order",
   assert.equal(later.status, 0, later.stdout + later.stderr);
   const data = JSON.parse(later.stdout);
   assert.match(data.changeSet.message, /1 of 2 archived; next: alpha/);
-  assert.match(data.changeSet.warning, /before earlier change-set member 'alpha'/);
+  assert.equal(data.changeSet.warning, "");
   const human = f.cli("archive", "--repo", f.target, "--change", "alpha", "--yes");
   assert.equal(human.status, 0, human.stdout + human.stderr);
   assert.match(human.stdout, /2 of 2 archived/);
@@ -251,4 +252,46 @@ test("CLI help lists changeset check-order with a description", () => {
   const help = execFileSync(process.execPath, [CLI_BIN, "--help"], { encoding: "utf8" });
   assert.match(help, /changeset check-order .*--change <id>/);
   assert.match(help, /Block apply when an earlier member of the change set is not done/);
+});
+
+test("changeset check-archive prints readable progress instead of JSON", (t) => {
+  const f = csFixture(t);
+  assert.equal(f.cli("setup", "--target", f.target, "--path", REPO_ROOT, "--skip-doctor").status, 0);
+  assert.equal(f.cli("changeset", "create", "--repo", f.target, "--slug", "prog", "--changes", "alpha,beta").status, 0);
+  const human = f.cli("changeset", "check-archive", "--repo", f.target);
+  assert.equal(human.status, 0, human.stdout + human.stderr);
+  assert.equal(human.stdout.trim(), "0 of 2 archived in prog; next: alpha");
+  assert.doesNotMatch(human.stdout, /^\{/);
+  const json = f.cli("changeset", "check-archive", "--repo", f.target, "--json");
+  assert.equal(json.status, 0, json.stdout + json.stderr);
+  assert.equal(JSON.parse(json.stdout).ok, true);
+  const cfg = fs.readFileSync(path.join(f.target, "openspec", "config.yaml"), "utf8");
+  assert.match(cfg, /Relay the printed line to the user/);
+  assert.match(cfg, /changeset check-archive-order/);
+});
+
+test("archive confirms an out-of-order member before changing files", (t) => {
+  const f = csFixture(t);
+  assert.equal(f.cli("setup", "--target", f.target, "--path", REPO_ROOT, "--skip-doctor").status, 0);
+  assert.equal(f.cli("changeset", "create", "--repo", f.target, "--slug", "prog", "--changes", "alpha,beta").status, 0);
+  for (const id of ["alpha", "beta"]) {
+    const d = path.join(f.target, "openspec", "changes", id);
+    fs.writeFileSync(path.join(d, ".openspec.yaml"), fs.readFileSync(path.join(d, ".openspec.yaml"), "utf8") + "skip_specs: true\n");
+    fs.writeFileSync(path.join(d, "proposal.md"), "# Proposal\n\n## Why\nTest change-set archive order confirmation.\n\n## What Changes\n\n- Test order.\n");
+    fs.writeFileSync(path.join(d, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n");
+  }
+  const order = f.cli("changeset", "check-archive-order", "--repo", f.target, "--change", "beta");
+  assert.equal(order.status, 0, order.stdout + order.stderr);
+  assert.match(order.stdout, /before earlier change-set member 'alpha'/);
+  const blocked = f.cli("archive", "--repo", f.target, "--change", "beta", "--json");
+  assert.equal(blocked.status, 1, blocked.stdout + blocked.stderr);
+  assert.match(blocked.stdout + blocked.stderr, /before earlier change-set member 'alpha'/);
+  assert.match(blocked.stdout + blocked.stderr, /nothing was changed/);
+  assert.ok(fs.existsSync(path.join(f.target, "openspec", "changes", "beta")));
+
+  const later = f.cli("archive", "--repo", f.target, "--change", "beta", "--yes", "--json");
+  assert.equal(later.status, 0, later.stdout + later.stderr);
+  const data = JSON.parse(later.stdout);
+  assert.equal(data.changeSet.warning, "");
+  assert.ok(!data.steps.some((s) => /Warning:/.test(s.message || "")));
 });
