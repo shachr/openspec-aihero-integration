@@ -9,3 +9,9 @@
 
 - [x] 2.1 Make TODO and TBD checks case-sensitive while keeping assumption checks case-insensitive
 - [x] 2.2 Add a behavioral test for todo-domain contracts and placeholders
+
+## 3. Agentic Judgment of Contract Decisions
+
+- [x] 3.1 Remove natural-language patterns and minimum-length checks from validate-grilling, retaining required non-empty sections and literal template placeholders
+- [x] 3.2 Update the grilling template to require explicit user confirmation of each contract section
+- [x] 3.3 Update tests and run the test suite and strict validation

@@ -3,9 +3,9 @@
 <!-- Persisted output of AI Hero grilling for this OpenSpec change.
      This file is the SOLE input to /to-spec (design.md).
      Record decisions explicitly confirmed with the user, with no unconfirmed assumptions.
-     Mandatory contract rules: explicitly ask about API Shape & SLA, Event Shape,
-     and DB Schema & Rollout/Migration. Never assume or leave TBD.
-     If a surface truly does not apply, record "N/A — confirmed with user: <reason>". -->
+     Mandatory contract rules: each contract section (API Shape & SLA, Event Shape,
+     and DB Schema & Rollout/Migration) must be explicitly confirmed with the user
+     or marked "N/A — confirmed with user: <reason>", with no unconfirmed assumptions. -->
 
 ## Change Summary
 

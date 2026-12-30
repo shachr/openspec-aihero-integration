@@ -20,7 +20,7 @@ function runCli(args) {
   }
 }
 
-test("validate-grilling fails on missing mandatory contract section or assumed/TBD placeholder", () => {
+test("validate-grilling fails on missing mandatory contract section or TBD placeholder", () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-04-"));
   try {
     execFileSync(OPENSPEC_BIN, ["init", "--tools", "none", "--force"], { cwd: tmp, stdio: "pipe" });
@@ -33,14 +33,14 @@ test("validate-grilling fails on missing mandatory contract section or assumed/T
     assert.equal(missDb.status, 1);
     assert.match(missDb.stdout, /DB Schema/i);
 
-    // Assumed / TBD rejected
+    // TBD rejected
     fs.writeFileSync(
       gPath,
-      "# Grilling\n\n## API Shape & SLA\nAssumed REST JSON, SLA TBD.\n\n## Event Shape\nN/A — confirmed with user: none.\n\n## DB Schema & Rollout/Migration\nN/A — confirmed with user: none.\n"
+      "# Grilling\n\n## API Shape & SLA\nREST JSON, SLA TBD.\n\n## Event Shape\nN/A — confirmed with user: none.\n\n## DB Schema & Rollout/Migration\nN/A — confirmed with user: none.\n"
     );
     const assumed = runCli(["validate-grilling", "--repo", tmp, "--change", "c-demo", "--json"]);
     assert.equal(assumed.status, 1);
-    assert.match(assumed.stdout, /forbidden assumption/i);
+    assert.match(assumed.stdout, /literal template placeholder/i);
 
     // Fully answered passes
     fs.writeFileSync(
@@ -53,7 +53,7 @@ test("validate-grilling fails on missing mandatory contract section or assumed/T
   }
 });
 
-test("validate-grilling allows the domain words todo/todos but rejects TODO, TBD, and assumed placeholders", () => {
+test("validate-grilling allows the domain words todo/todos but rejects TODO and TBD placeholders", () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-04-case-"));
   try {
     execFileSync(OPENSPEC_BIN, ["init", "--tools", "none", "--force"], { cwd: tmp, stdio: "pipe" });
@@ -71,12 +71,42 @@ test("validate-grilling allows the domain words todo/todos but rejects TODO, TBD
     const ok = run();
     assert.equal(ok.status, 0, ok.stdout + ok.stderr);
 
-    for (const placeholder of ["TODO", "TBD", "assumed", "Assumed"]) {
+    for (const placeholder of ["TODO", "TBD", "<explicit answer from user>"]) {
       write("GET /todos returns all todos; the SLA is " + placeholder + " for now.");
       const bad = run();
       assert.equal(bad.status, 1, placeholder + ": " + bad.stdout + bad.stderr);
-      assert.match(bad.stdout, /forbidden assumption/i);
+      assert.match(bad.stdout, /literal template placeholder/i);
     }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("validate-grilling leaves natural-language judgment to the agent", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-04-agent-"));
+  try {
+    const cDir = path.join(tmp, "openspec", "changes", "c-demo");
+    fs.mkdirSync(cDir, { recursive: true });
+    const nl = String.fromCharCode(10);
+    const write = (api) => fs.writeFileSync(path.join(cDir, "grilling-context.md"), [
+      "# Grilling", "## API Shape & SLA", api,
+      "## Event Shape", "None",
+      "## DB Schema & Rollout/Migration", "None",
+    ].join(nl));
+    const run = () => runCli(["validate-grilling", "--repo", tmp, "--change", "c-demo", "--json"]);
+    for (const text of ["assumed", "assuming", "to be decided", "unanswered", "left to implementation", "tbd", "GET"]) {
+      write(text);
+      const r = run();
+      assert.equal(r.status, 0, text + ": " + r.stdout + r.stderr);
+    }
+    write("");
+    const empty = run();
+    assert.equal(empty.status, 1);
+    assert.match(empty.stdout, /is empty/);
+    const template = fs.readFileSync(path.join(REPO_ROOT, "schemas", "aihero", "templates", "grilling-context.md"), "utf8").replace(/\s+/g, " ");
+    assert.match(template, /each contract section .*must be explicitly confirmed with the user or marked/);
+    assert.match(template, /N\/A — confirmed with user: <reason>/);
+    assert.match(template, /with no unconfirmed assumptions/);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

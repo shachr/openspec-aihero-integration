@@ -10,11 +10,6 @@ export const MANDATORY_CONTRACT_SECTIONS = [
 const FORBIDDEN_PLACEHOLDERS = [
   /\bTBD\b/,
   /\bTODO\b/,
-  /\bassumed\b/i,
-  /\bassuming\b/i,
-  /\bto be decided\b/i,
-  /\bunanswered\b/i,
-  /\bleft to implementation\b/i,
   /<explicit answer/i,
 ];
 
@@ -48,14 +43,14 @@ export function validateGrillingContext(repoDir, changeId, { checkSpec = false, 
         errors.push("Missing mandatory contract section: ## " + sec.label);
         continue;
       }
-      if (body.length < 10) {
-        errors.push("Mandatory contract section is empty/unanswered: ## " + sec.label);
+      if (body.length === 0) {
+        errors.push("Mandatory contract section is empty: ## " + sec.label);
         continue;
       }
       for (const pat of FORBIDDEN_PLACEHOLDERS) {
         if (pat.test(body)) {
           errors.push(
-            "Mandatory contract section ## " + sec.label + " contains forbidden assumption/placeholder (" + pat.source + "); agent must ask explicitly and record an answer"
+            "Mandatory contract section ## " + sec.label + " contains literal template placeholder (" + pat.source + "); agent must ask explicitly and record an answer"
           );
           break;
         }
