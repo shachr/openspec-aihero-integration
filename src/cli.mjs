@@ -10,6 +10,8 @@ import { classifyAndSwitch, promoteToAihero } from "./classify-schema.mjs";
 import { promoteOnArchive } from "./archive-promote.mjs";
 import { runArchive } from "./archive.mjs";
 import { createChangeSet, updateChangeSet, checkAutoArchive, checkChangeSetOrder, checkArchiveOrder, formatCheckArchive } from "./changeset.mjs";
+import { runUpdateRegrill } from "./update-regrill.mjs";
+import { checkTickets } from "./check-tickets.mjs";
 
 function printHelp() {
   console.log(`openspec-aihero v${getCliVersion()}
@@ -38,6 +40,9 @@ Repo & change commands:
       Block apply when an earlier member of the change set is not done, naming that member.
   changeset check-archive-order [--repo <dir>] --change <id> [--json]
       Report whether an earlier member of the change set is still unarchived.
+  update-regrill [--repo <dir>] --change <id> (--delta <text> | --delta-file <path>) [--json]
+  check-tickets [--repo <dir>] --change <id> [--base <ref>] [--json]
+      Compares tickets against git <ref> (default HEAD)
 `);
 }
 
@@ -67,6 +72,10 @@ function parseFlags(argv) {
     remove: [],
     reorder: [],
     split: null,
+    base: "HEAD",
+    baseError: false,
+    delta: "",
+    deltaFile: "",
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -93,6 +102,16 @@ function parseFlags(argv) {
     else if (a === "--add" && argv[i + 1]) opts.add = argv[++i].split(",").map((s) => s.trim()).filter(Boolean);
     else if (a === "--remove" && argv[i + 1]) opts.remove = argv[++i].split(",").map((s) => s.trim()).filter(Boolean);
     else if (a === "--reorder" && argv[i + 1]) opts.reorder = argv[++i].split(",").map((s) => s.trim()).filter(Boolean);
+    else if (a === "--base") {
+      if (argv[i + 1] && !argv[i + 1].startsWith("-")) opts.base = argv[++i];
+      else opts.baseError = true;
+    }
+    else if (a.startsWith("--base=")) {
+      opts.base = a.slice("--base=".length);
+      if (!opts.base) opts.baseError = true;
+    }
+    else if (a === "--delta" && argv[i + 1]) opts.delta = argv[++i];
+    else if (a === "--delta-file" && argv[i + 1]) opts.deltaFile = path.resolve(argv[++i]);
     else if (a === "--split" && argv[i + 1]) {
       const [target, rest] = argv[++i].split(":");
       opts.split = { target, into: (rest || "").split(",").map((s) => s.trim()).filter(Boolean) };
@@ -263,6 +282,31 @@ export function main(args) {
       for (const warning of res.warnings || []) console.error("WARNING: " + warning);
     }
     else console.error("CHANGESET ERROR: " + res.error);
+    process.exit(res.ok ? 0 : 1);
+  }
+
+  if (cmd === "check-tickets") {
+    if (opts.baseError) { console.error("Missing git ref for --base"); process.exit(2); }
+    if (!opts.change) { console.error("Missing --change <id>"); process.exit(2); }
+    const res = checkTickets({ repoDir: opts.repo, changeId: opts.change, base: opts.base });
+    if (opts.json) console.log(JSON.stringify(res, null, 2));
+    else if (res.ok) {
+      console.log("check-tickets: OK (compared against git " + res.base + ")");
+      for (const n of res.notes) console.log("  note: " + n);
+    } else {
+      console.error("CHECK TICKETS FAILED:");
+      for (const e of res.errors) console.error("  - " + e);
+    }
+    process.exit(res.ok ? 0 : 1);
+  }
+
+  if (cmd === "update-regrill") {
+    if (!opts.change) { console.error("Missing --change <id>"); process.exit(2); }
+    const deltaText = opts.deltaFile ? fs.readFileSync(opts.deltaFile, "utf8") : opts.delta;
+    const res = runUpdateRegrill({ repoDir: opts.repo, changeId: opts.change, delta: deltaText });
+    if (opts.json) console.log(JSON.stringify(res, null, 2));
+    else if (res.ok) console.log(res.nextStep);
+    else console.error("UPDATE REGRILL ERROR: " + res.error);
     process.exit(res.ok ? 0 : 1);
   }
 

@@ -1,0 +1,11 @@
+# Tasks
+
+## 1. Update Re-Grill Subcommand
+
+- [x] 1.1 Implement `src/update-regrill.mjs`, wire `openspec-aihero update-regrill`, and update `schemas/aihero/schema.yaml`
+- [x] 1.2 Add behavioral test `test/10-update-regrill.test.mjs` and verify `npm test` and `openspec validate --all --strict` pass
+
+## 2. Dogfood Fixes
+
+- [x] 2.1 Use git rather than a separate ticket copy as the baseline for update-regrill and check-tickets
+- [x] 2.2 Document --base in the schema update path and test dirty, untracked, non-git, and explicit-base cases in real git repositories
