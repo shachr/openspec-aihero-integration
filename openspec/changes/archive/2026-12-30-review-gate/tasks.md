@@ -48,3 +48,8 @@
 
 - [x] 10.1 Run the structural glossary-delta check in the review gate for aihero changes
 - [x] 10.2 Test an invalid glossary delta and a GLOSSARY-MAP.md refusal, and document the check in the README
+
+## 11. Purpose Length in the Review Gate
+
+- [x] 11.1 Refuse the review gate when a new capability spec has a Purpose shorter than 50 characters
+- [x] 11.2 Test a short bugfix Purpose and update the README

@@ -76,3 +76,10 @@ For aihero changes, openspec-aihero review-gate SHALL run the structural glossar
 #### Scenario: Invalid glossary delta blocks review
 - **WHEN** an aihero change has a glossary-delta.md that adds a term already in GLOSSARY.md
 - **THEN** the review gate exits non-zero and reports the glossary-delta check as failed
+
+### Requirement: Review gate checks Purpose length for new capability specs
+For aihero and bugfix changes, openspec-aihero review-gate SHALL refuse when a spec for a capability that does not yet exist under openspec/specs has a ## Purpose shorter than 50 characters. The refusal SHALL name the spec and tell the agent to expand the Purpose. The check SHALL count characters only.
+
+#### Scenario: Short Purpose blocks review
+- **WHEN** a new capability spec has a ## Purpose shorter than 50 characters
+- **THEN** the review gate exits non-zero, names the spec, and asks the agent to expand the Purpose

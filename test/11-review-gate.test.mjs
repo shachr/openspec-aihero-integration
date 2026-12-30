@@ -24,7 +24,7 @@ function installOpenSpecWorkflows(home) {
 const git = (cwd, ...args) => execFileSync("git", ["-C", cwd, "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
 const GRILLING = "# Grilling\n\n## API Shape & SLA\nGET /health 200 OK, p99 < 50ms.\n\n## Event Shape\nN/A — confirmed with user: none.\n\n## DB Schema & Rollout/Migration\nN/A — confirmed with user: stateless.\n";
-const DELTA = "# Spec Delta\n\n## Purpose\nHealth.\n\n## ADDED Requirements\n\n### Requirement: Health\nThe system SHALL return 200.\n\n#### Scenario: Ok\n- **WHEN** called\n- **THEN** 200\n";
+const DELTA = "# Spec Delta\n\n## Purpose\nHealth endpoint behavior for monitoring service availability in production.\n\n## ADDED Requirements\n\n### Requirement: Health\nThe system SHALL return 200.\n\n#### Scenario: Ok\n- **WHEN** called\n- **THEN** 200\n";
 
 function runCli(args) {
   try {
@@ -208,7 +208,7 @@ function goldenFixture(schema) {
   fs.writeFileSync(path.join(dir, "proposal.md"), "# Proposal\n\n## Why\nThis change fixes a documented problem with enough detail for validation.\n\n## What Changes\n\n- Correct the existing behavior.\n\n## Capabilities\n\n### New Capabilities\n\n### Modified Capabilities\n\n- existing: corrected behavior.\n");
   if (schema === "bugfix") {
     fs.mkdirSync(path.join(dir, "specs", "existing"), { recursive: true });
-    fs.writeFileSync(path.join(dir, "specs", "existing", "spec.md"), "# Spec Delta\n\n## Purpose\nCorrected login behavior.\n\n## ADDED Requirements\n\n### Requirement: Login\nThe system SHALL reject an invalid password.\n\n#### Scenario: Bad password\n- **WHEN** a user submits a bad password\n- **THEN** login fails\n");
+    fs.writeFileSync(path.join(dir, "specs", "existing", "spec.md"), "# Spec Delta\n\n## Purpose\nCorrected login behavior for rejecting invalid passwords during sign in.\n\n## ADDED Requirements\n\n### Requirement: Login\nThe system SHALL reject an invalid password.\n\n#### Scenario: Bad password\n- **WHEN** a user submits a bad password\n- **THEN** login fails\n");
   }
   return { sandbox, target, dir, id, env };
 }
@@ -379,5 +379,21 @@ test("review gate structurally checks glossary-delta.md", () => {
     assert.match(JSON.parse(mapped.stdout).checks.find((c) => c.name === "glossary-delta").detail, /multi-context glossaries not supported yet/);
   } finally {
     fs.rmSync(sandbox, { recursive: true, force: true });
+  }
+});
+
+test("review gate refuses a short Purpose on a new bugfix capability", () => {
+  const f = goldenFixture("bugfix");
+  try {
+    fs.writeFileSync(path.join(f.dir, "tasks.md"), "- [x] reproduce\n- [x] fix\n");
+    fs.writeFileSync(path.join(f.dir, "specs", "existing", "spec.md"), "# Spec Delta\n\n## Purpose\nShort.\n\n## ADDED Requirements\n\n### Requirement: Login\nThe system SHALL reject an invalid password.\n\n#### Scenario: Bad password\n- **WHEN** a user submits a bad password\n- **THEN** login fails\n");
+    const out = runCli(["review-gate", "--repo", f.target, "--change", f.id, "--openspec-bin", OPENSPEC_BIN, "--json"]);
+    assert.equal(out.status, 1, out.stdout + out.stderr);
+    const check = JSON.parse(out.stdout).checks.find((c) => c.name === "purpose-length");
+    assert.equal(check.passed, false, out.stdout);
+    assert.match(check.detail, /specs\/existing\/spec\.md/);
+    assert.match(check.detail, /Expand the Purpose to at least 50 characters/);
+  } finally {
+    fs.rmSync(f.sandbox, { recursive: true, force: true });
   }
 });

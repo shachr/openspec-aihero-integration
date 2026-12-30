@@ -37,3 +37,6 @@ AI Hero's `/implement-spec` runs an internal `code-review` (step 7). OpenSpec ve
 ## Impact
 
 - New `src/review-gate.mjs`, updated `src/cli.mjs`, `schemas/aihero/schema.yaml`, `presets/aihero.yaml`, `README.md`, new `test/11-review-gate.test.mjs`.
+
+- Refuse the review gate when a new capability spec in an aihero or bugfix change has a ## Purpose shorter than 50 characters. Name the spec and tell the agent to expand the Purpose. This is a character-count check.
+- Document readable change-set progress, the pre-archive order confirmation, and glossary subheading placement.

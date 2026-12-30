@@ -8,6 +8,7 @@ import { checkSpecCoverage } from "./check-spec-coverage.mjs";
 import { validateGrillingContext } from "./validate-grilling.mjs";
 import { checkTickets, readTickets } from "./check-tickets.mjs";
 import { checkGlossaryDelta } from "./glossary-delta.mjs";
+import { checkPurposeLength } from "./check-purpose.mjs";
 
 function resolveOpenspecBin(repoDir, explicitBin) {
   if (explicitBin) return explicitBin;
@@ -136,6 +137,13 @@ export function runReviewGate({ repoDir, changeId, openspecBin = "", base = "HEA
       detail: glossary.ok ? (glossary.skipped ? "No glossary-delta.md" : "glossary-delta.md parses and can merge") : glossary.errors.join("; "),
     });
   }
+
+  const purpose = checkPurposeLength({ repoDir: root, changeId });
+  checks.push({
+    name: "purpose-length",
+    passed: purpose.ok,
+    detail: purpose.ok ? "New capability Purpose length is sufficient" : purpose.errors.join("; "),
+  });
 
   const ok = checks.every((c) => c.passed);
   return {
