@@ -20,3 +20,8 @@ Skills are vendored byte-for-byte from mattpocock/skills at the pinned commit. `
 ## Consequences
 
 One global install serves every repository. Target repositories receive preset links and agent guidance, not copied skill files.
+
+## Windows
+
+Windows uses `USERPROFILE` for the home directory and `%LOCALAPPDATA%/openspec-aihero` for the manifest. Integrity hashes ignore CRLF versus LF. `.gitattributes` checks text files out with LF.
+

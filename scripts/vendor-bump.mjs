@@ -15,7 +15,10 @@ function usage() {
 }
 
 function sha256(buf) {
-  return crypto.createHash("sha256").update(buf).digest("hex");
+  const raw = Buffer.from(buf);
+  const text = raw.toString("utf8");
+  const normalized = Buffer.from(text, "utf8").equals(raw) ? Buffer.from(text.replace(/\r\n/g, "\n"), "utf8") : raw;
+  return crypto.createHash("sha256").update(normalized).digest("hex");
 }
 
 function git(cwd, args, binary = false) {

@@ -51,3 +51,10 @@ The CLI SHALL NOT modify the vendored AI Hero skills or any `openspec-*` skills 
 #### Scenario: Global doctor inside an unlinked repository
 - **WHEN** `openspec-aihero doctor --global` runs inside a repository that does not link the preset
 - **THEN** doctor reports no repository checks
+
+### Requirement: Global install paths and hashes work on Windows
+On Windows, the home directory SHALL come from `USERPROFILE`, and the data directory SHALL be `%LOCALAPPDATA%/openspec-aihero` rather than an XDG directory. Integrity hashes SHALL normalize CRLF to LF before hashing. Commands SHALL be invoked with an argument array and `shell: false`.
+
+#### Scenario: Simulated Windows directories and CRLF checkout
+- **WHEN** path logic runs with `platform=win32` and a checkout uses CRLF line endings
+- **THEN** the data directory is under LOCALAPPDATA and integrity hashes match the LF content

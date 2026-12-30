@@ -5,21 +5,22 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const PACKAGE_ROOT = path.resolve(__dirname, "..");
 
-export function getHomeDir() {
-  return process.env.HOME || process.env.USERPROFILE || os.homedir();
+export function getHomeDir(platform = process.platform, env = process.env) {
+  if (platform === "win32") return env.USERPROFILE || env.HOME || os.homedir();
+  return env.HOME || env.USERPROFILE || os.homedir();
 }
 
-export function getDataDir() {
-  if (process.env.XDG_DATA_HOME) {
-    return path.join(path.resolve(process.env.XDG_DATA_HOME), "openspec-aihero");
-  }
-  const home = getHomeDir();
-  if (process.platform === "darwin") {
-    return path.join(home, "Library", "Application Support", "openspec-aihero");
-  }
-  if (process.platform === "win32") {
-    const localAppData = process.env.LOCALAPPDATA || path.join(home, "AppData", "Local");
+export function getDataDir(platform = process.platform, env = process.env) {
+  const home = getHomeDir(platform, env);
+  if (platform === "win32") {
+    const localAppData = env.LOCALAPPDATA || path.win32.join(home, "AppData", "Local");
     return path.join(localAppData, "openspec-aihero");
+  }
+  if (env.XDG_DATA_HOME) {
+    return path.join(path.resolve(env.XDG_DATA_HOME), "openspec-aihero");
+  }
+  if (platform === "darwin") {
+    return path.join(home, "Library", "Application Support", "openspec-aihero");
   }
   return path.join(home, ".local", "share", "openspec-aihero");
 }

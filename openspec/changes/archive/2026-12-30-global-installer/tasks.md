@@ -11,3 +11,8 @@
 - [x] 2.2 Add tests that every vendored file matches the manifest and that install, update, and uninstall leave OpenSpec `openspec-*` skills untouched; add the setup-specific test when setup is introduced, and verify with `npm test`.
 - [x] 2.3 Add `doctor --global` and verify with a CLI test inside a repository.
 - [x] 2.4 Document the vendor bump procedure and unchanged-skills rule in `README.md` and verify that a bump updates the documented commit.
+
+## 3. Windows Hardening
+
+- [x] 3.1 Resolve USERPROFILE and LOCALAPPDATA on Windows and normalize integrity hashes across CRLF
+- [x] 3.2 Add simulated Windows path tests and a CRLF checkout integrity test

@@ -174,7 +174,8 @@ test("vendor bump re-vendors byte-for-byte, regenerates manifest and pin, and fa
     fs.writeFileSync(path.join(vendor, "MANIFEST.json"), JSON.stringify({
       repo: "https://github.com/mattpocock/skills", commit: first,
       files: {
-        "demo/SKILL.md": { upstreamPath: "skills/engineering/demo/SKILL.md", sha256: hash(oldBytes), bytes: oldBytes.length },
+        "demo/SKILL.md": { upstreamPath: "skills/engineering/demo/SKILL.md", sha256: hash(Buffer.from(oldBytes.toString("utf8").split("\r\n").join("\n"))), bytes: oldBytes.length },
+
         "demo/obsolete.md": { upstreamPath: "skills/engineering/demo/obsolete.md", sha256: hash(obsolete), bytes: obsolete.length },
       },
     }, null, 2) + "\n");
@@ -249,5 +250,57 @@ test("doctor --global runs machine checks only", () => {
     assert.deepEqual(JSON.parse(global.stdout).checks.map((c) => c.name), ["cli-version", "openspec-cli", "global-skills-integrity"]);
   } finally {
     fs.rmSync(sandbox, { recursive: true, force: true });
+  }
+});
+
+test("Windows home and data directories prefer USERPROFILE and LOCALAPPDATA", async () => {
+  const { getHomeDir, getDataDir } = await import("../src/paths.mjs");
+  const { toPosixPath, resolveCommand, workflowsFixCommand } = await import("../src/platform.mjs");
+  const env = { USERPROFILE: "C:\\Users\\sam", HOME: "/home/ignored", LOCALAPPDATA: "C:\\Users\\sam\\AppData\\Local", XDG_DATA_HOME: "C:\\xdg" };
+  assert.equal(getHomeDir("win32", env), "C:\\Users\\sam");
+  const data = getDataDir("win32", env);
+  assert.match(data.replace(/\\/g, "/"), /AppData\/Local\/openspec-aihero$/);
+  assert.doesNotMatch(data.replace(/\\/g, "/"), /xdg/);
+  assert.equal(toPosixPath("openspec\\changes\\demo"), "openspec/changes/demo");
+  assert.equal(resolveCommand("git", "win32").command, "git");
+  assert.equal(resolveCommand("openspec", "linux").command, "openspec");
+  const fix = workflowsFixCommand("win32");
+  assert.match(fix, /openspec config set workflows '\["propose"/);
+  assert.doesNotMatch(fix, /&&/);
+  assert.match(fix, /;/);
+});
+
+test("integrity hashes ignore CRLF line endings", async () => {
+  const { sha256File } = await import("../src/installer.mjs");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-crlf-"));
+  try {
+    const lf = path.join(dir, "lf.md");
+    const crlf = path.join(dir, "crlf.md");
+    fs.writeFileSync(lf, "one\ntwo\n");
+    fs.writeFileSync(crlf, "one\r\ntwo\r\n");
+    assert.equal(sha256File(lf), sha256File(crlf));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("CRLF checkout keeps integrity hashes stable", async () => {
+  const { sha256File } = await import("../src/installer.mjs");
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-crlf-checkout-"));
+  try {
+    const src = path.join(tmp, "src");
+    const dst = path.join(tmp, "dst");
+    fs.mkdirSync(src);
+    const git = (cwd, ...args) => execFileSync("git", ["-C", cwd, "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    git(src, "init", "-q");
+    fs.writeFileSync(path.join(src, "skill.md"), "alpha\nbeta\n");
+    git(src, "add", "skill.md");
+    git(src, "commit", "-q", "-m", "lf");
+    execFileSync("git", ["clone", "-q", "-c", "core.autocrlf=true", src, dst], { stdio: "pipe" });
+    const checked = fs.readFileSync(path.join(dst, "skill.md"));
+    assert.equal(checked.includes(Buffer.from("\r\n")), true, checked.toString("utf8"));
+    assert.equal(sha256File(path.join(src, "skill.md")), sha256File(path.join(dst, "skill.md")));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

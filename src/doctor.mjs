@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { PACKAGE_ROOT, getSkillTargets } from "./paths.mjs";
 import { getCliVersion, readManifest, sha256File } from "./installer.mjs";
 import { PINNED_UPSTREAM_COMMIT } from "./upstream-pin.mjs";
+import { resolveCommand, spawnOptions } from "./platform.mjs";
 
 export function compareSemver(a, b) {
   const pa = a.replace(/^v/, "").split(".").map((n) => Number.parseInt(n, 10) || 0);
@@ -24,7 +25,8 @@ function findOpenspecVersion(repoDir, explicitBin) {
 
   for (const bin of candidates) {
     try {
-      const out = execFileSync(bin, ["--version"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+      const resolved = resolveCommand(bin);
+      const out = execFileSync(resolved.command, [...resolved.prefixArgs, "--version"], spawnOptions({ encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })).trim();
       const m = out.match(/(\d+\.\d+\.\d+)/);
       if (m) return { bin, version: m[1] };
     } catch {

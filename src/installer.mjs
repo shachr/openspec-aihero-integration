@@ -8,8 +8,15 @@ export function getCliVersion() {
   return pkg.version;
 }
 
+export function normalizeNewlines(buf) {
+  const raw = Buffer.from(buf);
+  const text = raw.toString("utf8");
+  if (!Buffer.from(text, "utf8").equals(raw)) return raw;
+  return Buffer.from(text.replace(/\r\n/g, "\n"), "utf8");
+}
+
 export function sha256File(filePath) {
-  return crypto.createHash("sha256").update(fs.readFileSync(filePath)).digest("hex");
+  return crypto.createHash("sha256").update(normalizeNewlines(fs.readFileSync(filePath))).digest("hex");
 }
 
 function walkFiles(dir, base = dir) {
