@@ -10,3 +10,7 @@
 - [x] 2.1 Record that change-set folder location is the only state and verify no stored status remains
 - [x] 2.2 Run changeset check-archive after successful OpenSpec archiving in the terminal wrapper
 - [x] 2.3 Update README and preset instructions and add behavioral tests
+
+## 3. Spec Coverage Fixture
+
+- [x] 3.1 Give the terminal archive fixture a `design.md` coverage section so archive preflight can succeed

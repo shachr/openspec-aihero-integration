@@ -124,6 +124,7 @@ test("terminal archive runs change-set completion only after a successful archiv
     const d = path.join(target, "openspec", "changes", id);
     fs.writeFileSync(path.join(d, ".openspec.yaml"), fs.readFileSync(path.join(d, ".openspec.yaml"), "utf8") + "skip_specs: true\n");
     fs.writeFileSync(path.join(d, "proposal.md"), "# Proposal\n\n## Why\nTest the terminal archive sequence for a change set.\n\n## What Changes\n\n- Test archive.\n");
+    fs.writeFileSync(path.join(d, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n");
   }
   const active = path.join(target, "openspec", "changesets", "pair");
   const archived = path.join(target, "openspec", "changesets", "archive", "pair");

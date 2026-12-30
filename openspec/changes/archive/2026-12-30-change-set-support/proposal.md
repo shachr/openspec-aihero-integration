@@ -14,6 +14,8 @@ Oversized proposals bundling multiple independently shippable capabilities shoul
 - Use only the change set's folder location to represent whether it is active or archived; store no change-set status.
 - Extend `openspec-aihero archive` to run `changeset check-archive` after a successful OpenSpec archive.
 
+- Keep the terminal archive fixture valid when archive preflight checks spec coverage, by writing `design.md` with an empty coverage section for changes that skip specs.
+
 ## Capabilities
 
 ### New Capabilities
