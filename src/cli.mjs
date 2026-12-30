@@ -4,6 +4,7 @@ import { getCliVersion, runInstall, runUpdate, runUninstall } from "./installer.
 import { runDoctor } from "./doctor.mjs";
 import { runSetup, DEFAULT_PRESET_REPO, DEFAULT_PRESETS } from "./setup.mjs";
 import { auditChangeLayout } from "./check-layout.mjs";
+import { validateGrillingContext } from "./validate-grilling.mjs";
 
 function printHelp() {
   console.log(`openspec-aihero v${getCliVersion()}
@@ -19,6 +20,7 @@ Global commands:
 Repo & change commands:
   setup|link [--target <dir>] (--sha <40-hex> | --path <dir>) [--force] [--json]
   check-layout [--repo <dir>] --change <id> [--json]
+  validate-grilling [--repo <dir>] --change <id> [--check-spec] [--json]
 `);
 }
 
@@ -27,6 +29,7 @@ function parseFlags(argv) {
     force: false,
     json: false,
     skipDoctor: false,
+    checkSpec: false,
     repo: process.cwd(),
     target: process.cwd(),
     repoUrl: DEFAULT_PRESET_REPO,
@@ -41,6 +44,7 @@ function parseFlags(argv) {
     if (a === "--force") opts.force = true;
     else if (a === "--json") opts.json = true; else if (a === "--global") opts.global = true;
     else if (a === "--skip-doctor") opts.skipDoctor = true;
+    else if (a === "--check-spec") opts.checkSpec = true;
     else if (a === "--repo" && argv[i + 1]) opts.repo = path.resolve(argv[++i]);
     else if (a === "--target" && argv[i + 1]) opts.target = path.resolve(argv[++i]);
     else if (a === "--repo-url" && argv[i + 1]) opts.repoUrl = argv[++i];
@@ -113,6 +117,15 @@ export function main(args) {
     if (opts.json) console.log(JSON.stringify(res, null, 2));
     else if (res.ok) console.log("Layout OK for " + opts.change);
     else for (const e of res.errors) console.error("LAYOUT ERROR: " + e);
+    process.exit(res.ok ? 0 : 1);
+  }
+
+  if (cmd === "validate-grilling") {
+    if (!opts.change) { console.error("Missing --change <id>"); process.exit(2); }
+    const res = validateGrillingContext(opts.repo, opts.change, { checkSpec: opts.checkSpec });
+    if (opts.json) console.log(JSON.stringify(res, null, 2));
+    else if (res.ok) console.log("grilling-context.md valid for " + opts.change);
+    else for (const e of res.errors) console.error("GRILLING ERROR: " + e);
     process.exit(res.ok ? 0 : 1);
   }
 
