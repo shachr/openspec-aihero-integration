@@ -1,10 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { getHomeDir, getSkillTargets } from "./paths.mjs";
+import { workflowsFixCommand } from "./platform.mjs";
 
-export const ENABLE_WORKFLOWS_COMMANDS =
-  'openspec config set workflows \'["propose","explore","apply","update","sync","archive","verify"]\'' +
-  " && openspec config set profile custom && openspec update";
+export const ENABLE_WORKFLOWS_COMMANDS = workflowsFixCommand();
 
 export const REQUIRED_WORKFLOWS = ["propose", "apply", "update", "archive", "verify"];
 const SKILL_DIRS = {

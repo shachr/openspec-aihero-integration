@@ -41,3 +41,10 @@ The integration SHALL NOT install or provide a PreToolUse hook. `openspec-aihero
 #### Scenario: Global doctor checks machine-global skills
 - **WHEN** `openspec-aihero doctor --global` runs
 - **THEN** it checks the OpenSpec workflows in machine-global locations and skips repository checks
+
+### Requirement: Workflow fix command is safe on Windows
+When doctor reports missing OpenSpec workflows on Windows, the fix command SHALL use PowerShell-safe quoting and SHALL NOT depend on `&&`.
+
+#### Scenario: Windows fix command avoids POSIX shell operators
+- **WHEN** the workflow fix command is generated for `win32`
+- **THEN** it uses semicolons between commands and keeps the workflows JSON in single quotes

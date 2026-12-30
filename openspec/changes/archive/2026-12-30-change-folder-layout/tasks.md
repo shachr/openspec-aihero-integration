@@ -22,3 +22,7 @@
 
 - [x] 4.1 Flag `specs/design.md` and a stray change-root `spec.md` in check-layout
 - [x] 4.2 Update layout tests for the design.md location
+
+## 5. Windows Hardening
+
+- [x] 5.1 Print the workflow enablement fix with PowerShell-safe separators on Windows

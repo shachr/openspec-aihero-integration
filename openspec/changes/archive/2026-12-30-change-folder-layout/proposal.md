@@ -16,6 +16,8 @@ AI Hero skills default to writing specs/issues under `.scratch/` and domain docs
 
 - Make check-layout flag `specs/design.md` and a stray `spec.md` at the change root, because the AI Hero spec lives at `openspec/changes/<id>/design.md`.
 
+- Print a PowerShell-safe workflow fix command on Windows.
+
 ## Capabilities
 
 ### New Capabilities
