@@ -5,6 +5,7 @@ import { runDoctor } from "./doctor.mjs";
 import { runSetup, DEFAULT_PRESET_REPO, DEFAULT_PRESETS } from "./setup.mjs";
 import { auditChangeLayout } from "./check-layout.mjs";
 import { validateGrillingContext } from "./validate-grilling.mjs";
+import { checkSpecCoverage } from "./check-spec-coverage.mjs";
 
 function printHelp() {
   console.log(`openspec-aihero v${getCliVersion()}
@@ -20,6 +21,7 @@ Global commands:
 Repo & change commands:
   setup|link [--target <dir>] (--sha <40-hex> | --path <dir>) [--force] [--json]
   check-layout [--repo <dir>] --change <id> [--json]
+  check-spec-coverage [--repo <dir>] --change <id> [--json]
   validate-grilling [--repo <dir>] --change <id> [--check-spec] [--json]
 `);
 }
@@ -117,6 +119,16 @@ export function main(args) {
     if (opts.json) console.log(JSON.stringify(res, null, 2));
     else if (res.ok) console.log("Layout OK for " + opts.change);
     else for (const e of res.errors) console.error("LAYOUT ERROR: " + e);
+    process.exit(res.ok ? 0 : 1);
+  }
+
+  if (cmd === "check-spec-coverage") {
+    if (!opts.change) { console.error("Missing --change <id>"); process.exit(2); }
+    const res = checkSpecCoverage({ repoDir: opts.repo, changeId: opts.change });
+    if (opts.json) console.log(JSON.stringify(res, null, 2));
+    else if (res.skipped) console.log(res.detail);
+    else if (res.ok) console.log("Spec coverage OK for " + opts.change);
+    else for (const e of res.errors) console.error("COVERAGE ERROR: " + e);
     process.exit(res.ok ? 0 : 1);
   }
 

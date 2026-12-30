@@ -21,7 +21,7 @@ function installOpenSpecWorkflows(home) {
   }
 }
 
-test("preset aihero resolves custom schema stages (proposal->grilling->specs->to-spec->tickets) and enriched apply instructions in OpenSpec 2.5", () => {
+test("preset aihero resolves custom schema stages (proposal->grilling->specs->design->tickets) and enriched apply instructions in OpenSpec 2.5", () => {
   const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-05-"));
   const home = path.join(sandbox, "home");
   const xdg = path.join(sandbox, "xdg");
@@ -40,7 +40,7 @@ test("preset aihero resolves custom schema stages (proposal->grilling->specs->to
     execFileSync(OPENSPEC_BIN, ["new", "change", "feat-stages"], { cwd: target, stdio: "pipe" });
     const status = JSON.parse(execFileSync(OPENSPEC_BIN, ["status", "--change", "feat-stages", "--json"], { cwd: target, encoding: "utf8" }));
     assert.equal(status.schemaName, "aihero");
-    assert.deepEqual(status.artifacts.map((a) => a.id), ["proposal", "grilling", "specs", "to-spec", "tickets"]);
+    assert.deepEqual(status.artifacts.map((a) => a.id), ["proposal", "grilling", "specs", "design", "tickets"]);
     assert.deepEqual(status.applyRequires, ["tickets"]);
 
     // Verify OpenSpec actually delivers the grilling and apply overrides via enriched instructions
@@ -90,7 +90,7 @@ test("OpenSpec tracks acceptance checkboxes across tickets/*.md in status, list,
     fs.writeFileSync(path.join(cDir, "grilling-context.md"), "# Grilling\n");
     fs.mkdirSync(path.join(cDir, "specs", "health"), { recursive: true });
     fs.writeFileSync(path.join(cDir, "specs", "health", "spec.md"), DELTA);
-    fs.writeFileSync(path.join(cDir, "spec.md"), "# Spec\n");
+    fs.writeFileSync(path.join(cDir, "design.md"), "# Spec\n");
     const tDir = path.join(cDir, "tickets");
     fs.mkdirSync(tDir);
     fs.writeFileSync(path.join(tDir, "01-first.md"), ticket("01", "First", "in-progress", [[true, "a"], [false, "b"]]));
@@ -131,5 +131,67 @@ test("OpenSpec tracks acceptance checkboxes across tickets/*.md in status, list,
     assert.equal(fs.existsSync(path.join(target, "openspec", "changes", "archive", archived[0], "tickets", "02-second.md")), true);
   } finally {
     fs.rmSync(sandbox, { recursive: true, force: true });
+  }
+});
+
+function coverageRepo() {
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-05-cov-"));
+  const home = path.join(sandbox, "home");
+  const target = path.join(sandbox, "target");
+  fs.mkdirSync(home, { recursive: true });
+  installOpenSpecWorkflows(home);
+  fs.mkdirSync(target, { recursive: true });
+  const env = { ...process.env, HOME: home, XDG_DATA_HOME: path.join(sandbox, "xdg"), OPENSPEC_TELEMETRY: "0" };
+  execFileSync(OPENSPEC_BIN, ["init", "--tools", "none", "--force"], { cwd: target, stdio: "pipe" });
+  execFileSync(process.execPath, [CLI_BIN, "install"], { env, stdio: "pipe" });
+  execFileSync(process.execPath, [CLI_BIN, "setup", "--target", target, "--path", REPO_ROOT, "--openspec-bin", OPENSPEC_BIN], { env, stdio: "pipe" });
+  execFileSync(OPENSPEC_BIN, ["new", "change", "cov"], { cwd: target, stdio: "pipe" });
+  const dir = path.join(target, "openspec", "changes", "cov");
+  fs.mkdirSync(path.join(dir, "specs", "health"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "specs", "health", "spec.md"), "# Spec Delta\n\n## Purpose\nHealth.\n\n## ADDED Requirements\n\n### Requirement: Health\nThe system SHALL return 200.\n\n#### Scenario: Ok\n- **WHEN** called\n- **THEN** 200\n\n## MODIFIED Requirements\n\n### Requirement: Status\nThe system SHALL report status.\n\n#### Scenario: Status\n- **WHEN** asked\n- **THEN** status\n\n## REMOVED Requirements\n\n### Requirement: Legacy\nThe system SHALL drop legacy.\n\n## RENAMED Requirements\n\n- FROM: `### Requirement: Old name`\n- TO: `### Requirement: New name`\n");
+  const run = () => {
+    try {
+      const stdout = execFileSync(process.execPath, [CLI_BIN, "check-spec-coverage", "--repo", target, "--change", "cov"], { env, encoding: "utf8" });
+      return { status: 0, stdout, stderr: "" };
+    } catch (err) {
+      return { status: err.status, stdout: err.stdout || "", stderr: err.stderr || "" };
+    }
+  };
+  return { sandbox, dir, run };
+}
+
+test("check-spec-coverage fails on missing or unknown requirements and passes when complete", () => {
+  const f = coverageRepo();
+  try {
+    const design = JSON.parse(execFileSync(OPENSPEC_BIN, ["instructions", "design", "--change", "cov", "--json"], { cwd: f.dir && path.dirname(path.dirname(path.dirname(f.dir))), encoding: "utf8" }));
+    assert.match(design.instruction, /## OpenSpec coverage/);
+    assert.match(design.instruction, /check-spec-coverage --repo \. --change <id>/);
+    assert.match(design.instruction, /before `\/to-tickets`/);
+
+    fs.writeFileSync(path.join(f.dir, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n- ### Requirement: Health\n");
+    let out = f.run();
+    assert.equal(out.status, 1, out.stdout + out.stderr);
+    assert.match(out.stdout + out.stderr, /Status/);
+    assert.match(out.stdout + out.stderr, /New name/);
+
+    fs.writeFileSync(path.join(f.dir, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n- ### Requirement: Health\n- ### Requirement: Status\n- ### Requirement: New name\n- ### Requirement: Legacy\n");
+    out = f.run();
+    assert.equal(out.status, 1, out.stdout + out.stderr);
+    assert.match(out.stdout + out.stderr, /Unknown requirement/);
+
+    fs.writeFileSync(path.join(f.dir, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n- ### Requirement: Health\n- ### Requirement: Status\n- ### Requirement: New name\n");
+    out = f.run();
+    assert.equal(out.status, 0, out.stdout + out.stderr);
+
+    fs.writeFileSync(path.join(f.dir, "design.md"), "# Spec\n\n## OpenSpec coverage\n\n- ### Requirement: Health\n- ### Requirement: Status\n- ### Requirement: New name\n\n## Later\n\nnotes\n");
+    out = f.run();
+    assert.equal(out.status, 1, out.stdout + out.stderr);
+
+    fs.writeFileSync(path.join(f.dir, ".openspec.yaml"), "preset: bugfix\n");
+    fs.writeFileSync(path.join(f.dir, "design.md"), "# no coverage\n");
+    out = f.run();
+    assert.equal(out.status, 0, out.stdout + out.stderr);
+  } finally {
+    fs.rmSync(f.sandbox, { recursive: true, force: true });
   }
 });

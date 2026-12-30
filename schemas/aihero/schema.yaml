@@ -1,6 +1,6 @@
 name: aihero
 version: 1
-description: Default OpenSpec + AI Hero workflow (proposal → grilling → specs → to-spec → tickets) for feature and architectural changes that need full contract grilling, spec synthesis, and vertical-slice tickets.
+description: Default OpenSpec + AI Hero workflow (proposal → grilling → specs → design → tickets) for feature and architectural changes that need full contract grilling, spec synthesis, and vertical-slice tickets.
 artifacts:
   - id: proposal
     generates: proposal.md
@@ -59,17 +59,17 @@ artifacts:
     instruction: |
       Create OpenSpec delta specification files under `openspec/changes/<id>/specs/<capability>/spec.md`, one per capability listed in `proposal.md`.
       - Ground requirements and scenarios in the decisions recorded in `grilling-context.md`.
-      - NEVER write a file at `openspec/changes/<id>/specs/spec.md` (the AI Hero spec belongs at the change root `openspec/changes/<id>/spec.md`).
+      - NEVER write a file at `openspec/changes/<id>/specs/design.md` (the AI Hero spec belongs at the change root `openspec/changes/<id>/design.md`).
       - Use standard OpenSpec delta sections: `## Purpose`, `## ADDED Requirements`, `## MODIFIED Requirements`, `## REMOVED Requirements`, with `### Requirement:` and `#### Scenario:` blocks.
     requires:
       - grilling
 
-  - id: to-spec
-    generates: spec.md
+  - id: design
+    generates: design.md
     description: AI Hero implementation specification synthesized solely from grilling-context.md
     template: aihero-spec.md
     instruction: |
-      Synthesize `openspec/changes/<id>/spec.md` using AI Hero's `/to-spec` process.
+      Synthesize `openspec/changes/<id>/design.md` using AI Hero's `/to-spec` process.
 
       **Precedence rule**: These schema instructions take precedence over any conflicting step in upstream `to-spec/SKILL.md`.
 
@@ -77,10 +77,15 @@ artifacts:
       - `to-spec` sets `disable-model-invocation: true`, so read `to-spec/SKILL.md` directly and follow its synthesis template without re-interviewing the user.
 
       **Input and path overrides**:
-      - `openspec/changes/<id>/grilling-context.md` is the **SOLE input** for producing `spec.md`.
-      - Write the output to `openspec/changes/<id>/spec.md` (at the change root).
-      - NEVER write to `.scratch/`, NEVER write to `openspec/changes/<id>/specs/spec.md`, and NEVER publish to GitHub/GitLab issues.
-      - Include an explicit reference to `grilling-context.md` as the source at the top of `spec.md`.
+      - `openspec/changes/<id>/grilling-context.md` is the **SOLE input** for producing `design.md`.
+      - Write the output to `openspec/changes/<id>/design.md` (at the change root). AI Hero calls this file "the spec".
+      - NEVER write to `.scratch/`, NEVER write to `openspec/changes/<id>/specs/design.md`, and NEVER publish to GitHub/GitLab issues.
+      - Include an explicit reference to `grilling-context.md` as the source at the top of `design.md`.
+
+      End `design.md` with an `## OpenSpec coverage` section that lists every requirement from the delta specs under `specs/**/spec.md` by its exact `### Requirement:` name. Include ADDED, MODIFIED, and RENAMED-to requirements, and ignore REMOVED requirements. Reference those requirements by name instead of restating them.
+      Right after writing `design.md`, and before `/to-tickets`, run (requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`):
+      `openspec-aihero check-spec-coverage --repo . --change <id>`
+      It fails if a delta-spec requirement is missing from that section or if the section names an unknown requirement.
 
       Verify before completing this stage (requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`):
       `openspec-aihero validate-grilling --repo . --change <id> --check-spec`
@@ -92,7 +97,7 @@ artifacts:
     description: AI Hero local ticket files produced by /to-tickets; OpenSpec tracks their acceptance-criteria checkboxes directly
     template: ticket.md
     instruction: |
-      Break `openspec/changes/<id>/spec.md` into vertical-slice tickets using AI Hero's `/to-tickets` process.
+      Break `openspec/changes/<id>/design.md` into vertical-slice tickets using AI Hero's `/to-tickets` process.
 
       **Precedence rule**: These schema instructions take precedence over any conflicting step in upstream `to-tickets/SKILL.md`.
 
@@ -104,7 +109,7 @@ artifacts:
       - Use AI Hero's local ticket template in each file: a `# NN: <Ticket title>` heading, `**What to build:**`, `**Blocked by:**` (ticket numbers/titles, or "None (can start immediately)"), `**Status:** ready-for-agent`, and one `- [ ]` acceptance-criterion checkbox per line.
       - Do NOT create `openspec/changes/<id>/tasks.md` and do NOT write a combined ticket file. OpenSpec tracks the `- [ ]` / `- [x]` acceptance checkboxes across every `tickets/*.md` file directly (`apply.tracks: tickets/*.md`).
     requires:
-      - to-spec
+      - design
 
 apply:
   requires: [tickets]

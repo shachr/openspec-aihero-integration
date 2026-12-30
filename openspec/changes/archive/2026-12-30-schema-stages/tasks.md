@@ -8,3 +8,9 @@
 ## 2. Layout Audit Before Implementation
 
 - [x] 2.1 Require a passing check-layout before /implement-spec in the apply instruction and test it
+
+## 3. Design Artifact and Spec Coverage
+
+- [x] 3.1 Rename the AI Hero spec artifact to `design` at `design.md`
+- [x] 3.2 Add `check-spec-coverage` and require the coverage section in the design instruction
+- [x] 3.3 Add behavioral tests for missing, unknown, complete, renamed, removed, and non-aihero coverage

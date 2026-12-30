@@ -2,12 +2,12 @@
 
 ## Purpose
 
-Delivers the custom `aihero` schema via `presets/aihero.yaml` with ordered stages `proposal → grilling → specs → to-spec → tickets` and self-contained AI Hero overrides.
+Delivers the custom `aihero` schema via `presets/aihero.yaml` with ordered stages `proposal → grilling → specs → design → tickets` and self-contained AI Hero overrides.
 
 ## Requirements
 
 ### Requirement: Preset resolves five ordered stages and enriched AI Hero overrides
-When a target repository links `presets/aihero.yaml`, OpenSpec SHALL resolve `schema: aihero` with artifacts `proposal → grilling → specs → to-spec → tickets`, `applyRequires: ["tickets"]`, single-stage grilling overrides, and `apply` draft-PR-only override.
+When a target repository links `presets/aihero.yaml`, OpenSpec SHALL resolve `schema: aihero` with artifacts `proposal → grilling → specs → design → tickets`, `applyRequires: ["tickets"]`, single-stage grilling overrides, and `apply` draft-PR-only override.
 
 #### Scenario: Linked preset delivers stages and draft-PR-only apply instruction
 - **WHEN** a target repo links `presets/aihero.yaml` and queries `openspec status` and `openspec instructions apply`
@@ -26,3 +26,21 @@ The `aihero` schema apply instruction SHALL state that `openspec-aihero check-la
 #### Scenario: Apply instructions mention the layout audit
 - **WHEN** `openspec instructions apply` is queried for an aihero change
 - **THEN** the instruction says check-layout must pass before `/implement-spec`
+
+### Requirement: AI Hero spec is the design artifact
+The `aihero` schema SHALL use artifact id `design` and generate `openspec/changes/<id>/design.md` for the file AI Hero calls the spec. The design instruction SHALL tell `/to-spec` to write that path.
+
+#### Scenario: Status reports the design stage
+- **WHEN** a linked target repo creates an aihero change and queries `openspec status`
+- **THEN** the stage after `specs` is `design`, which generates `design.md`
+
+### Requirement: Spec coverage checks design.md against delta requirements
+The design instruction SHALL require `design.md` to end with `## OpenSpec coverage`, listing each delta requirement by its exact name and referencing requirements by name. It SHALL tell the agent to run `openspec-aihero check-spec-coverage` after writing `design.md` and before tickets. For aihero changes, the command SHALL fail if an ADDED, MODIFIED, or RENAMED-to requirement is missing from that section or the section names an unknown requirement. REMOVED requirements are ignored.
+
+#### Scenario: Missing or unknown coverage fails
+- **WHEN** `design.md` omits a delta requirement or lists a name that is not in the delta specs
+- **THEN** `openspec-aihero check-spec-coverage` exits non-zero
+
+#### Scenario: Complete coverage passes and golden-path changes are skipped
+- **WHEN** the coverage section lists every required name, or the change uses bugfix or docs-only
+- **THEN** the command exits zero

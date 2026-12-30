@@ -12,6 +12,8 @@ The `aihero` preset needs a custom OpenSpec schema (`proposal → grilling → s
 
 - Require `openspec-aihero check-layout` to pass before invoking `/implement-spec` in the schema's apply instruction.
 
+- Make the AI Hero spec the `design` artifact at `openspec/changes/<id>/design.md`, and add `check-spec-coverage` so `design.md` lists every delta requirement by name.
+
 ## Capabilities
 
 ### New Capabilities
