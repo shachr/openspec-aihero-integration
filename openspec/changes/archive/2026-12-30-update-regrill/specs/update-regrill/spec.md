@@ -33,3 +33,10 @@ Ticket and re-grill checks SHALL invoke git with an argument array and `shell: f
 #### Scenario: Ticket check git call
 - **WHEN** check-tickets reads git history
 - **THEN** git receives an argument array and no shell is used
+
+### Requirement: Update instructions include delta specs
+The aihero schema update path SHALL tell the agent to update the delta specs when requirements change, not only to regenerate design.md and the tickets.
+
+#### Scenario: Update path mentions delta specs
+- **WHEN** the aihero schema update instructions are read
+- **THEN** they say to update the delta specs under the change specs directory

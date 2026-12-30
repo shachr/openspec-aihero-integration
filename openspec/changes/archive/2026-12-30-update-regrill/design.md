@@ -10,7 +10,7 @@ Git is the ticket baseline. `update-regrill` refuses to run outside a git reposi
 
 Ticket update rules: done tickets stay frozen; obsolete tickets that were not started are superseded rather than deleted; new tickets continue numbering after the highest existing number; in-progress tickets need the user's decision.
 
-`update-regrill` augments `grilling-context.md`, deletes stale `design.md`, and marks design ready.
+`update-regrill` augments `grilling-context.md`, deletes stale `design.md`, and marks design ready. The update instructions also tell the agent to update the delta specs, not only regenerate `design.md` and the tickets.
 
 ## Alternatives rejected
 

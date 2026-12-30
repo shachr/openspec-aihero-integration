@@ -271,3 +271,12 @@ test("check-tickets --base compares against the given git ref and rejects unknow
     s.cleanup();
   }
 });
+
+test("schema update instructions mention updating the delta specs", () => {
+  const schema = fs.readFileSync(path.join(REPO_ROOT, "schemas", "aihero", "schema.yaml"), "utf8");
+  const start = schema.indexOf("Update path (`openspec-update-change`)");
+  assert.ok(start >= 0);
+  const section = schema.slice(start, schema.indexOf("requires:", start));
+  assert.match(section, /update the delta specs/i);
+  assert.match(section, /openspec\/changes\/<id>\/specs\//);
+});

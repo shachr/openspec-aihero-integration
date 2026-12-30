@@ -17,3 +17,8 @@
 ## 4. Windows Process Invocation
 
 - [x] 4.1 Move this slice's Windows process invocation into this slice and run the tests
+
+## 5. Delta Spec Update Instruction
+
+- [x] 5.1 Mention updating the delta specs in the schema update instructions
+- [x] 5.2 Add a behavioral test that the update instructions mention the delta specs

@@ -121,6 +121,7 @@ artifacts:
       - Augment `grilling-context.md` and delete stale `design.md` by running (requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`):
         `openspec-aihero update-regrill --repo . --change <id> --delta "..."`
       - Then re-run `/to-spec` so a fresh `design.md` is synthesized solely from the updated `grilling-context.md`.
+      - Also update the delta specs under `openspec/changes/<id>/specs/` so they match the changed requirements. Do not only regenerate `design.md` and the tickets.
       - Git is the record of the tickets before the update. Before running `update-regrill`, make sure `openspec/changes/<id>/tickets/` has no uncommitted changes; `update-regrill` refuses otherwise, and refuses if the project is not a git repository. Record the current commit (`git rev-parse HEAD`) if the update may be committed before it is checked.
       - After re-running `/to-spec`, re-run `/to-tickets` against the fresh `design.md` and update `openspec/changes/<id>/tickets/NN-<slug>.md` under these ticket update rules (these instructions take precedence over `to-tickets/SKILL.md`, which has no rerun mode):
         - **Done tickets are frozen.** A ticket with `Status: done` or with all acceptance boxes ticked is never edited, deleted, or renumbered. If the update invalidates done work, add a new rework ticket that references the old ticket (for example "Rework of 02").

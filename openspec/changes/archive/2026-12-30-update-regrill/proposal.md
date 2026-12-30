@@ -13,6 +13,8 @@ Mid-change updates via `openspec-update-change` must augment `grilling-context.m
 
 - Run git from ticket checks with an argument array and `shell: false`.
 
+- Make the schema update instructions say to update the delta specs, not only regenerate design.md and tickets.
+
 ## Capabilities
 
 ### New Capabilities
