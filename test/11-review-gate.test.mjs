@@ -11,6 +11,16 @@ const REPO_ROOT = path.resolve(__dirname, "..");
 const CLI_BIN = path.join(REPO_ROOT, "bin", "openspec-aihero.mjs");
 const OPENSPEC_BIN = path.join(REPO_ROOT, "node_modules", ".bin", "openspec");
 
+function installOpenSpecWorkflows(home) {
+  for (const base of [".claude/skills", ".agents/skills"]) {
+    for (const d of ["openspec-propose","openspec-explore","openspec-apply-change","openspec-update-change","openspec-sync-specs","openspec-archive-change","openspec-verify-change"]) {
+      const dir = path.join(home, base, d);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, "SKILL.md"), "# " + d + "\n");
+    }
+  }
+}
+
 const git = (cwd, ...args) => execFileSync("git", ["-C", cwd, "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
 const GRILLING = "# Grilling\n\n## API Shape & SLA\nGET /health 200 OK, p99 < 50ms.\n\n## Event Shape\nN/A — confirmed with user: none.\n\n## DB Schema & Rollout/Migration\nN/A — confirmed with user: stateless.\n";
@@ -31,6 +41,7 @@ test("preset delivers all 3 auto lifecycle triggers and review-gate blocks until
   const xdg = path.join(sandbox, "xdg");
   const target = path.join(sandbox, "target");
   fs.mkdirSync(home, { recursive: true });
+  installOpenSpecWorkflows(home);
   fs.mkdirSync(xdg, { recursive: true });
   fs.mkdirSync(target, { recursive: true });
   const env = { ...process.env, HOME: home, XDG_DATA_HOME: xdg };
@@ -83,6 +94,7 @@ test("review-gate blocks ticket Status/checkbox mismatches and ticket-update-rul
   const xdg = path.join(sandbox, "xdg");
   const target = path.join(sandbox, "target");
   for (const d of [home, xdg, target]) fs.mkdirSync(d, { recursive: true });
+  installOpenSpecWorkflows(home);
   const env = { ...process.env, HOME: home, XDG_DATA_HOME: xdg };
   try {
     git(target, "init", "-q");
