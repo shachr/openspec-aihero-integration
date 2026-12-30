@@ -1,0 +1,6 @@
+schema: aihero
+
+context: |
+  This repository uses the OpenSpec + AI Hero integration.
+  Keep all AI Hero working artifacts inside openspec/changes/<id>/.
+  Never edit OpenSpec-managed openspec-* skills directly (openspec update reverts them).
