@@ -18,6 +18,8 @@ Target repositories should adopt the OpenSpec + AI Hero integration by linking a
 - Make setup maintain the tracker pointer in both `AGENTS.md` and `CLAUDE.md`, creating either file when needed, while preserving `CLAUDE.md` files that import `AGENTS.md`.
 - Make repository doctor fail when the local tracker configuration or either agent pointer is missing, and make setup print doctor failures and warnings with their fixes.
 
+- Store the AI Hero spec produced by `/to-spec` at `openspec/changes/<id>/design.md`, and make the tracker template and doctor expect that path.
+
 ## Capabilities
 
 ### New Capabilities

@@ -16,7 +16,7 @@ export function checkTrackerConfig(root) {
     problems.push(file + " is missing");
   } else {
     if (!/openspec\/changes\/<[^>]+>\//.test(text)) problems.push("does not point to local markdown under openspec/changes/<id>/");
-    if (!/openspec\/changes\/<[^>]+>\/spec\.md/.test(text)) problems.push("does not name openspec/changes/<id>/spec.md");
+    if (!/openspec\/changes\/<[^>]+>\/design\.md/.test(text)) problems.push("does not name openspec/changes/<id>/design.md");
     if (!/openspec\/changes\/<[^>]+>\/tickets\//.test(text)) problems.push("does not name openspec/changes/<id>/tickets/");
     if (!/\.scratch/.test(text) || !/(never|do not|don't|must not|forbid)[^\n]*\.scratch/i.test(text)) problems.push("does not forbid .scratch/");
     if (!/\bgh\b/.test(text) || !/\bglab\b/.test(text) || !/(do not|don't|never|must not|forbid)[^\n]*\b(gh|glab)\b/i.test(text)) problems.push("does not forbid gh/glab issues");

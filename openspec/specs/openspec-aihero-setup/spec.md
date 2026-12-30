@@ -42,7 +42,7 @@ When a repository does not link the `aihero` preset, `openspec-aihero doctor` SH
 - **THEN** all `openspec-*` skill files and links remain unchanged
 
 ### Requirement: Doctor checks tracker configuration and agent pointers
-In repository mode, `openspec-aihero doctor` SHALL fail when `docs/agents/issue-tracker.md` is missing or does not configure local markdown under `openspec/changes/<id>/`, including `spec.md` and `tickets/`, while forbidding `.scratch` and `gh` or `glab` issues. It SHALL also fail when `AGENTS.md` or `CLAUDE.md` does not point to the tracker, unless `CLAUDE.md` imports an `AGENTS.md` that contains the pointer. Each failure SHALL recommend `openspec-aihero setup`.
+In repository mode, `openspec-aihero doctor` SHALL fail when `docs/agents/issue-tracker.md` is missing or does not configure local markdown under `openspec/changes/<id>/`, including `design.md` and `tickets/`, while forbidding `.scratch` and `gh` or `glab` issues. It SHALL also fail when `AGENTS.md` or `CLAUDE.md` does not point to the tracker, unless `CLAUDE.md` imports an `AGENTS.md` that contains the pointer. Each failure SHALL recommend `openspec-aihero setup`.
 
 #### Scenario: Tracker configuration is missing
 - **WHEN** doctor runs in a repository without a valid local tracker configuration

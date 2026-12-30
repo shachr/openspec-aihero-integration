@@ -17,3 +17,8 @@
 - [x] 3.2 Add repository doctor checks for the tracker configuration and agent pointers
 - [x] 3.3 Print doctor failures and warnings with fixes during setup
 - [x] 3.4 Update setup documentation and add behavioral tests
+
+## 4. AI Hero Spec Lives at design.md
+
+- [x] 4.1 Point the issue tracker template at `openspec/changes/<id>/design.md` and tell AI Hero that "the spec" lives there
+- [x] 4.2 Make doctor require `design.md` in the tracker configuration and update tests

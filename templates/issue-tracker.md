@@ -5,8 +5,8 @@ This repository uses the **local markdown** issue tracker, scoped strictly insid
 ## Paths
 
 - **Active change root**: `openspec/changes/<change-id>/`
-- **Spec file** (produced by `/to-spec`): `openspec/changes/<change-id>/spec.md`
-  - NEVER write to `openspec/changes/<change-id>/specs/spec.md` (that directory belongs to OpenSpec delta specs).
+- **Spec file** (produced by `/to-spec`): `openspec/changes/<change-id>/design.md`. AI Hero calls this file "the spec"; it lives at `design.md`.
+  - NEVER write the AI Hero spec to `openspec/changes/<change-id>/spec.md` or `openspec/changes/<change-id>/specs/spec.md` (the `specs/` directory belongs to OpenSpec delta specs).
   - NEVER write to `.scratch/`.
 - **Tickets** (produced by `/to-tickets`): `openspec/changes/<change-id>/tickets/NN-<slug>.md`
   - The ticket files are the tracker OpenSpec follows: each ticket carries its own acceptance-criteria checkboxes (`- [ ] ...`). There is no separate `tasks.md`.

@@ -48,6 +48,9 @@ test("install places openspec-aihero-setup globally; setup links preset via path
     assert.equal(fs.existsSync(path.join(target, "openspec", "schemas")), false);
     assert.equal(fs.existsSync(path.join(target, "scripts")), false);
     assert.ok(fs.existsSync(path.join(target, "docs", "agents", "issue-tracker.md")));
+    const tracker = fs.readFileSync(path.join(target, "docs", "agents", "issue-tracker.md"), "utf8");
+    assert.match(tracker, /openspec\/changes\/<change-id>\/design\.md/);
+    assert.match(tracker, /the spec/i);
 
     // Real OpenSpec 2.5.0 resolves the linked preset and creates a change using preset: aihero
     execFileSync(OPENSPEC_BIN, ["new", "change", "smoke-preset"], { cwd: target, stdio: "pipe" });
