@@ -66,3 +66,89 @@ test("classify-schema switches preset in .openspec.yaml on single match and Open
     fs.rmSync(sandbox, { recursive: true, force: true });
   }
 });
+
+
+function runCli(args) {
+  try {
+    const stdout = execFileSync(process.execPath, [CLI_BIN, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    return { status: 0, stdout, stderr: "" };
+  } catch (err) {
+    return { status: err.status ?? 1, stdout: err.stdout?.toString() || "", stderr: err.stderr?.toString() || "" };
+  }
+}
+
+test("classify-schema --promote switches a golden-path change back to aihero and drops tasks.md", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-06-promote-"));
+  try {
+    const dir = path.join(tmp, "openspec", "changes", "fix-login");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, ".openspec.yaml"), "preset: bugfix\ncreated: 2026-12-30\n");
+    fs.writeFileSync(path.join(dir, "proposal.md"), "# Proposal\n\nFix login.\n");
+    fs.writeFileSync(path.join(dir, "tasks.md"), "- [ ] reproduce\n");
+    const res = runCli(["classify-schema", "--promote", "fix-login", "--repo", tmp, "--json"]);
+    assert.equal(res.status, 0, res.stdout + res.stderr);
+    assert.match(fs.readFileSync(path.join(dir, ".openspec.yaml"), "utf8"), /^preset: aihero$/m);
+    assert.equal(fs.readFileSync(path.join(dir, "proposal.md"), "utf8"), "# Proposal\n\nFix login.\n");
+    assert.equal(fs.existsSync(path.join(dir, "tasks.md")), false);
+    assert.match(JSON.parse(res.stdout).message, /resume at grilling/);
+
+    const docs = path.join(tmp, "openspec", "changes", "docs");
+    fs.mkdirSync(docs, { recursive: true });
+    fs.writeFileSync(path.join(docs, ".openspec.yaml"), "preset: docs-only\nskip_specs: true\n");
+    fs.writeFileSync(path.join(docs, "proposal.md"), "# Docs\n");
+    assert.equal(runCli(["classify-schema", "--promote", "docs", "--repo", tmp]).status, 0);
+    const meta = fs.readFileSync(path.join(docs, ".openspec.yaml"), "utf8");
+    assert.match(meta, /^preset: aihero$/m);
+    assert.doesNotMatch(meta, /skip_specs/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("classify-schema --promote refuses after apply has started", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-06-started-"));
+  try {
+    const dir = path.join(tmp, "openspec", "changes", "fix-login");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, ".openspec.yaml"), "preset: bugfix\n");
+    fs.writeFileSync(path.join(dir, "proposal.md"), "# Proposal\n");
+    fs.writeFileSync(path.join(dir, "tasks.md"), "- [x] reproduce\n- [ ] fix\n");
+    const res = runCli(["classify-schema", "--promote", "fix-login", "--repo", tmp]);
+    assert.equal(res.status, 1);
+    assert.match(res.stderr, /apply has started/);
+    assert.match(fs.readFileSync(path.join(dir, ".openspec.yaml"), "utf8"), /^preset: bugfix$/m);
+    assert.equal(fs.existsSync(path.join(dir, "tasks.md")), true);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("classify-schema --check-fit blocks strong golden-path mismatches and skips aihero", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-06-fit-"));
+  try {
+    const dir = path.join(tmp, "openspec", "changes", "fix-login");
+    fs.mkdirSync(path.join(dir, "specs", "auth"), { recursive: true });
+    fs.writeFileSync(path.join(dir, ".openspec.yaml"), "preset: bugfix\n");
+    fs.writeFileSync(path.join(dir, "proposal.md"), "# Proposal\n\n### New Capabilities\n\n- none\n\n### Modified Capabilities\n\n- auth\n");
+    fs.writeFileSync(path.join(dir, "specs", "auth", "spec.md"), "## MODIFIED Requirements\n\n### Requirement: Login\nThe system SHALL reject bad passwords.\n");
+    assert.equal(runCli(["classify-schema", "--check-fit", "--change", "fix-login", "--repo", tmp]).status, 0);
+
+    fs.writeFileSync(path.join(dir, "proposal.md"), "# Proposal\n\n### New Capabilities\n\n- billing: invoices\n");
+    let res = runCli(["classify-schema", "--check-fit", "--change", "fix-login", "--repo", tmp]);
+    assert.equal(res.status, 1);
+    assert.match(res.stderr, /--promote fix-login/);
+
+    fs.writeFileSync(path.join(dir, "proposal.md"), "# Proposal\n\n### New Capabilities\n\n- none\n");
+    fs.writeFileSync(path.join(dir, "specs", "auth", "spec.md"), "## ADDED Requirements\n\n### Requirement: Export\nThe system SHALL add a new endpoint for export and a database migration.\n");
+    res = runCli(["classify-schema", "--check-fit", "--change", "fix-login", "--repo", tmp]);
+    assert.equal(res.status, 1);
+    assert.match(res.stderr, /migration/);
+
+    fs.writeFileSync(path.join(dir, ".openspec.yaml"), "preset: aihero\n");
+    res = runCli(["classify-schema", "--check-fit", "--change", "fix-login", "--repo", tmp, "--json"]);
+    assert.equal(res.status, 0);
+    assert.equal(JSON.parse(res.stdout).skipped, true);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

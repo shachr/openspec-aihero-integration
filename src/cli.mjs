@@ -6,7 +6,7 @@ import { runSetup, DEFAULT_PRESET_REPO, DEFAULT_PRESETS } from "./setup.mjs";
 import { auditChangeLayout } from "./check-layout.mjs";
 import { validateGrillingContext } from "./validate-grilling.mjs";
 import { checkSpecCoverage } from "./check-spec-coverage.mjs";
-import { classifyAndSwitch } from "./classify-schema.mjs";
+import { classifyAndSwitch, promoteToAihero, checkGoldenPathFit } from "./classify-schema.mjs";
 
 function printHelp() {
   console.log(`openspec-aihero v${getCliVersion()}
@@ -25,6 +25,8 @@ Repo & change commands:
   check-spec-coverage [--repo <dir>] --change <id> [--json]
   validate-grilling [--repo <dir>] --change <id> [--check-spec] [--json]
   classify-schema [--repo <dir>] --change <id> [--switch <name>] [--json]
+  classify-schema --promote <id> [--repo <dir>] [--json]
+  classify-schema --check-fit --change <id> [--repo <dir>] [--json]
 `);
 }
 
@@ -44,6 +46,8 @@ function parseFlags(argv) {
     openspecBin: "",
     change: "",
     switchTo: "",
+    promote: "",
+    checkFit: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -60,6 +64,8 @@ function parseFlags(argv) {
     else if (a === "--openspec-bin" && argv[i + 1]) opts.openspecBin = path.resolve(argv[++i]);
     else if (a === "--change" && argv[i + 1]) opts.change = argv[++i];
     else if (a === "--switch" && argv[i + 1]) opts.switchTo = argv[++i];
+    else if (a === "--promote" && argv[i + 1]) opts.promote = argv[++i];
+    else if (a === "--check-fit") opts.checkFit = true;
   }
   return opts;
 }
@@ -146,6 +152,24 @@ export function main(args) {
     process.exit(res.ok ? 0 : 1);
   }
 
+  if (cmd === "classify-schema" && opts.promote) {
+    const res = promoteToAihero(opts.repo, opts.promote);
+    if (opts.json) console.log(JSON.stringify(res, null, 2));
+    else if (res.ok) console.log(res.message);
+    else console.error("PROMOTE ERROR: " + res.error);
+    process.exit(res.ok ? 0 : 1);
+  }
+  if (cmd === "classify-schema" && opts.checkFit) {
+    if (!opts.change) { console.error("Missing --change <id>"); process.exit(2); }
+    const res = checkGoldenPathFit(opts.repo, opts.change);
+    if (opts.json) console.log(JSON.stringify(res, null, 2));
+    else if (res.ok) console.log(res.message);
+    else {
+      console.error("FIT ERROR: " + (res.error || res.message));
+      for (const sig of res.signals || []) console.error("  - " + sig);
+    }
+    process.exit(res.ok ? 0 : 1);
+  }
   if (cmd === "classify-schema") {
     if (!opts.change) { console.error("Missing --change <id>"); process.exit(2); }
     const res = classifyAndSwitch(opts.repo, opts.change, { forceSchema: opts.switchTo });

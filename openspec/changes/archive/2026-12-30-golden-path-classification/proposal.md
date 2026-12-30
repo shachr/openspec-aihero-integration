@@ -11,6 +11,10 @@ Isolated bug fixes and documentation-only edits should be classified at the end 
 - Add `src/classify-schema.mjs` and wire `openspec-aihero classify-schema` into the global CLI.
 - Add behavioral test `test/06-golden-path-classification.test.mjs`.
 
+- Add `openspec-aihero classify-schema --promote <id>` to switch a golden-path change back to `aihero`, keeping proposal.md, dropping the golden-path tasks.md, and refusing if apply has started.
+- Add disqualifiers to the bugfix and docs-only specs and tasks instructions, telling the agent to stop and run `--promote` when it hits one.
+- Add `openspec-aihero classify-schema --check-fit --change <id>`, which fails on strong signals that a golden-path change does not fit and skips aihero changes.
+
 ## Capabilities
 
 ### New Capabilities
