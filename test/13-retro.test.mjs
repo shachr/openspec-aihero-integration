@@ -82,3 +82,36 @@ test("archive does not remind about retro.md for bugfix changes", (t) => {
   const archived = runCli(["archive", "--repo", target, "--change", "fix-login", "--yes"], env);
   assert.doesNotMatch(archived.stdout + archived.stderr, /retro\.md is missing/);
 });
+
+test("archive wrapper prints the missing retro.md reminder exactly once", (t) => {
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-retro-"));
+  t.after(() => fs.rmSync(sandbox, { recursive: true, force: true }));
+  const home = path.join(sandbox, "home");
+  const target = path.join(sandbox, "target");
+  fs.mkdirSync(home);
+  fs.mkdirSync(target);
+  const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, "config"), XDG_DATA_HOME: path.join(home, "data"), OPENSPEC_TELEMETRY: "0" };
+  execFileSync(OPENSPEC_BIN, ["init", "--tools", "none", "--force"], { cwd: target, env, stdio: "pipe" });
+  assert.equal(runCli(["setup", "--target", target, "--path", REPO_ROOT, "--skip-doctor"], env).status, 0);
+  execFileSync(OPENSPEC_BIN, ["new", "change", "finish-me"], { cwd: target, env, stdio: "pipe" });
+  const dir = path.join(target, "openspec", "changes", "finish-me");
+  fs.writeFileSync(path.join(dir, ".openspec.yaml"), "preset: aihero\n");
+  fs.writeFileSync(path.join(dir, "proposal.md"), "# Proposal\n\n## Why\nThis change provides a sufficiently detailed reason for testing the retro reminder.\n\n## What Changes\n\n- Add a health endpoint.\n");
+  fs.mkdirSync(path.join(dir, "specs", "health"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "specs", "health", "spec.md"), "# Spec Delta\n\n## Purpose\nProvides a health endpoint for monitoring service availability.\n\n## ADDED Requirements\n\n### Requirement: Health endpoint\nThe service SHALL return a successful health response.\n\n#### Scenario: Health requested\n- **WHEN** a client requests health\n- **THEN** the service returns 200\n");
+  fs.mkdirSync(path.join(dir, "tickets"));
+  fs.writeFileSync(path.join(dir, "tickets", "01-health.md"), "# 01: Health\n\n**Status:** done\n\n- [x] Health works\n");
+  fs.writeFileSync(path.join(dir, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n- ### Requirement: Health endpoint\n");
+
+  const promoted = runCli(["archive-promote", "--repo", target, "--change", "finish-me"], env);
+  assert.equal(promoted.status, 0, promoted.stdout + promoted.stderr);
+  assert.equal((promoted.stdout + promoted.stderr).split("retro.md is missing").length - 1, 1);
+
+  const archived = runCli(["archive", "--repo", target, "--change", "finish-me", "--yes"], env);
+  assert.equal(archived.status, 0, archived.stdout + archived.stderr);
+  const output = archived.stdout + archived.stderr;
+  assert.equal(output.split("retro.md is missing").length - 1, 1, output);
+  const lines = output.split(/\r?\n/).filter((line) => line.includes("retro.md is missing"));
+  assert.ok(lines[0].startsWith("[change.archive.before:archive-promote]"), output);
+  assert.equal(fs.existsSync(dir), false);
+});

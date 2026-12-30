@@ -148,12 +148,12 @@ test("terminal archive runs change-set completion only after a successful archiv
     "const r=require('node:child_process').spawnSync(" + JSON.stringify(OPENSPEC_BIN) + ",process.argv.slice(2),{stdio:'inherit'});process.exit(r.status??1);\n", { mode: 0o755 });
   const failed = cli("archive", "--repo", target, "--change", "second", "--yes", "--json", "--openspec-bin", fake);
   assert.equal(failed.status, 1);
-  assert.deepEqual(failed.data.steps.map((s) => s.step), ["preflight", "change.archive.before:changeset-check-archive-order", "change.archive.before:archive-promote", "openspec archive"]);
+  assert.deepEqual(failed.data.steps.map((s) => s.step), ["change.archive.before:changeset-check-archive-order", "change.archive.before:archive-promote", "openspec archive"]);
   assert.ok(fs.existsSync(active));
 
   const second = cli("archive", "--repo", target, "--change", "second", "--yes", "--json");
   assert.equal(second.status, 0, JSON.stringify(second.data));
-  assert.deepEqual(second.data.steps.map((s) => s.step), ["preflight", "change.archive.before:changeset-check-archive-order", "change.archive.before:archive-promote", "openspec archive", "change.archive.completed:changeset-check-archive", "change-set progress"]);
+  assert.deepEqual(second.data.steps.map((s) => s.step), ["change.archive.before:changeset-check-archive-order", "change.archive.before:archive-promote", "openspec archive", "change.archive.completed:changeset-check-archive", "change-set progress"]);
   assert.equal(fs.existsSync(active), false);
   assert.ok(fs.existsSync(path.join(archived, "changeset.json")));
 });

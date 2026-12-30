@@ -14,8 +14,12 @@ The aihero review-gate instructions SHALL say that once verify passes, the agent
 - **THEN** it tells the agent to run retro after verify and write proposals to retro.md
 
 ### Requirement: Archive reminds when retro.md is missing
-The archive preflight and archive-promote SHALL remind, without blocking, when an aihero change has no retro.md. The check SHALL only test whether the file exists. bugfix and docs-only changes SHALL skip the reminder.
+Before archiving, archive-promote SHALL remind exactly once, without blocking, when an aihero change has no retro.md. The archive wrapper and the agent path SHALL both use this archive-promote reminder and SHALL NOT print a separate preflight reminder. The check SHALL only test whether the file exists. bugfix and docs-only changes SHALL skip the reminder.
 
 #### Scenario: Missing retro.md on an aihero change
 - **WHEN** an aihero change without retro.md is archived
 - **THEN** archive prints a reminder and continues
+
+#### Scenario: Wrapper prints the reminder once
+- **WHEN** the archive wrapper or the agent runs archive for an aihero change without retro.md
+- **THEN** each path prints the reminder once from archive-promote
