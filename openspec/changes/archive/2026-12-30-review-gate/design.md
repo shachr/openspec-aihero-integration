@@ -15,6 +15,8 @@ For bugfix and docs-only, completion comes from tasks.md. Ticket completion, tic
 - Trusting AI Hero's internal code review as the gate: it is not OpenSpec verify and can pass while specs or tickets are incomplete.
 - Applying ticket rules to bugfix and docs-only: those schemas track tasks.md, not tickets/*.md.
 
+The review gate also runs spec coverage for aihero changes against `design.md`.
+
 ## Consequences
 
 Adversarial review is allowed only when the review gate passes. Golden-path changes are gated on their own checklist without ticket rules.

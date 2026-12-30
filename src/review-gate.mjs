@@ -3,6 +3,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { PACKAGE_ROOT } from "./paths.mjs";
 import { auditChangeLayout } from "./check-layout.mjs";
+import { checkSpecCoverage } from "./check-spec-coverage.mjs";
 import { validateGrillingContext } from "./validate-grilling.mjs";
 import { checkTickets, readTickets } from "./check-tickets.mjs";
 
@@ -114,7 +115,12 @@ export function runReviewGate({ repoDir, changeId, openspecBin = "", base = "HEA
 
   if (readChangeWorkflow(changeDir) === "aihero") {
     const grilling = validateGrillingContext(root, changeId, { checkSpec: true, requireContracts: true });
-    checks.push({ name: "grilling-and-spec", passed: grilling.ok, detail: grilling.ok ? "grilling-context.md and spec.md valid" : grilling.errors.join("; ") });
+    checks.push({ name: "grilling-and-spec", passed: grilling.ok, detail: grilling.ok ? "grilling-context.md and design.md valid" : grilling.errors.join("; ") });
+  }
+
+  if (readChangeWorkflow(changeDir) === "aihero") {
+    const coverage = checkSpecCoverage({ repoDir: root, changeId });
+    checks.push({ name: "spec-coverage", passed: coverage.ok, detail: coverage.detail || coverage.errors.join("; ") });
   }
 
   const ok = checks.every((c) => c.passed);

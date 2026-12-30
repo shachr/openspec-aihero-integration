@@ -66,7 +66,7 @@ test("preset delivers all 3 auto lifecycle triggers and review-gate blocks until
     fs.writeFileSync(path.join(cDir, "grilling-context.md"), GRILLING);
     fs.mkdirSync(path.join(cDir, "specs", "health"), { recursive: true });
     fs.writeFileSync(path.join(cDir, "specs", "health", "spec.md"), DELTA);
-    fs.writeFileSync(path.join(cDir, "spec.md"), "# Spec\n> Source: grilling-context.md\n");
+    fs.writeFileSync(path.join(cDir, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n- ### Requirement: Health\n");
     const tDir = path.join(cDir, "tickets");
     fs.mkdirSync(tDir, { recursive: true });
     const tk = (status, box) => "# 01: Health\n\n**Blocked by:** None (can start immediately)\n\n**Status:** " + status + "\n\n- [" + box + "] Health returns 200\n";
@@ -107,7 +107,7 @@ test("review-gate blocks ticket Status/checkbox mismatches and ticket-update-rul
     fs.writeFileSync(path.join(cDir, "grilling-context.md"), GRILLING);
     fs.mkdirSync(path.join(cDir, "specs", "health"), { recursive: true });
     fs.writeFileSync(path.join(cDir, "specs", "health", "spec.md"), DELTA);
-    fs.writeFileSync(path.join(cDir, "spec.md"), "# Spec\n> Source: grilling-context.md\n");
+    fs.writeFileSync(path.join(cDir, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n- ### Requirement: Health\n");
     const tDir = path.join(cDir, "tickets");
     fs.mkdirSync(tDir);
     const tk = (status, box) => "# 01: Health\n\n**Blocked by:** None (can start immediately)\n\n**Status:** " + status + "\n\n- [" + box + "] Health returns 200\n";
@@ -139,7 +139,7 @@ test("review-gate blocks ticket Status/checkbox mismatches and ticket-update-rul
     git(target, "commit", "-q", "-m", "before update");
     const before = git(target, "rev-parse", "HEAD");
     execFileSync(process.execPath, [CLI_BIN, "update-regrill", "--repo", target, "--change", "gate-y", "--delta", "- **Q**: Change? **A**: Yes."], { env, stdio: "pipe" });
-    fs.writeFileSync(path.join(cDir, "spec.md"), "# Spec\n> Source: grilling-context.md\n");
+    fs.writeFileSync(path.join(cDir, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n- ### Requirement: Health\n");
     fs.appendFileSync(path.join(tDir, "01-health.md"), "\nEdited after done.\n");
     res = gate();
     assert.equal(res.status, 1);
@@ -284,3 +284,34 @@ for (const schema of ["bugfix", "docs-only"]) {
     }
   });
 }
+
+test("review gate blocks an aihero change whose design.md does not cover delta requirements", () => {
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-11-cov-"));
+  const home = path.join(sandbox, "home");
+  const target = path.join(sandbox, "target");
+  fs.mkdirSync(home, { recursive: true });
+  installOpenSpecWorkflows(home);
+  fs.mkdirSync(target, { recursive: true });
+  const env = { ...process.env, HOME: home, XDG_DATA_HOME: path.join(sandbox, "xdg"), OPENSPEC_TELEMETRY: "0" };
+  try {
+    execFileSync("git", ["init", "-q"], { cwd: target });
+    execFileSync(OPENSPEC_BIN, ["init", "--tools", "none", "--force"], { cwd: target, stdio: "pipe" });
+    execFileSync(process.execPath, [CLI_BIN, "install"], { env, stdio: "pipe" });
+    execFileSync(process.execPath, [CLI_BIN, "setup", "--target", target, "--path", REPO_ROOT, "--openspec-bin", OPENSPEC_BIN], { env, stdio: "pipe" });
+    execFileSync(OPENSPEC_BIN, ["new", "change", "gate-cov"], { cwd: target, stdio: "pipe" });
+    const cDir = path.join(target, "openspec", "changes", "gate-cov");
+    fs.writeFileSync(path.join(cDir, "proposal.md"), "# Proposal\n");
+    fs.writeFileSync(path.join(cDir, "grilling-context.md"), GRILLING);
+    fs.mkdirSync(path.join(cDir, "specs", "health"), { recursive: true });
+    fs.writeFileSync(path.join(cDir, "specs", "health", "spec.md"), DELTA);
+    fs.writeFileSync(path.join(cDir, "design.md"), "# Spec\n> Source: grilling-context.md\n");
+    fs.mkdirSync(path.join(cDir, "tickets"), { recursive: true });
+    fs.writeFileSync(path.join(cDir, "tickets", "01-health.md"), "# 01: Health\n\n**Status:** done\n\n- [x] Health returns 200\n");
+    const out = runCli(["review-gate", "--repo", target, "--change", "gate-cov", "--openspec-bin", OPENSPEC_BIN, "--json"]);
+    assert.equal(out.status, 1, out.stdout + out.stderr);
+    const body = JSON.parse(out.stdout);
+    assert.equal(body.checks.some((c) => c.name === "spec-coverage" && !c.passed), true, out.stdout);
+  } finally {
+    fs.rmSync(sandbox, { recursive: true, force: true });
+  }
+});

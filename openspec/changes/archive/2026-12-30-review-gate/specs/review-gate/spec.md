@@ -41,3 +41,10 @@ For bugfix and docs-only changes, `openspec-aihero review-gate` SHALL judge comp
 #### Scenario: Complete golden-path tasks pass
 - **WHEN** every task in a bugfix or docs-only `tasks.md` is checked and validation and layout pass
 - **THEN** the review gate passes without ticket checks
+
+### Requirement: Review gate checks spec coverage for aihero changes
+`openspec-aihero review-gate` SHALL run `check-spec-coverage` for aihero changes and SHALL block when `design.md` does not cover the delta-spec requirements. Bugfix and docs-only changes SHALL skip that check.
+
+#### Scenario: Missing coverage blocks review
+- **WHEN** an aihero change has a delta requirement that is not listed in the `## OpenSpec coverage` section of `design.md`
+- **THEN** the review gate exits non-zero

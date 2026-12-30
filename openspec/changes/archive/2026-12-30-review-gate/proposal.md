@@ -16,6 +16,8 @@ AI Hero's `/implement-spec` runs an internal `code-review` (step 7). OpenSpec ve
 
 - Keep bugfix and docs-only simple: they keep `tasks.md`, and bugfix uses no AI Hero main flow. The review gate checks their `tasks.md` and does not apply ticket rules.
 
+- Treat the AI Hero spec as `design.md`, and make the review gate run spec coverage for aihero changes.
+
 ## Capabilities
 
 ### New Capabilities

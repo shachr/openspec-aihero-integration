@@ -19,3 +19,8 @@
 
 - [x] 4.1 Test the review gate on bugfix and docs-only changes
 - [x] 4.2 Test the bugfix and docs-only schema flow through apply tracking and archive
+
+## 5. Design Artifact and Spec Coverage
+
+- [x] 5.1 Point review-gate and README at `design.md`
+- [x] 5.2 Run spec coverage in the review gate for aihero changes and test a missing coverage section
