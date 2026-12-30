@@ -18,7 +18,7 @@ AI Hero's `/implement-spec` runs an internal `code-review` (step 7). OpenSpec ve
 
 - Treat the AI Hero spec as `design.md`, and make the review gate run spec coverage for aihero changes.
 
-- Invoke git and openspec without a POSIX shell, and document Windows support and the confirmation commands.
+- Invoke OpenSpec from the review gate without a POSIX shell, and document Windows support and the confirmation commands. The review gate owns its own Windows-aware OpenSpec invocation; the archive, change-set, and ticket-check call sites are hardened in the slices that introduce them.
 
 ## Capabilities
 

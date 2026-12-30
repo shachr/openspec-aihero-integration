@@ -27,4 +27,8 @@
 
 ## 6. Windows Hardening
 
-- [x] 6.1 Invoke git and openspec with argument arrays and shell false, and document Windows confirmation steps
+- [x] 6.1 Invoke OpenSpec from the review gate with an argument array and shell false, and document Windows confirmation steps
+
+## 7. Windows Process Invocation
+
+- [x] 7.1 Limit the review-gate proposal text to the review-gate call site
