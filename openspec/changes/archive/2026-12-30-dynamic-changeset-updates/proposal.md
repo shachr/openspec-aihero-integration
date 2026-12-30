@@ -16,6 +16,8 @@ Active change sets evolve as individual proposals are written. `openspec-aihero 
 
 - Validate every requested add, remove, split, and reorder before writing, so a bad combined update changes nothing and makes no commits.
 
+- Run git from change-set commands with an argument array and `shell: false`.
+
 ## Capabilities
 
 ### New Capabilities

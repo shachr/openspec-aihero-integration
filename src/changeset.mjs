@@ -1,3 +1,4 @@
+import { spawnOptions } from "./platform.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { duplicateMetadataError } from "./metadata-error.mjs";
@@ -5,7 +6,7 @@ import { duplicateMetadataError } from "./metadata-error.mjs";
 import { spawnSync } from "node:child_process";
 
 function git(root, args) {
-  const r = spawnSync("git", ["-C", root, ...args], { encoding: "utf8" });
+  const r = spawnSync("git", ["-C", root, ...args], spawnOptions({ encoding: "utf8" }));
   if (r.error) return { ok: false, stdout: "", stderr: r.error.message };
   return { ok: r.status === 0, stdout: (r.stdout || "").trim(), stderr: (r.stderr || "").trim() };
 }

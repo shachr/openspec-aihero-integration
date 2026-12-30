@@ -20,3 +20,7 @@
 
 - [x] 4.1 Validate add, remove, split, and reorder before any write or commit
 - [x] 4.2 Test that a bad combined update changes nothing
+
+## 5. Windows Process Invocation
+
+- [x] 5.1 Move this slice's Windows process invocation into this slice and run the tests

@@ -30,3 +30,10 @@ Keeps active change sets editable (add, remove, reorder, split) via `openspec-ai
 #### Scenario: Bad reorder after an add
 - **WHEN** an update adds a change and also requests an invalid reorder or split
 - **THEN** the command exits non-zero, creates no files or commits, and leaves the change set unchanged
+
+### Requirement: Change sets invoke git without a shell
+Change-set commands SHALL invoke git with an argument array and `shell: false`.
+
+#### Scenario: Change-set git call
+- **WHEN** a change set runs a git command
+- **THEN** git receives an argument array and no shell is used
