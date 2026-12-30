@@ -375,6 +375,8 @@ export function formatCheckArchive({ repoDir, result }) {
     lines.push(archived + " of " + members.length + " archived in " + item.slug + (next ? "; next: " + next : ""));
   }
   return lines;
+}
+
 export function updateChangeSet({ repoDir, slug, add = [], remove = [], reorder = [], split = null, preset = "aihero" }) {
   const root = path.resolve(repoDir);
   const archivedDir = path.join(root, "openspec", "changesets", "archive", slug);
