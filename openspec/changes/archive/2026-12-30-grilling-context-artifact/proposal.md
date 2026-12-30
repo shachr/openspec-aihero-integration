@@ -14,7 +14,7 @@ Persisting `grilling-context.md` inside `openspec/changes/<id>/` makes the AI He
 
 ### New Capabilities
 
-- `grilling-context-artifact`: Persists `grilling-context.md` in the change folder and validates via `openspec-aihero validate-grilling` that it is the sole input to `spec.md`.
+- `grilling-context-artifact`: Persists `grilling-context.md` in the change folder and validates via `openspec-aihero validate-grilling` that it is the sole input to `design.md`.
 
 ### Modified Capabilities
 

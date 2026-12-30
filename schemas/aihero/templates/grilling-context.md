@@ -1,7 +1,7 @@
 # Grilling Context
 
 <!-- Persisted output of AI Hero grilling for this OpenSpec change.
-     This file is the SOLE input to /to-spec (spec.md). -->
+     This file is the SOLE input to /to-spec (design.md). -->
 
 ## Change Summary
 

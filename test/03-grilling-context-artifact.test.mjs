@@ -20,7 +20,7 @@ function runCli(args) {
   }
 }
 
-test("validate-grilling requires grilling-context.md and --check-spec requires spec.md referencing it", () => {
+test("validate-grilling requires grilling-context.md and --check-spec requires design.md referencing it", () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-03-"));
   try {
     execFileSync(OPENSPEC_BIN, ["init", "--tools", "none", "--force"], { cwd: tmp, stdio: "pipe" });
@@ -36,10 +36,10 @@ test("validate-grilling requires grilling-context.md and --check-spec requires s
     assert.equal(runCli(["validate-grilling", "--repo", tmp, "--change", "g-demo"]).status, 0);
     assert.equal(runCli(["validate-grilling", "--repo", tmp, "--change", "g-demo", "--check-spec"]).status, 1);
 
-    fs.writeFileSync(path.join(cDir, "spec.md"), "# Spec without source reference\n");
+    fs.writeFileSync(path.join(cDir, "design.md"), "# Spec without source reference\n");
     assert.equal(runCli(["validate-grilling", "--repo", tmp, "--change", "g-demo", "--check-spec"]).status, 1);
 
-    fs.writeFileSync(path.join(cDir, "spec.md"), "# Spec\n> Source: grilling-context.md\n");
+    fs.writeFileSync(path.join(cDir, "design.md"), "# Spec\n> Source: grilling-context.md\n");
     assert.equal(runCli(["validate-grilling", "--repo", tmp, "--change", "g-demo", "--check-spec"]).status, 0);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
