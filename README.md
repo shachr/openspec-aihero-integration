@@ -90,7 +90,7 @@ openspec update
 5. **`tickets`**: Follows AI Hero `/to-tickets` and writes one ticket file per vertical slice at `openspec/changes/<id>/tickets/NN-<slug>.md` (`# NN: title`, **Blocked by**, **Status**, `- [ ]` acceptance criteria). OpenSpec tracks those acceptance checkboxes directly (`generates` and `apply.tracks` are both `tickets/*.md`); there is no `tasks.md`. A ticket closes when its acceptance boxes are ticked and its `Status` is `done`. The golden-path `bugfix` and `docs-only` schemas keep their own simple `tasks.md` checklist.
 6. **`apply`**: Follows unchanged AI Hero `implement-spec/SKILL.md` with schema overrides: **draft-PR-only** (never opens a regular PR, never marks a draft PR ready for review, overriding step 8) and **OpenSpec verify authority** (`change.apply.completed` runs `openspec-aihero review-gate`; AI Hero's internal `code-review` is non-binding).
 7. **`archive`**: To archive from the terminal, run `openspec-aihero archive --repo . --change <id>` (add `--yes` to confirm). It runs the before actions, then `openspec archive`, then the completed actions, stopping if any step fails:
-   - `change.archive.before` (`auto`): `openspec-aihero archive-promote` numbers/moves accepted ADRs to `docs/adr/` and merges `glossary-delta.md` into `GLOSSARY.md`.
+   - `change.archive.before` (`auto`): `openspec-aihero archive-promote` numbers/moves accepted ADRs to `docs/adr/` and merges `glossary-delta.md` into `GLOSSARY.md` in place, preserving the AI Hero glossary format.
    - `change.archive.completed` (`auto`): `openspec-aihero changeset check-archive` moves completed change sets to `openspec/changesets/archive/<slug>`.
 
 ## 4. Behavioral Tests & Dogfooding Guide
@@ -141,12 +141,12 @@ Standing invariant: every judgment call must be agentic, never keyword or phrase
 | validate-grilling | Deterministic | Non-empty grilling context; the three contract headings exist and are non-empty; case-sensitive TBD and TODO and the <explicit answer template marker; design.md references grilling-context.md |
 | check-spec-coverage | Deterministic | Delta requirement names exactly match the list under the final OpenSpec coverage heading |
 | classify-schema | Deterministic | Lists schemas declared as golden-path schemas and reads their labeled match and disqualifier fields; switches and records the agent's reason; refuses promotion after a ticked task or ticket |
-| archive-promote | Deterministic | ADR filenames and Status fields; glossary headings and bold-term entries |
+| archive-promote | Deterministic | ADR filenames and Status fields; glossary-delta sections, AI Hero term blocks, and in-place merge conflicts |
 | archive | Deterministic | Change name, layout, spec coverage, explicit y/yes confirmation, and command exit status |
 | changeset create, update, check-archive, check-order | Deterministic | Change-set names, membership metadata, directory state, and task and ticket checkboxes |
 | update-regrill | Deterministic | Committed ticket state in git, non-empty update text, and structural grilling validation with rollback |
 | check-tickets | Deterministic | Ticket filenames, numbering, status and reason fields, checkboxes, and git history |
-| review-gate | Deterministic | Strict OpenSpec validation, task and ticket completion, ticket consistency, layout, grilling structure, and spec coverage |
+| review-gate | Deterministic | Strict OpenSpec validation, task and ticket completion, ticket consistency, layout, grilling structure, spec coverage, and the glossary-delta parse check |
 | Tracker configuration | Agentic | The setup skill has the agent read the existing and resulting tracker and judge whether it directs all work to the local markdown tracker |
 | Golden-path classification | Agentic | The agent compares the proposal with each golden-path schema's match criteria and disqualifiers and records its decision |
 | Golden-path fit | Agentic | Before implementing a bugfix or docs-only change, and when writing its artifacts, the agent judges the proposal and delta specs against the schema's disqualifiers |

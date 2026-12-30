@@ -23,6 +23,7 @@ AI Hero's `/implement-spec` runs an internal `code-review` (step 7). OpenSpec ve
 - Document that setup enables missing OpenSpec workflows, and expect the project change-set archive action in lifecycle output.
 
 - Make the review gate lifecycle action instruct the agent to judge each contract section for unconfirmed assumptions and block if any are found. The review-gate command remains structural.
+- Make the review gate run the structural glossary-delta parse and merge check for aihero changes.
 - Document the standing invariant in the README section Deterministic vs agentic checks: every judgment call is agentic, never keyword or phrase matching; deterministic code performs only structural checks.
 
 ## Capabilities

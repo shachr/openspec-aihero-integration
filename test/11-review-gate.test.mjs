@@ -335,3 +335,49 @@ test("review-gate lifecycle action assigns contract assumption judgment to the a
   assert.ok(readme.includes("## Deterministic vs agentic checks"));
   assert.ok(readme.includes("every judgment call must be agentic, never keyword or phrase matching"));
 });
+
+test("review gate structurally checks glossary-delta.md", () => {
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-11-gloss-"));
+  const home = path.join(sandbox, "home");
+  const target = path.join(sandbox, "target");
+  fs.mkdirSync(home, { recursive: true });
+  installOpenSpecWorkflows(home);
+  fs.mkdirSync(target, { recursive: true });
+  const env = { ...process.env, HOME: home, XDG_DATA_HOME: path.join(sandbox, "xdg"), OPENSPEC_TELEMETRY: "0" };
+  try {
+    execFileSync("git", ["init", "-q"], { cwd: target });
+    execFileSync(OPENSPEC_BIN, ["init", "--tools", "none", "--force"], { cwd: target, stdio: "pipe" });
+    execFileSync(process.execPath, [CLI_BIN, "install"], { env, stdio: "pipe" });
+    execFileSync(process.execPath, [CLI_BIN, "setup", "--target", target, "--path", REPO_ROOT, "--openspec-bin", OPENSPEC_BIN], { env, stdio: "pipe" });
+    execFileSync(OPENSPEC_BIN, ["new", "change", "gate-gloss"], { cwd: target, stdio: "pipe" });
+    const cDir = path.join(target, "openspec", "changes", "gate-gloss");
+    fs.writeFileSync(path.join(cDir, "proposal.md"), "# Proposal\n");
+    fs.writeFileSync(path.join(cDir, "grilling-context.md"), GRILLING);
+    fs.mkdirSync(path.join(cDir, "specs", "health"), { recursive: true });
+    fs.writeFileSync(path.join(cDir, "specs", "health", "spec.md"), DELTA);
+    fs.writeFileSync(path.join(cDir, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n- ### Requirement: Health\n");
+    fs.mkdirSync(path.join(cDir, "tickets"), { recursive: true });
+    fs.writeFileSync(path.join(cDir, "tickets", "01-health.md"), "# 01: Health\n\n**Status:** done\n\n- [x] Health returns 200\n");
+    fs.writeFileSync(path.join(target, "GLOSSARY.md"), "# Billing\n\nDomain terms for Billing.\n\n## Language\n\n**Invoice**:\nA bill.\n_Avoid_: Bill\n");
+    fs.writeFileSync(path.join(cDir, "glossary-delta.md"), "## ADDED Terms\n\n**Invoice**:\nAlready present.\n");
+    const bad = runCli(["review-gate", "--repo", target, "--change", "gate-gloss", "--openspec-bin", OPENSPEC_BIN, "--json"]);
+    assert.equal(bad.status, 1, bad.stdout + bad.stderr);
+    const badBody = JSON.parse(bad.stdout);
+    const badCheck = badBody.checks.find((c) => c.name === "glossary-delta");
+    assert.equal(badCheck.passed, false, bad.stdout);
+    assert.match(badCheck.detail, /already exists/);
+
+    fs.writeFileSync(path.join(cDir, "glossary-delta.md"), "## ADDED Terms\n\n**Payment**:\nMoney received.\n_Avoid_: Charge\n");
+    const good = runCli(["review-gate", "--repo", target, "--change", "gate-gloss", "--openspec-bin", OPENSPEC_BIN, "--json"]);
+    assert.equal(good.status, 0, good.stdout + good.stderr);
+    const goodBody = JSON.parse(good.stdout);
+    assert.equal(goodBody.checks.find((c) => c.name === "glossary-delta").passed, true, good.stdout);
+
+    fs.writeFileSync(path.join(target, "GLOSSARY-MAP.md"), "# Map\n");
+    const mapped = runCli(["review-gate", "--repo", target, "--change", "gate-gloss", "--openspec-bin", OPENSPEC_BIN, "--json"]);
+    assert.equal(mapped.status, 1, mapped.stdout + mapped.stderr);
+    assert.match(JSON.parse(mapped.stdout).checks.find((c) => c.name === "glossary-delta").detail, /multi-context glossaries not supported yet/);
+  } finally {
+    fs.rmSync(sandbox, { recursive: true, force: true });
+  }
+});

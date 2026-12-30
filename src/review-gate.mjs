@@ -7,6 +7,7 @@ import { auditChangeLayout } from "./check-layout.mjs";
 import { checkSpecCoverage } from "./check-spec-coverage.mjs";
 import { validateGrillingContext } from "./validate-grilling.mjs";
 import { checkTickets, readTickets } from "./check-tickets.mjs";
+import { checkGlossaryDelta } from "./glossary-delta.mjs";
 
 function resolveOpenspecBin(repoDir, explicitBin) {
   if (explicitBin) return explicitBin;
@@ -125,6 +126,15 @@ export function runReviewGate({ repoDir, changeId, openspecBin = "", base = "HEA
   if (readChangeWorkflow(changeDir) === "aihero") {
     const coverage = checkSpecCoverage({ repoDir: root, changeId });
     checks.push({ name: "spec-coverage", passed: coverage.ok, detail: coverage.detail || coverage.errors.join("; ") });
+  }
+
+  if (readChangeWorkflow(changeDir) === "aihero") {
+    const glossary = checkGlossaryDelta({ repoDir: root, changeId });
+    checks.push({
+      name: "glossary-delta",
+      passed: glossary.ok,
+      detail: glossary.ok ? (glossary.skipped ? "No glossary-delta.md" : "glossary-delta.md parses and can merge") : glossary.errors.join("; "),
+    });
   }
 
   const ok = checks.every((c) => c.passed);

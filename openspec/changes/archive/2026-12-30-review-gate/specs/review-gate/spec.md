@@ -69,3 +69,10 @@ The README SHALL contain a Deterministic vs agentic checks section stating that 
 #### Scenario: Reader checks responsibility for a check
 - **WHEN** a reader opens the README section Deterministic vs agentic checks
 - **THEN** the section lists the deterministic structural checks and the judgments assigned to the agent
+
+### Requirement: Review gate structurally checks the glossary delta
+For aihero changes, openspec-aihero review-gate SHALL run the structural glossary-delta check used by archive preflight. It SHALL block when glossary-delta.md cannot be parsed, when the planned merge conflicts with GLOSSARY.md, or when GLOSSARY-MAP.md exists. It SHALL NOT judge whether a term belongs in the glossary.
+
+#### Scenario: Invalid glossary delta blocks review
+- **WHEN** an aihero change has a glossary-delta.md that adds a term already in GLOSSARY.md
+- **THEN** the review gate exits non-zero and reports the glossary-delta check as failed

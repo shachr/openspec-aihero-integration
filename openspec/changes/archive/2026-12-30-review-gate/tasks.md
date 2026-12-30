@@ -43,3 +43,8 @@
 - [x] 9.1 Add the agent judgment of contract sections to the review-gate lifecycle instruction
 - [x] 9.2 Add the README section Deterministic vs agentic checks and clarify the agentic classification workflow
 - [x] 9.3 Update tests and run the test suite and strict validation
+
+## 10. Glossary Delta Check
+
+- [x] 10.1 Run the structural glossary-delta check in the review gate for aihero changes
+- [x] 10.2 Test an invalid glossary delta and a GLOSSARY-MAP.md refusal, and document the check in the README

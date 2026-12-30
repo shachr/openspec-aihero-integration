@@ -24,3 +24,5 @@ Adversarial review is allowed only when the review gate passes. Golden-path chan
 ## Deterministic and agentic review
 
 The review-gate command checks only structure: validation, files, completion checkboxes, metadata, git state, headings, and literal template leftovers. The accompanying lifecycle instruction asks the agent to read each contract section and block adversarial review when it finds an unconfirmed assumption. The README documents this division for all checks.
+
+The review gate also runs the structural glossary-delta check for aihero changes. Whether a term belongs in the glossary stays with the agent.
