@@ -69,7 +69,7 @@ openspec-aihero setup --target . --path /path/to/openspec-aihero-integration
 Setup also adds or updates a pointer to `docs/agents/issue-tracker.md` in both `AGENTS.md` and `CLAUDE.md`, creating either file when it is missing. A `CLAUDE.md` that imports `@AGENTS.md` is left as written. Setup prints doctor failures and warnings with their `Fix:` commands and exits non-zero when doctor fails.
 
 - `openspec-aihero doctor --global` runs machine checks only.
-- In a repository, `openspec-aihero doctor` fails if `propose`, `apply`, `update`, `archive`, or `verify` is missing for Claude Code or Cursor, and warns if `explore` or `sync` is missing. `doctor --global` checks the machine-global locations. To enable the workflows:
+- In a repository, `openspec-aihero doctor` fails if `propose`, `apply`, `update`, `archive`, or `verify` is missing for Claude Code or Cursor, and warns if `explore` or `sync` is missing. `doctor --global` checks the machine-global locations. Setup enables any missing workflows, keeps workflows already enabled, sets profile `custom`, and runs `openspec update`. If a workflow is still missing, enable it with:
 
 ```bash
 openspec config set workflows '["propose","explore","apply","update","sync","archive","verify"]'

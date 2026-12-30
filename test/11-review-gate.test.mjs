@@ -58,7 +58,7 @@ test("preset delivers all 3 auto lifecycle triggers and review-gate blocks until
     assert.match(lc, /change\.archive\.before/);
     assert.match(lc, /archive-promote \(auto\)/);
     assert.match(lc, /change\.archive\.completed/);
-    assert.match(lc, /changeset-auto-archive \(auto\)/);
+    assert.match(lc, /changeset-check-archive \(auto\)/);
 
     execFileSync(OPENSPEC_BIN, ["new", "change", "gate-x"], { cwd: target, stdio: "pipe" });
     const cDir = path.join(target, "openspec", "changes", "gate-x");
@@ -314,4 +314,9 @@ test("review gate blocks an aihero change whose design.md does not cover delta r
   } finally {
     fs.rmSync(sandbox, { recursive: true, force: true });
   }
+});
+
+test("README says setup enables missing OpenSpec workflows", () => {
+  const readme = fs.readFileSync(path.join(REPO_ROOT, "README.md"), "utf8");
+  assert.match(readme, /Setup enables any missing workflows, keeps workflows already enabled/);
 });

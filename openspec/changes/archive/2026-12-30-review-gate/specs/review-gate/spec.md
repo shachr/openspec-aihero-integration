@@ -48,3 +48,10 @@ For bugfix and docs-only changes, `openspec-aihero review-gate` SHALL judge comp
 #### Scenario: Missing coverage blocks review
 - **WHEN** an aihero change has a delta requirement that is not listed in the `## OpenSpec coverage` section of `design.md`
 - **THEN** the review gate exits non-zero
+
+### Requirement: README describes automatic workflow enablement
+The README SHALL say that setup enables missing OpenSpec workflows and keeps workflows already enabled.
+
+#### Scenario: README mentions setup workflow enablement
+- **WHEN** the README describes missing OpenSpec workflows
+- **THEN** it says setup enables missing workflows and keeps workflows already enabled

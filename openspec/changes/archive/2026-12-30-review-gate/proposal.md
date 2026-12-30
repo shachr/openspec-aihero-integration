@@ -20,6 +20,8 @@ AI Hero's `/implement-spec` runs an internal `code-review` (step 7). OpenSpec ve
 
 - Invoke OpenSpec from the review gate without a POSIX shell, and document Windows support and the confirmation commands. The review gate owns its own Windows-aware OpenSpec invocation; the archive, change-set, and ticket-check call sites are hardened in the slices that introduce them.
 
+- Document that setup enables missing OpenSpec workflows, and expect the project change-set archive action in lifecycle output.
+
 ## Capabilities
 
 ### New Capabilities

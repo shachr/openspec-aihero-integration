@@ -32,3 +32,8 @@
 ## 7. Windows Process Invocation
 
 - [x] 7.1 Limit the review-gate proposal text to the review-gate call site
+
+## 8. Workflow Documentation and Change-Set Lifecycle
+
+- [x] 8.1 Document in the README that setup enables missing OpenSpec workflows
+- [x] 8.2 Expect the project change-set archive action in the review-gate lifecycle test
