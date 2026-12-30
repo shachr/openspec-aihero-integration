@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { parse } from "yaml";
+import { parse, stringify } from "yaml";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -71,6 +71,12 @@ test("classify-schema --schema switches preset and OpenSpec resolves the switche
 });
 
 
+function linkCollection(target, use = ["aihero", "bugfix", "docs-only"], collection = REPO_ROOT) {
+  fs.mkdirSync(path.join(target, "openspec"), { recursive: true });
+  fs.writeFileSync(path.join(target, "openspec", "config.yaml"),
+    stringify({ presets: [{ path: collection.replace(/\\/g, "/"), use }] }));
+}
+
 function runCli(args) {
   try {
     const stdout = execFileSync(process.execPath, [CLI_BIN, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
@@ -82,6 +88,7 @@ function runCli(args) {
 
 test("classify-schema --promote switches a golden-path change back to aihero and drops tasks.md", () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-06-promote-"));
+  linkCollection(tmp);
   try {
     const dir = path.join(tmp, "openspec", "changes", "fix-login");
     fs.mkdirSync(dir, { recursive: true });
@@ -110,6 +117,7 @@ test("classify-schema --promote switches a golden-path change back to aihero and
 
 test("classify-schema --promote refuses after apply has started", () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-06-started-"));
+  linkCollection(tmp);
   try {
     const dir = path.join(tmp, "openspec", "changes", "fix-login");
     fs.mkdirSync(dir, { recursive: true });
@@ -166,6 +174,7 @@ function checkFitInstruction(text, schema) {
 
 function fixture(t) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-06-mechanics-"));
+  linkCollection(tmp);
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   const dir = path.join(tmp, "openspec", "changes", "sample");
   fs.mkdirSync(dir, { recursive: true });
@@ -176,7 +185,7 @@ function fixture(t) {
     run: (...args) => runCli(["classify-schema", "--repo", tmp, ...args]) };
 }
 
-test("classify-schema lists golden-path criteria from bundled and project schema descriptions", (t) => {
+test("classify-schema lists golden-path criteria from linked schema descriptions", (t) => {
   const f = fixture(t);
   const before = f.read();
   const listed = f.run("--json");
@@ -188,15 +197,32 @@ test("classify-schema lists golden-path criteria from bundled and project schema
     assert.ok(item.disqualifiers.length > 0);
   }
 
-  const custom = path.join(f.tmp, "openspec", "schemas", "small-refactor");
-  fs.mkdirSync(custom, { recursive: true });
-  fs.writeFileSync(path.join(custom, "schema.yaml"), 'name: small-refactor' + String.fromCharCode(10) +
-    'description: "Golden-path schema. Match when: an internal rename. Disqualifiers: public behavior changes."' + String.fromCharCode(10));
+  const collection = path.join(f.tmp, "collection");
+  fs.cpSync(path.join(REPO_ROOT, "presets"), path.join(collection, "presets"), { recursive: true });
+  fs.cpSync(path.join(REPO_ROOT, "schemas"), path.join(collection, "schemas"), { recursive: true });
+  const custom = path.join(collection, "schemas", "small-refactor");
+  fs.cpSync(path.join(collection, "schemas", "bugfix"), custom, { recursive: true });
+  const customFile = path.join(custom, "schema.yaml");
+  const doc = parse(fs.readFileSync(customFile, "utf8"));
+  doc.name = "small-refactor";
+  doc.description = "Golden-path schema. Match when: an internal rename. Disqualifiers: public behavior changes.";
+  fs.writeFileSync(customFile, stringify(doc));
+  fs.writeFileSync(path.join(collection, "presets", "small-refactor.yaml"), "schema: small-refactor\n");
+  linkCollection(f.tmp, ["aihero", "bugfix", "docs-only", "small-refactor"], collection);
+
+  const local = path.join(f.tmp, "openspec", "schemas", "small-refactor");
+  fs.mkdirSync(local, { recursive: true });
+  fs.writeFileSync(path.join(local, "schema.yaml"), stringify({ ...doc, description: "Golden-path schema. Local override ignored." }));
+  const localOnly = path.join(f.tmp, "openspec", "schemas", "local-only");
+  fs.mkdirSync(localOnly, { recursive: true });
+  fs.writeFileSync(path.join(localOnly, "schema.yaml"), stringify({ ...doc, name: "local-only" }));
+
   const out = f.run();
   assert.equal(out.status, 0, out.stdout + out.stderr);
   assert.match(out.stdout, /small-refactor/);
   assert.match(out.stdout, /Match when: an internal rename/);
   assert.match(out.stdout, /Disqualifiers: public behavior changes/);
+  assert.doesNotMatch(out.stdout, /Local override ignored|local-only/);
   assert.equal(f.read(), before);
 
   const promoted = f.run("--schema", "small-refactor", "--change", "sample");
@@ -260,6 +286,7 @@ test("schema instructions and README describe agentic classification", () => {
 
 test("promote records the promotion and says golden-path delta specs must be revisited", (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-06-promote-"));
+  linkCollection(tmp);
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   const dir = path.join(tmp, "openspec", "changes", "fix-it");
   fs.mkdirSync(dir, { recursive: true });

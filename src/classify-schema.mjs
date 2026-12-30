@@ -3,31 +3,136 @@ import path from "node:path";
 import { parse } from "yaml";
 import { PACKAGE_ROOT } from "./paths.mjs";
 
-function readSchemasFromDir(schemasDir) {
-  if (!fs.existsSync(schemasDir)) return [];
-  const schemas = [];
-  for (const entry of fs.readdirSync(schemasDir, { withFileTypes: true })) {
-    if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
-    const yamlPath = path.join(schemasDir, entry.name, "schema.yaml");
-    if (!fs.existsSync(yamlPath)) continue;
-    const raw = fs.readFileSync(yamlPath, "utf8");
-    const doc = parse(raw) || {};
-    const description = typeof doc.description === "string" ? doc.description.trim() : "";
-    schemas.push({
-      name: doc.name || entry.name,
-      description,
-      isGoldenPath: description.toLowerCase().includes("golden-path"),
-    });
+import os from "node:os";
+import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { resolveCommand, spawnOptions } from "./platform.mjs";
+
+function failure(message, fix) {
+  return new Error(message + "\nFix: " + fix);
+}
+
+function findOpenspec(root) {
+  for (const dir of [root, PACKAGE_ROOT]) {
+    const candidate = path.join(dir, "node_modules", ".bin", "openspec");
+    if (fs.existsSync(candidate)) return candidate;
   }
-  return schemas;
+  return "openspec";
+}
+
+function openspecDataDir() {
+  if (process.env.XDG_DATA_HOME) return path.join(process.env.XDG_DATA_HOME, "openspec");
+  if (process.platform === "win32") {
+    return path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local"), "openspec");
+  }
+  return path.join(os.homedir(), ".local", "share", "openspec");
+}
+
+function builtinSchema(bin, name) {
+  let executable = bin;
+  if (!path.isAbsolute(bin)) {
+    executable = (process.env.PATH || "").split(path.delimiter)
+      .flatMap((dir) => [path.join(dir, bin), ...(process.platform === "win32" ? [path.join(dir, bin + ".cmd")] : [])])
+      .find((candidate) => fs.existsSync(candidate)) || bin;
+  }
+  const candidates = [];
+  try {
+    let dir = path.dirname(fs.realpathSync(executable));
+    while (true) {
+      candidates.push(path.join(dir, "schemas", name, "schema.yaml"));
+      candidates.push(path.join(dir, "node_modules", "@fission-ai", "openspec", "schemas", name, "schema.yaml"));
+      const parent = path.dirname(dir);
+      if (parent === dir) break;
+      dir = parent;
+    }
+  } catch {
+    return null;
+  }
+  // Only accept schemas belonging to the OpenSpec package itself.
+  return candidates.find((candidate) => {
+    if (!fs.existsSync(candidate)) return false;
+    const packageRoot = path.resolve(path.dirname(candidate), "../..");
+    try {
+      return JSON.parse(fs.readFileSync(path.join(packageRoot, "package.json"), "utf8")).name === "@fission-ai/openspec";
+    } catch {
+      return false;
+    }
+  }) || null;
 }
 
 export function loadAvailableSchemas(repoDir) {
-  const byName = new Map();
-  // Bundled preset collection schemas first, then any project-local overrides
-  for (const s of readSchemasFromDir(path.join(PACKAGE_ROOT, "schemas"))) byName.set(s.name, s);
-  for (const s of readSchemasFromDir(path.join(path.resolve(repoDir), "openspec", "schemas"))) byName.set(s.name, s);
-  return [...byName.values()];
+  const root = path.resolve(repoDir);
+  const setupFix = "Link presets with openspec-aihero setup --target . --sha <40-char-commit-sha> (or --path <dir>).";
+  const configPath = ["config.yaml", "config.yml"]
+    .map((name) => path.join(root, "openspec", name))
+    .find((file) => fs.existsSync(file));
+  const resolveFix = "Correct the presets links in openspec/config.yaml, then run openspec list in the repository to download them, or run openspec preset update. To relink, run openspec-aihero setup.";
+  let config = {};
+  if (configPath) {
+    try {
+      config = parse(fs.readFileSync(configPath, "utf8")) || {};
+    } catch (error) {
+      throw failure("Cannot read " + configPath + ": " + error.message, "Fix the YAML in " + configPath + ".");
+    }
+  }
+  const links = config.presets;
+  if (links === undefined || links === null || (Array.isArray(links) && links.length === 0)) {
+    throw failure("No presets are linked in " + (configPath || path.join(root, "openspec", "config.yaml")) + ".", setupFix);
+  }
+
+  // OpenSpec validates the links and downloads any pinned collection not yet cached.
+  try {
+    const bin = findOpenspec(root);
+    const resolved = resolveCommand(bin);
+    const run = spawnSync(resolved.command, [...resolved.prefixArgs, "lifecycle", "actions", "--json"],
+      spawnOptions({ cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: process.env }));
+    let lifecycle = null;
+    try { lifecycle = JSON.parse(run.stdout || ""); } catch {}
+    const errors = Array.isArray(lifecycle?.status) ? lifecycle.status.filter((s) => s.severity === "error") : [];
+    if (run.error || run.status !== 0 || !lifecycle || errors.length) {
+      const detail = errors.map((e) => e.message + (e.fix ? " (" + e.fix + ")" : "")).join("; ")
+        || run.error?.message || String((run.stderr || "") + (lifecycle ? "" : (run.stdout || ""))).trim()
+        || "OpenSpec could not resolve the linked presets.";
+      throw new Error(detail);
+    }
+    if (!Array.isArray(links)) throw new Error("presets must be a list.");
+
+    const schemas = new Map();
+    for (const link of links) {
+      let dir;
+      if (link.repo) {
+        const repo = String(link.repo).trim();
+        const sha = String(link.sha).toLowerCase();
+        const hash = createHash("sha256").update(repo).digest("hex").slice(0, 12);
+        const cache = path.join(openspecDataDir(), "presets");
+        const matches = fs.existsSync(cache)
+          ? fs.readdirSync(cache).filter((name) => name.endsWith("-" + hash)).map((name) => path.join(cache, name, sha))
+          : [];
+        dir = matches.find((candidate) => fs.existsSync(candidate));
+        if (!dir) throw new Error("The preset collection " + repo + " at " + sha + " is not in OpenSpec's download cache.");
+      } else {
+        dir = path.resolve(path.dirname(configPath), String(link.path).replace(/\\/g, "/"));
+      }
+      for (const name of link.use) {
+        const preset = parse(fs.readFileSync(path.join(dir, "presets", name + ".yaml"), "utf8"));
+        let schemaFile = path.join(dir, "schemas", preset.schema, "schema.yaml");
+        if (!fs.existsSync(schemaFile)) {
+          schemaFile = builtinSchema(bin, preset.schema);
+          if (!schemaFile) throw new Error("Cannot read schema '" + preset.schema + "' for linked preset '" + name + "'.");
+        }
+        const doc = parse(fs.readFileSync(schemaFile, "utf8")) || {};
+        const description = typeof doc.description === "string" ? doc.description.trim() : "";
+        schemas.set(name, {
+          name,
+          description,
+          isGoldenPath: description.toLowerCase().includes("golden-path"),
+        });
+      }
+    }
+    return [...schemas.values()];
+  } catch (error) {
+    throw failure("Cannot resolve linked presets: " + error.message, resolveFix);
+  }
 }
 
 export function switchChangeSchema(repoDir, changeId, targetName, { skipSpecs = false } = {}) {
@@ -61,7 +166,10 @@ function descriptionPart(description, label) {
 }
 
 export function listGoldenPathSchemas(repoDir) {
-  const schemas = loadAvailableSchemas(repoDir)
+  let available;
+  try { available = loadAvailableSchemas(repoDir); }
+  catch (error) { return { ok: false, switched: false, error: error.message }; }
+  const schemas = available
     .filter((s) => s.isGoldenPath && s.name !== "aihero")
     .map((s) => ({
       name: s.name,
@@ -104,8 +212,11 @@ export function classifyAndSwitch(repoDir, changeId, { schema = "", reason = und
   }
   const metaPath = path.join(path.resolve(repoDir), "openspec", "changes", changeId, ".openspec.yaml");
   if (!fs.existsSync(metaPath)) return { ok: false, switched: false, error: "Missing .openspec.yaml at " + metaPath };
-  const found = loadAvailableSchemas(repoDir).find((s) => s.name === schema);
-  if (!found) return { ok: false, switched: false, error: "Unknown schema: " + schema };
+  let available;
+  try { available = loadAvailableSchemas(repoDir); }
+  catch (error) { return { ok: false, switched: false, error: error.message }; }
+  const found = available.find((s) => s.name === schema);
+  if (!found) return { ok: false, switched: false, error: "Unknown schema: " + schema + ". Not listed in the linked presets' use lists. Available schemas: " + available.map((s) => s.name).join(", ") + "." };
   switchChangeSchema(repoDir, changeId, found.name, { skipSpecs: found.name === "docs-only" });
   recordReason(metaPath, reason);
   return {
@@ -116,8 +227,6 @@ export function classifyAndSwitch(repoDir, changeId, { schema = "", reason = und
     message: "Switched to '" + found.name + "'." + (reason !== undefined ? " Reason: " + reason.trim() : ""),
   };
 }
-
-const GOLDEN_PATHS = new Set(["bugfix", "docs-only"]);
 
 function changeSchemaName(metaRaw) {
   const m = metaRaw.match(/^preset:\s*["']?([^"'\n]+)["']?/m) || metaRaw.match(/^schema:\s*["']?([^"'\n]+)["']?/m);
@@ -147,9 +256,15 @@ export function promoteToAihero(repoDir, changeId, { reason = undefined } = {}) 
   if (!fs.existsSync(metaPath)) return { ok: false, error: "Missing .openspec.yaml at " + metaPath };
   const raw = fs.readFileSync(metaPath, "utf8");
   const current = changeSchemaName(raw);
-  const golden = loadAvailableSchemas(repoDir).some((s) => s.isGoldenPath && s.name !== "aihero" && s.name === current);
-  if (!golden && !GOLDEN_PATHS.has(current)) {
-    return { ok: false, error: "Change '" + changeId + "' uses schema '" + current + "', not a golden-path schema; nothing to promote." };
+  let available;
+  try { available = loadAvailableSchemas(repoDir); }
+  catch (error) { return { ok: false, error: error.message }; }
+  const golden = available.some((s) => s.isGoldenPath && s.name !== "aihero" && s.name === current);
+  if (!golden) {
+    return { ok: false, error: "Change '" + changeId + "' uses schema '" + current + "', not a linked golden-path schema; nothing to promote." };
+  }
+  if (!available.some((s) => s.name === "aihero")) {
+    return { ok: false, error: "Cannot promote '" + changeId + "': aihero is not a linked preset. Available schemas: " + available.map((s) => s.name).join(", ") + ".\nFix: Add aihero to the presets links in openspec/config.yaml." };
   }
   if (applyStarted(changeDir)) {
     return { ok: false, error: "Cannot promote '" + changeId + "': apply has started (a task or ticket is ticked). Nothing was changed." };

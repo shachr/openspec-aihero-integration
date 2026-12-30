@@ -62,6 +62,8 @@ openspec-aihero setup --target . --sha <full-40-char-commit-sha>
 openspec-aihero setup --target . --path /path/to/openspec-aihero-integration
 ```
 
+The `use:` list selects which presets from that collection the repository enables. A relative `path:` in `openspec/config.yaml` is resolved from the `openspec/` folder. OpenSpec downloads pinned commits into its global data directory; `openspec-aihero classify-schema` reads the same resolved collection.
+
 ### Setup, agent guidance, and diagnostics
 
 `openspec-aihero setup` does not install a PreToolUse hook. `openspec-aihero check-layout --repo . --change <id>` is a repository audit: it fails on a root `.scratch/`, leaked root `grilling-context.md` or `glossary-delta.md`, `openspec/changes/<id>/specs/design.md`, a stray `spec.md` at the change root, numbered ADRs in the change folder, or tickets outside `openspec/changes/<id>/tickets/`. The preset runs it as an auto `change.apply.before` action, and the review gate and `openspec-aihero archive` preflight run it too.
@@ -122,7 +124,11 @@ To move the vendored skills to a new upstream commit:
 
 The agent classifies each proposal and decides whether a golden-path change still fits. The CLI provides only the mechanics:
 
-- `openspec-aihero classify-schema --repo .` lists the available golden-path schemas with the match criteria and disqualifiers from their schema descriptions.
+Listing, switching, and promotion use only the presets linked in the repository's `openspec/config.yaml` and listed in `use:`. The CLI first runs `openspec lifecycle actions --json`, which lets OpenSpec validate the links and download any missing pinned collection. It then reads schema descriptions from OpenSpec's cache for that commit or from the linked local folder. Switching refuses a preset that is not enabled and names the available ones; promotion requires both the current golden-path preset and `aihero` to be linked.
+
+The classifier does not fall back to the schemas bundled with the installed CLI. It also ignores repository-local `openspec/schemas/` files, because OpenSpec reads the preset collection's schema for changes that use a linked preset. If no presets are linked or the linked collection cannot be resolved, the command fails with a `Fix:` line.
+
+- `openspec-aihero classify-schema --repo .` lists the available golden-path schemas with the match criteria and disqualifiers from their schema descriptions. Descriptions come from the repository's linked and enabled presets.
 - `openspec-aihero classify-schema --repo . --change <id> --schema <name> --reason "<text>"` switches the change and records the reason as `x-classification-reason` in `.openspec.yaml`.
 - `openspec-aihero classify-schema --repo . --promote <id> --reason "<text>"` returns a golden-path change to `aihero`. It refuses once any task or ticket is ticked.
 
