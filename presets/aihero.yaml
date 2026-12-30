@@ -7,6 +7,17 @@ context: |
 
 lifecycle:
   actions:
+    apply-preflight:
+      title: Check layout and golden-path fit before implementation
+      description: Runs the layout audit and, for golden-path changes, the golden-path fit check before implementation starts.
+      instructions: |
+        Requires openspec-aihero CLI >= 0.1.0 (if missing, run `openspec-aihero doctor`).
+        Before implementing, run:
+        openspec-aihero check-layout --repo . --change <change-id>
+        If it fails, fix the reported layout violations and rerun it. Do not start implementation until it passes.
+        Then run:
+        openspec-aihero classify-schema --check-fit --change <change-id>
+        If it fails, run `openspec-aihero classify-schema --promote <change-id>` and resume at grilling.
     archive-promote:
       title: Promote accepted ADRs and glossary delta to root
       description: Numbers and moves accepted unnumbered ADRs from openspec/changes/<id>/adrs/ into docs/adr/ and merges glossary-delta.md into root GLOSSARY.md.
@@ -22,4 +33,7 @@ lifecycle:
   triggers:
     - on: change.archive.before
       action: archive-promote
+      mode: auto
+    - on: change.apply.before
+      action: apply-preflight
       mode: auto

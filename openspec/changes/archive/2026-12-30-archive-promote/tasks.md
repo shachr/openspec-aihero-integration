@@ -10,3 +10,9 @@
 - [x] 2.1 Implement openspec-aihero archive with ordered lifecycle actions and failure handling
 - [x] 2.2 Document the terminal archive command in README and the AI Hero preset
 - [x] 2.3 Add behavioral tests for successful archiving and stopped archive sequences
+
+## 3. Apply and Archive Layout Preflight
+
+- [x] 3.1 Add the auto change.apply.before preflight action for check-layout and the golden-path fit check
+- [x] 3.2 Run check-layout in the archive preflight
+- [x] 3.3 Add behavioral tests for the apply.before action and the archive layout preflight

@@ -3,6 +3,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { PACKAGE_ROOT } from "./paths.mjs";
 import { promoteOnArchive } from "./archive-promote.mjs";
+import { auditChangeLayout } from "./check-layout.mjs";
 
 function findOpenspec(root, explicit) {
   if (explicit) return explicit;
@@ -86,6 +87,9 @@ export function runArchive({ repo = process.cwd(), change = "", yes = false, ope
     for (const a of [...before, ...completed]) {
       if (!actions[a.id]) return fail("Unsupported archive lifecycle action: " + a.id);
     }
+
+    const layout = auditChangeLayout(root, change);
+    if (!layout.ok) return fail("Layout check failed for '" + change + "'; nothing was changed. " + layout.errors.join(" "));
 
     const remaining = apply.progress?.remaining || 0;
     if (remaining > 0 && !yes) {

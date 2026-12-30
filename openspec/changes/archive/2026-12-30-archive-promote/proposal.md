@@ -12,6 +12,9 @@ Accepted unnumbered ADRs and `glossary-delta.md` inside `openspec/changes/<id>/`
 
 - Add `openspec-aihero archive --change <id> [--yes]` as the human terminal command that runs archive.before lifecycle actions and then archives the change with OpenSpec.
 
+- Add an auto `change.apply.before` lifecycle action that runs `openspec-aihero check-layout` and the golden-path fit check before implementation.
+- Run `check-layout` in the `openspec-aihero archive` preflight, before any promotion or archive.
+
 ## Capabilities
 
 ### New Capabilities

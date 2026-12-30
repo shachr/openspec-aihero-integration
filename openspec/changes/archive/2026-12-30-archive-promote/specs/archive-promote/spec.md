@@ -34,3 +34,17 @@ The README and the AI Hero preset lifecycle instructions SHALL direct humans arc
 #### Scenario: Read preset archive instructions
 - **WHEN** a user reads the AI Hero preset or README
 - **THEN** it names `openspec-aihero archive --change <id>` as the terminal archiving command
+
+### Requirement: Apply preflight runs before implementation
+The aihero preset SHALL configure an auto `change.apply.before` lifecycle action whose instructions run `openspec-aihero check-layout --repo . --change <change-id>` and `openspec-aihero classify-schema --check-fit --change <change-id>`, and say to run `--promote` when the fit check fails. The instructions SHALL name the minimum CLI version and the doctor fallback.
+
+#### Scenario: Apply before action is configured
+- **WHEN** `openspec lifecycle actions --at change.apply.before` runs in a linked repository
+- **THEN** it lists the auto apply-preflight action with the check-layout and fit-check commands
+
+### Requirement: Archive preflight checks layout
+`openspec-aihero archive` SHALL run `check-layout` before promotion or archive and SHALL stop without changing files when the layout audit fails.
+
+#### Scenario: Layout violation blocks archive
+- **WHEN** a root `.scratch/` exists and `openspec-aihero archive` runs
+- **THEN** archive exits non-zero, reports the layout failure, and leaves the change folder in place

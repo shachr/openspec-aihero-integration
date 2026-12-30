@@ -159,3 +159,32 @@ test("archive reports an OpenSpec archive failure without running later steps", 
   assert.deepEqual(result.steps.map((s) => s.step), ["change.archive.before:archive-promote", "openspec archive"]);
   assert.ok(fs.existsSync(f.dir));
 });
+
+test("preset delivers the auto change.apply.before preflight with check-layout and the fit check", (t) => {
+  const f = archiveFixture(t);
+  const out = f.osRun("lifecycle", "actions", "--at", "change.apply.before", "--json");
+  assert.match(out, /change\.apply\.before/);
+  assert.match(out, /apply-preflight/);
+  assert.match(out, /openspec-aihero check-layout --repo \. --change <change-id>/);
+  assert.match(out, /classify-schema --check-fit/);
+  assert.match(out, /"mode": "auto"/);
+
+  const dir = f.dir;
+  fs.mkdirSync(path.join(f.target, ".scratch"));
+  const blocked = f.cli("check-layout", "--repo", f.target, "--change", "finish-me");
+  assert.equal(blocked.status, 1);
+  assert.match(blocked.stderr, /\.scratch/);
+  fs.rmSync(path.join(f.target, ".scratch"), { recursive: true });
+  assert.equal(f.cli("check-layout", "--repo", f.target, "--change", "finish-me").status, 0);
+  assert.ok(dir);
+});
+
+test("archive preflight refuses a layout violation before promoting or archiving", (t) => {
+  const f = archiveFixture(t);
+  fs.mkdirSync(path.join(f.target, ".scratch"));
+  const out = f.cli("archive", "--repo", f.target, "--change", "finish-me", "--yes", "--json");
+  assert.equal(out.status, 1);
+  assert.match(out.stdout + out.stderr, /Layout check failed/);
+  assert.ok(fs.existsSync(f.dir));
+  assert.equal(fs.existsSync(path.join(f.target, "docs", "adr")), false);
+});
