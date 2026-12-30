@@ -9,3 +9,7 @@
 
 - [x] 2.1 Use git rather than a separate ticket copy as the baseline for update-regrill and check-tickets
 - [x] 2.2 Document --base in the schema update path and test dirty, untracked, non-git, and explicit-base cases in real git repositories
+
+## 3. AI Hero Spec Lives at design.md
+
+- [x] 3.1 Make update-regrill delete stale `design.md` and update the schema update instructions and tests

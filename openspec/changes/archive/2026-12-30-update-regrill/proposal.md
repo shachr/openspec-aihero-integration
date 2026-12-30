@@ -2,7 +2,7 @@
 
 ## Why
 
-Mid-change updates via `openspec-update-change` must augment `grilling-context.md`, remove stale `spec.md`, and re-run `/to-spec` so `spec.md` never drifts from the persisted grilling interview.
+Mid-change updates via `openspec-update-change` must augment `grilling-context.md`, remove stale `design.md`, and re-run `/to-spec` so `design.md` never drifts from the persisted grilling interview.
 
 ## What Changes
 
@@ -15,7 +15,7 @@ Mid-change updates via `openspec-update-change` must augment `grilling-context.m
 
 ### New Capabilities
 
-- `update-regrill`: Augments `grilling-context.md`, deletes stale `spec.md`, and re-opens `to-spec` via `openspec-aihero update-regrill`.
+- `update-regrill`: Augments `grilling-context.md`, deletes stale `design.md`, and re-opens `design` via `openspec-aihero update-regrill`.
 
 ### Modified Capabilities
 

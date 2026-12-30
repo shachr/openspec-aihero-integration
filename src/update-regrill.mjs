@@ -7,7 +7,7 @@ export function runUpdateRegrill({ repoDir, changeId, delta, date = new Date().t
   const root = path.resolve(repoDir);
   const changeDir = path.join(root, "openspec", "changes", changeId);
   const grillingPath = path.join(changeDir, "grilling-context.md");
-  const specPath = path.join(changeDir, "spec.md");
+  const specPath = path.join(changeDir, "design.md");
 
   if (!fs.existsSync(grillingPath)) return { ok: false, error: "Cannot re-grill: missing " + grillingPath };
   if (!delta || !delta.trim()) return { ok: false, error: "Update delta must be non-empty" };
@@ -35,6 +35,6 @@ export function runUpdateRegrill({ repoDir, changeId, delta, date = new Date().t
     ok: true,
     grillingPath,
     deletedStaleSpec,
-    nextStep: "Re-run /to-spec to synthesize a fresh openspec/changes/" + changeId + "/spec.md from the updated grilling-context.md.",
+    nextStep: "Re-run /to-spec to synthesize a fresh openspec/changes/" + changeId + "/design.md from the updated grilling-context.md.",
   };
 }

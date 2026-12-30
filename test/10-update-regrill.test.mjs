@@ -33,7 +33,7 @@ function commitAll(cwd) {
   return git(cwd, "rev-parse", "HEAD");
 }
 
-test("update-regrill augments grilling-context.md, deletes stale spec.md, and marks to-spec ready in OpenSpec", () => {
+test("update-regrill augments grilling-context.md, deletes stale design.md, and marks design ready in OpenSpec", () => {
   const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-10-"));
   const home = path.join(sandbox, "home");
   const xdg = path.join(sandbox, "xdg");
@@ -55,7 +55,7 @@ test("update-regrill augments grilling-context.md, deletes stale spec.md, and ma
     fs.writeFileSync(path.join(cDir, "grilling-context.md"), GRILLING);
     fs.mkdirSync(path.join(cDir, "specs", "health"), { recursive: true });
     fs.writeFileSync(path.join(cDir, "specs", "health", "spec.md"), DELTA);
-    fs.writeFileSync(path.join(cDir, "spec.md"), "# Spec\n> Source: grilling-context.md\n");
+    fs.writeFileSync(path.join(cDir, "design.md"), "# Spec\n> Source: grilling-context.md\n");
 
     git(target, "init", "-q");
     commitAll(target);
@@ -64,11 +64,11 @@ test("update-regrill augments grilling-context.md, deletes stale spec.md, and ma
     );
     assert.equal(out.ok, true);
     assert.equal(out.deletedStaleSpec, true);
-    assert.equal(fs.existsSync(path.join(cDir, "spec.md")), false);
+    assert.equal(fs.existsSync(path.join(cDir, "design.md")), false);
     assert.match(fs.readFileSync(path.join(cDir, "grilling-context.md"), "utf8"), /integer seconds/);
 
     const status = JSON.parse(execFileSync(OPENSPEC_BIN, ["status", "--change", "regrill-x", "--json"], { cwd: target, encoding: "utf8" }));
-    assert.equal(status.artifacts.find((a) => a.id === "to-spec").status, "ready");
+    assert.equal(status.artifacts.find((a) => a.id === "design").status, "ready");
   } finally {
     fs.rmSync(sandbox, { recursive: true, force: true });
   }
@@ -210,7 +210,7 @@ test("update-regrill refuses dirty ticket files and leaves the change unchanged"
   for (const mode of modes) {
     const s = setupTicketChange();
     try {
-      fs.writeFileSync(path.join(s.cDir, "spec.md"), "# Spec\n> Source: grilling-context.md\n");
+      fs.writeFileSync(path.join(s.cDir, "design.md"), "# Spec\n> Source: grilling-context.md\n");
       if (mode === "modified" || mode === "staged") s.write("03-todo.md", s.base["03-todo.md"] + "\nChanged.\n");
       if (mode === "staged") git(s.target, "add", "openspec/changes/upd/tickets/03-todo.md");
       if (mode === "untracked") s.write("05-new.md", ticketFile("05", "New", "ready-for-agent", ["- [ ] h"]));
@@ -220,7 +220,7 @@ test("update-regrill refuses dirty ticket files and leaves the change unchanged"
       assert.equal(res.status, 1, mode + ": " + res.stdout + res.stderr);
       assert.match(res.stdout, /openspec\/changes\/upd\/tickets\/ has uncommitted changes/, mode);
       assert.equal(fs.readFileSync(path.join(s.cDir, "grilling-context.md"), "utf8"), before);
-      assert.equal(fs.existsSync(path.join(s.cDir, "spec.md")), true);
+      assert.equal(fs.existsSync(path.join(s.cDir, "design.md")), true);
     } finally {
       s.cleanup();
     }
@@ -234,14 +234,14 @@ test("update-regrill allows uncommitted changes outside tickets and refuses a no
     // The first update already left grilling-context.md uncommitted; tickets are still clean.
     assert.equal(run().status, 0);
 
-    fs.writeFileSync(path.join(s.cDir, "spec.md"), "# Spec\n> Source: grilling-context.md\n");
+    fs.writeFileSync(path.join(s.cDir, "design.md"), "# Spec\n> Source: grilling-context.md\n");
     fs.rmSync(path.join(s.target, ".git"), { recursive: true, force: true });
     const before = fs.readFileSync(path.join(s.cDir, "grilling-context.md"), "utf8");
     const res = run();
     assert.equal(res.status, 1, res.stdout + res.stderr);
     assert.match(res.stdout, /is not a git repository/);
     assert.equal(fs.readFileSync(path.join(s.cDir, "grilling-context.md"), "utf8"), before);
-    assert.equal(fs.existsSync(path.join(s.cDir, "spec.md")), true);
+    assert.equal(fs.existsSync(path.join(s.cDir, "design.md")), true);
 
     const checked = s.check();
     assert.equal(checked.status, 1);
