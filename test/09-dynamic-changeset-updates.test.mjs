@@ -85,7 +85,7 @@ test("split preserves the source in git history and records its origin", (t) => 
   assert.equal(git(tmp, "show", body.originCommit + ":openspec/changes/stub/proposal.md"), "# Proposal\n\nOriginal stub proposal.\n");
   const readme = fs.readFileSync(path.join(tmp, "openspec", "changesets", "dyn", "README.md"), "utf8");
   assert.match(readme, new RegExp("openspec/changes/stub at commit " + body.originCommit));
-  assert.match(readme, /Historical origin of the split; not an active artifact/);
+  assert.match(readme, /Historical origin; not an active artifact/);
   assert.match(git(tmp, "status", "--short"), /\?\? unrelated\.txt/);
 
   const kept = runCli(["changeset", "update", "--repo", tmp, "--slug", "dyn", "--split", "full:f1,f2", "--json"]);
@@ -129,4 +129,40 @@ test("changeset update validates every operation before writing or committing", 
   assert.equal(fs.readFileSync(path.join(tmp, "openspec", "changesets", "dyn", "changeset.json"), "utf8"), beforeJson);
   assert.equal(git(tmp, "rev-parse", "HEAD"), beforeHead);
   assert.equal(git(tmp, "status", "--short"), beforeStatus);
+});
+
+test("replace-change preserves the original in git history and records its origin", (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-09-replace-"));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const orig = path.join(tmp, "openspec", "changes", "mega");
+  fs.mkdirSync(orig, { recursive: true });
+  fs.writeFileSync(path.join(orig, ".openspec.yaml"), "preset: aihero\n");
+  fs.writeFileSync(path.join(orig, "proposal.md"), "# Proposal\n\nOriginal mega proposal.\n");
+  initGit(tmp);
+  const created = runCli(["changeset", "create", "--repo", tmp, "--slug", "pay", "--changes", "auth-s,bill-s", "--replace-change", "mega", "--json"]);
+  assert.equal(created.status, 0, created.stdout + created.stderr);
+  const body = JSON.parse(created.stdout);
+  assert.equal(body.removedOriginal, true);
+  assert.equal(fs.existsSync(orig), false);
+  assert.match(body.originCommit, /^[0-9a-f]{40}$/);
+  const log = git(tmp, "log", "--format=%H %s", "-2").trim().split("\n");
+  assert.equal(log[1].slice(41), "changeset(pay): preserve origin mega");
+  assert.equal(log[0].slice(41), "changeset(pay): replace mega with auth-s, bill-s");
+  assert.equal(log[1].slice(0, 40), body.originCommit);
+  assert.equal(git(tmp, "show", body.originCommit + ":openspec/changes/mega/proposal.md"), "# Proposal\n\nOriginal mega proposal.\n");
+  const readme = fs.readFileSync(path.join(tmp, "openspec", "changesets", "pay", "README.md"), "utf8");
+  assert.match(readme, new RegExp("openspec/changes/mega at commit " + body.originCommit));
+});
+
+test("replace-change fails clearly outside a git repository and keeps the original", (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-09-replace-nogit-"));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const orig = path.join(tmp, "openspec", "changes", "mega");
+  fs.mkdirSync(orig, { recursive: true });
+  fs.writeFileSync(path.join(orig, "proposal.md"), "# Proposal\n");
+  const out = runCli(["changeset", "create", "--repo", tmp, "--slug", "pay", "--changes", "a,b", "--replace-change", "mega", "--json"]);
+  assert.equal(out.status, 1);
+  assert.match(out.stdout + out.stderr, /not a git repository|git is unavailable/);
+  assert.equal(fs.existsSync(path.join(orig, "proposal.md")), true);
+  assert.equal(fs.existsSync(path.join(tmp, "openspec", "changesets", "pay")), false);
 });

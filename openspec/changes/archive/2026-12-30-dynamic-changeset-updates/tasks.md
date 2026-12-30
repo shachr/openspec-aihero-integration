@@ -24,3 +24,9 @@
 ## 5. Windows Process Invocation
 
 - [x] 5.1 Move this slice's Windows process invocation into this slice and run the tests
+
+## 6. Replace-Change Preservation
+
+- [x] 6.1 Preserve the original change for `changeset create --replace-change` with the same two commits as split and record the origin sha in the change set README
+- [x] 6.2 Remove the stale aihero schema line that says split retains sources with other artifacts
+- [x] 6.3 Add behavioral tests for replace-change preservation and the non-git failure

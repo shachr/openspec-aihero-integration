@@ -50,6 +50,12 @@ test("changeset create links x-change-set, replaces oversized change, passes ope
 
   try {
     execFileSync(OPENSPEC_BIN, ["init", "--tools", "none", "--force"], { cwd: target, stdio: "pipe" });
+    execFileSync("git", ["-C", target, "init", "-q"], { stdio: "pipe" });
+    execFileSync("git", ["-C", target, "config", "user.name", "Test"], { stdio: "pipe" });
+    execFileSync("git", ["-C", target, "config", "user.email", "test@example.com"], { stdio: "pipe" });
+    execFileSync("git", ["-C", target, "config", "commit.gpgsign", "false"], { stdio: "pipe" });
+    execFileSync("git", ["-C", target, "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "add", "-A"], { stdio: "pipe" });
+    execFileSync("git", ["-C", target, "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "initial"], { stdio: "pipe" });
     execFileSync(process.execPath, [CLI_BIN, "install"], { env, stdio: "pipe" });
     execFileSync(process.execPath, [CLI_BIN, "setup", "--target", target, "--path", REPO_ROOT, "--openspec-bin", OPENSPEC_BIN], { env, stdio: "pipe" });
 
@@ -72,7 +78,8 @@ test("changeset create links x-change-set, replaces oversized change, passes ope
       json: fs.readFileSync(path.join(csDir, "changeset.json"), "utf8"),
     };
     assert.doesNotMatch(csBefore.readme, /status/i);
-    assert.deepEqual(Object.keys(JSON.parse(csBefore.json)).sort(), ["changes", "created", "slug", "title"]);
+    assert.deepEqual(Object.keys(JSON.parse(csBefore.json)).sort(), ["changes", "created", "origins", "slug", "title"]);
+    assert.match(csBefore.readme, /openspec\/changes\/mega at commit [0-9a-f]{40}/);
     assert.equal("status" in created, false);
     assert.equal("state" in created, false);
 

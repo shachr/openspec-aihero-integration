@@ -62,10 +62,10 @@ export function renderChangeSetReadme(data) {
   });
   lines.push("");
   if (data.origins && data.origins.length) {
-    lines.push("## Split Origins");
+    lines.push("## Origins");
     lines.push("");
     for (const o of data.origins) {
-      lines.push("- " + o.path + " at commit " + o.commit + " (split into " + o.into.join(", ") + "). Historical origin of the split; not an active artifact. Read it with git show " + o.commit + ":" + o.path + "/proposal.md.");
+      lines.push("- " + o.path + " at commit " + o.commit + " (into " + o.into.join(", ") + "). Historical origin; not an active artifact. Read it with git show " + o.commit + ":" + o.path + "/proposal.md.");
     }
     lines.push("");
   }
@@ -105,18 +105,41 @@ export function createChangeSet({ repoDir, slug, title, changes, replaceChange =
   }
 
   const data = { slug, title: title || slug, created: todayIso(), changes: [...changes] };
+  const origRel = replaceChange ? "openspec/changes/" + replaceChange : "";
+  const origDir = replaceChange ? path.join(root, "openspec", "changes", replaceChange) : "";
+  const preserve = Boolean(replaceChange && fs.existsSync(origDir));
+  if (preserve) {
+    const inside = git(root, ["rev-parse", "--is-inside-work-tree"]);
+    if (!inside.ok || inside.stdout !== "true") {
+      return { ok: false, error: "Cannot replace '" + replaceChange + "': git is unavailable or " + root + " is not a git repository. Replacing a change records the original in git history." };
+    }
+  }
   writeChangeSetFiles(csDir, data);
   for (const childId of changes) setChangeSetField(root, childId, slug, preset);
 
   let removedOriginal = false;
-  if (replaceChange) {
-    const origDir = path.join(root, "openspec", "changes", replaceChange);
-    if (fs.existsSync(origDir)) {
-      fs.rmSync(origDir, { recursive: true, force: true });
-      removedOriginal = true;
-    }
+  let originCommit = "";
+  let replaceCommit = "";
+  if (preserve) {
+    const preserved = commitPaths(root, "changeset(" + slug + "): preserve origin " + replaceChange, [origRel]);
+    if (!preserved.ok) return { ok: false, error: "Cannot preserve replaced change '" + replaceChange + "': " + preserved.error };
+    fs.rmSync(origDir, { recursive: true, force: true });
+    removedOriginal = true;
+    data.origins = [{
+      change: replaceChange,
+      path: origRel,
+      commit: preserved.sha,
+      into: [...changes],
+      note: "Historical origin of the replacement; not an active artifact.",
+    }];
+    writeChangeSetFiles(csDir, data);
+    const touched = [origRel, "openspec/changesets/" + slug, ...changes.map((id) => "openspec/changes/" + id)];
+    const recorded = commitPaths(root, "changeset(" + slug + "): replace " + replaceChange + " with " + changes.join(", "), touched);
+    if (!recorded.ok) return { ok: false, error: "Replaced change was preserved at " + preserved.sha + " but the replacement commit failed: " + recorded.error };
+    originCommit = preserved.sha;
+    replaceCommit = recorded.sha;
   }
-  return { ok: true, slug, changesetDir: csDir, changes: data.changes, removedOriginal };
+  return { ok: true, slug, changesetDir: csDir, changes: data.changes, removedOriginal, ...(originCommit ? { originCommit, replaceCommit } : {}) };
 }
 
 function isChangeArchived(root, changeId) {

@@ -42,7 +42,7 @@ artifacts:
       **Dynamic change-set check (required at end of proposal stage for related changes)**:
       - If this change has `x-change-set: <slug>` in `.openspec.yaml`, check before finishing the proposal whether `openspec/changesets/<slug>` needs an add, remove, reorder, or further split.
       - Run `openspec-aihero changeset update --repo . --slug <slug> [--add ...] [--remove ...] [--reorder ...] [--split id:a,b]` (requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`) so both the index and all affected `x-change-set` fields stay in sync.
-      - Splitting removes a source change that contains only `.openspec.yaml` and/or `proposal.md`. If the source contains other artifacts, it is retained with a warning; transfer those artifacts to the replacement changes before removing it.
+      - Splitting commits the source change as-is, then removes it and records its path and commit sha in the change set README as a historical origin. `changeset create --replace-change` preserves the replaced change the same way.
     requires: []
 
   - id: grilling
