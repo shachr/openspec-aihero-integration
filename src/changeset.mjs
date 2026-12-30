@@ -258,4 +258,71 @@ export function formatCheckArchive({ repoDir, result }) {
     lines.push(archived + " of " + members.length + " archived in " + item.slug + (next ? "; next: " + next : ""));
   }
   return lines;
+export function updateChangeSet({ repoDir, slug, add = [], remove = [], reorder = [], split = null, preset = "aihero" }) {
+  const root = path.resolve(repoDir);
+  const archivedDir = path.join(root, "openspec", "changesets", "archive", slug);
+  const csDir = path.join(root, "openspec", "changesets", slug);
+
+  if (fs.existsSync(archivedDir) && !fs.existsSync(csDir)) {
+    return { ok: false, error: "Change set '" + slug + "' is already archived and cannot be edited" };
+  }
+  const jsonPath = path.join(csDir, "changeset.json");
+  if (!fs.existsSync(jsonPath)) {
+    return { ok: false, error: "Active change set not found: " + slug };
+  }
+
+  const data = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
+  let members = [...(data.changes || [])];
+
+  for (const id of add) {
+    if (!members.includes(id)) members.push(id);
+    setChangeSetField(root, id, slug, preset);
+  }
+  for (const id of remove) {
+    members = members.filter((m) => m !== id);
+    setChangeSetField(root, id, null);
+  }
+  if (split && split.target && Array.isArray(split.into) && split.into.length >= 2) {
+    const idx = members.indexOf(split.target);
+    if (idx === -1) return { ok: false, error: "Cannot split '" + split.target + "': not a member of '" + slug + "'" };
+    members.splice(idx, 1, ...split.into);
+    setChangeSetField(root, split.target, null);
+    for (const newId of split.into) setChangeSetField(root, newId, slug, preset);
+  }
+  if (reorder.length > 0) {
+    if ([...members].sort().join(",") !== [...reorder].sort().join(",")) {
+      return { ok: false, error: "Reorder list must contain the exact same member changes: [" + members.join(", ") + "]" };
+    }
+    members = [...reorder];
+  }
+
+  data.changes = members;
+  writeChangeSetFiles(csDir, data);
+  const result = { ok: true, slug, changes: data.changes };
+  if (split && split.target && Array.isArray(split.into) && split.into.length >= 2) {
+    const rel = "openspec/changes/" + split.target;
+    const source = path.join(root, "openspec", "changes", split.target);
+    let stat = null;
+    try { stat = fs.lstatSync(source); } catch (err) { if (err.code !== "ENOENT") throw err; }
+    if (stat) {
+      const safeId = /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(split.target) && split.target !== "archive";
+      let stub = false;
+      if (safeId && stat.isDirectory() && !members.includes(split.target)) {
+        const entries = fs.readdirSync(source, { withFileTypes: true });
+        stub = entries.every((e) => (e.name === ".openspec.yaml" || e.name === "proposal.md") && e.isFile());
+      }
+      if (stub) {
+        fs.rmSync(source, { recursive: true });
+        result.removedSplitSource = split.target;
+      } else {
+        result.retainedSplitSource = split.target;
+        result.warnings = [
+          "Retained " + rel + " after splitting because it contains additional content or remains linked. " +
+          "Review that folder, move any needed specs, context, tickets, and ADRs into the replacement changes (" +
+          split.into.join(", ") + "), then remove the old source folder when its content has been transferred."
+        ];
+      }
+    }
+  }
+  return result;
 }

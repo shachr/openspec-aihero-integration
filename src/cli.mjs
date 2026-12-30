@@ -9,7 +9,7 @@ import { checkSpecCoverage } from "./check-spec-coverage.mjs";
 import { classifyAndSwitch, promoteToAihero } from "./classify-schema.mjs";
 import { promoteOnArchive } from "./archive-promote.mjs";
 import { runArchive } from "./archive.mjs";
-import { createChangeSet, checkAutoArchive, checkChangeSetOrder, checkArchiveOrder, formatCheckArchive } from "./changeset.mjs";
+import { createChangeSet, updateChangeSet, checkAutoArchive, checkChangeSetOrder, checkArchiveOrder, formatCheckArchive } from "./changeset.mjs";
 
 function printHelp() {
   console.log(`openspec-aihero v${getCliVersion()}
@@ -33,7 +33,7 @@ Repo & change commands:
   classify-schema --promote <id> [--repo <dir>] [--reason <text>] [--json]
   archive-promote [--repo <dir>] --change <id> [--json]
   archive [--repo <dir>] --change <id> [--yes] [--json]
-  changeset create|check-archive [--repo <dir>] [--slug <slug>] [--changes a,b] [--replace-change <id>] [--json]
+  changeset create|update|check-archive [--repo <dir>] [--slug <slug>] [--changes a,b] [--replace-change <id>] [--json]
   changeset check-order [--repo <dir>] --change <id> [--json]
       Block apply when an earlier member of the change set is not done, naming that member.
   changeset check-archive-order [--repo <dir>] --change <id> [--json]
@@ -63,6 +63,10 @@ function parseFlags(argv) {
     changes: [],
     replaceChange: "",
     preset: "aihero",
+    add: [],
+    remove: [],
+    reorder: [],
+    split: null,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -86,6 +90,13 @@ function parseFlags(argv) {
     else if (a === "--changes" && argv[i + 1]) opts.changes = argv[++i].split(",").map((s) => s.trim()).filter(Boolean);
     else if (a === "--replace-change" && argv[i + 1]) opts.replaceChange = argv[++i];
     else if (a === "--preset" && argv[i + 1]) opts.preset = argv[++i];
+    else if (a === "--add" && argv[i + 1]) opts.add = argv[++i].split(",").map((s) => s.trim()).filter(Boolean);
+    else if (a === "--remove" && argv[i + 1]) opts.remove = argv[++i].split(",").map((s) => s.trim()).filter(Boolean);
+    else if (a === "--reorder" && argv[i + 1]) opts.reorder = argv[++i].split(",").map((s) => s.trim()).filter(Boolean);
+    else if (a === "--split" && argv[i + 1]) {
+      const [target, rest] = argv[++i].split(":");
+      opts.split = { target, into: (rest || "").split(",").map((s) => s.trim()).filter(Boolean) };
+    }
   }
   return opts;
 }
@@ -225,6 +236,11 @@ export function main(args) {
         repoDir: csOpts.repo, slug: csOpts.slug, title: csOpts.title,
         changes: csOpts.changes, replaceChange: csOpts.replaceChange, preset: csOpts.preset,
       });
+    } else if (sub === "update") {
+      res = updateChangeSet({
+        repoDir: csOpts.repo, slug: csOpts.slug, add: csOpts.add, remove: csOpts.remove,
+        reorder: csOpts.reorder, split: csOpts.split, preset: csOpts.preset,
+      });
     } else if (sub === "check-archive") {
       res = checkAutoArchive({ repoDir: csOpts.repo });
     } else if (sub === "check-order") {
@@ -244,6 +260,7 @@ export function main(args) {
       else if (sub === "check-archive") {
         for (const line of formatCheckArchive({ repoDir: csOpts.repo, result: res })) console.log(line);
       } else console.log(JSON.stringify(res));
+      for (const warning of res.warnings || []) console.error("WARNING: " + warning);
     }
     else console.error("CHANGESET ERROR: " + res.error);
     process.exit(res.ok ? 0 : 1);

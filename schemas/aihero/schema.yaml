@@ -38,6 +38,11 @@ artifacts:
       - Run (requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`):
         `openspec-aihero changeset create --repo . --slug <slug> --changes c1,c2,... --replace-change <orig-id>`
       - When all member changes are archived, the project lifecycle's `change.archive.completed` action, written by setup, moves `openspec/changesets/<slug>` to `openspec/changesets/archive/<slug>`. From the terminal, `openspec-aihero archive --repo . --change <id>` performs the whole archive sequence. The folder location is the only state: `openspec/changesets/<slug>` is active and `openspec/changesets/archive/<slug>` is archived. Do not record a separate change-set status.
+
+      **Dynamic change-set check (required at end of proposal stage for related changes)**:
+      - If this change has `x-change-set: <slug>` in `.openspec.yaml`, check before finishing the proposal whether `openspec/changesets/<slug>` needs an add, remove, reorder, or further split.
+      - Run `openspec-aihero changeset update --repo . --slug <slug> [--add ...] [--remove ...] [--reorder ...] [--split id:a,b]` (requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`) so both the index and all affected `x-change-set` fields stay in sync.
+      - Splitting removes a source change that contains only `.openspec.yaml` and/or `proposal.md`. If the source contains other artifacts, it is retained with a warning; transfer those artifacts to the replacement changes before removing it.
     requires: []
 
   - id: grilling
