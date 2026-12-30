@@ -5,6 +5,7 @@ import { PACKAGE_ROOT, getSkillTargets } from "./paths.mjs";
 import { getCliVersion, readManifest, sha256File } from "./installer.mjs";
 import { PINNED_UPSTREAM_COMMIT } from "./upstream-pin.mjs";
 import { resolveCommand, spawnOptions } from "./platform.mjs";
+import { checkTrackerConfig, checkAgentPointers } from "./doctor-repo.mjs";
 
 export function compareSemver(a, b) {
   const pa = a.replace(/^v/, "").split(".").map((n) => Number.parseInt(n, 10) || 0);
@@ -127,8 +128,8 @@ export function runDoctor({ repoDir = process.cwd(), openspecBin = "", global = 
       checks.push({
         name: "repo-preset-link",
         passed: false,
-        detail: `${cfgPath} does not link the 'aihero' preset`,
-        fix: "Run 'openspec-aihero setup --target .' to link the aihero preset in openspec/config.yaml",
+        detail: `${cfgPath} does not link the 'aihero' preset; run 'openspec-aihero setup' first`,
+        fix: "Run 'openspec-aihero setup' first: openspec-aihero setup --target . --sha <40-char-commit-sha> (or --path <dir>) to link the aihero preset in openspec/config.yaml",
       });
     } else {
       checks.push({
@@ -155,6 +156,12 @@ export function runDoctor({ repoDir = process.cwd(), openspecBin = "", global = 
         });
       }
     }
+  }
+
+  const resolvedRepo = path.resolve(repoDir);
+  if (!global && fs.existsSync(path.join(resolvedRepo, "openspec"))) {
+    checks.push(checkTrackerConfig(resolvedRepo));
+    checks.push(checkAgentPointers(resolvedRepo));
   }
 
   const ok = checks.every((c) => c.passed);

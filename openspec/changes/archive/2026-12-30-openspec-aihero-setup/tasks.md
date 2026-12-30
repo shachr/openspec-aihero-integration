@@ -1,0 +1,19 @@
+# Tasks
+
+## 1. Preset Collection, Setup Subcommand, and Global Setup Skill
+
+- [x] 1.1 Create `presets/aihero.yaml`, `templates/issue-tracker.md`, `templates/domain.md`, `src/setup.mjs`, and `skills/openspec-aihero-setup/SKILL.md`
+- [x] 1.2 Add behavioral tests in `test/01-openspec-aihero-setup.test.mjs` and verify `npm test` and `openspec validate --all --strict` pass
+
+## 2. Dogfood Fixes
+
+- [x] 2.1 Add or merge the agent-instructions pointer into existing AGENTS.md and CLAUDE.md during setup, and verify all file combinations and idempotence with CLI tests.
+- [x] 2.2 Update the unlinked-preset doctor message to recommend setup first, and verify with a CLI test.
+- [x] 2.3 Add a test proving setup leaves installed openspec-* skills untouched and run it.
+
+## 3. Setup Pointers and Doctor Reporting
+
+- [x] 3.1 Maintain tracker pointers in both AGENTS.md and CLAUDE.md without clobbering user content
+- [x] 3.2 Add repository doctor checks for the tracker configuration and agent pointers
+- [x] 3.3 Print doctor failures and warnings with fixes during setup
+- [x] 3.4 Update setup documentation and add behavioral tests
