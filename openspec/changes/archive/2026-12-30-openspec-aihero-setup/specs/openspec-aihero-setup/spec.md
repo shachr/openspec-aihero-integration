@@ -62,3 +62,10 @@ In repository mode, `openspec-aihero doctor` SHALL fail when `docs/agents/issue-
 #### Scenario: Doctor fails during setup
 - **WHEN** setup completes its writes and doctor fails
 - **THEN** setup prints each failure and its fix command and exits non-zero
+
+### Requirement: Setup writes portable preset paths
+When setup links a local preset path, it SHALL write that repo-relative or absolute path with forward slashes.
+
+#### Scenario: Windows preset path uses forward slashes
+- **WHEN** setup links a preset path that contains backslashes
+- **THEN** `openspec/config.yaml` stores the path with forward slashes

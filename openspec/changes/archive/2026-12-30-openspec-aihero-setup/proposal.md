@@ -20,6 +20,8 @@ Target repositories should adopt the OpenSpec + AI Hero integration by linking a
 
 - Store the AI Hero spec produced by `/to-spec` at `openspec/changes/<id>/design.md`, and make the tracker template and doctor expect that path.
 
+- Write preset paths in `openspec/config.yaml` with forward slashes so Windows paths stay portable.
+
 ## Capabilities
 
 ### New Capabilities

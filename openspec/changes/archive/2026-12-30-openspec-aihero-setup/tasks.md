@@ -22,3 +22,7 @@
 
 - [x] 4.1 Point the issue tracker template at `openspec/changes/<id>/design.md` and tell AI Hero that "the spec" lives there
 - [x] 4.2 Make doctor require `design.md` in the tracker configuration and update tests
+
+## 5. Windows Hardening
+
+- [x] 5.1 Write local preset paths with forward slashes

@@ -1,3 +1,4 @@
+import { toPosixPath } from "./platform.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { PACKAGE_ROOT } from "./paths.mjs";
@@ -96,7 +97,7 @@ export function runSetup({
     presetBlock =
       "# min-cli-version: 0.1.0\n" +
       "presets:\n" +
-      "  - path: " + resolvedPreset + "\n" +
+      "  - path: " + toPosixPath(resolvedPreset) + "\n" +
       "    use: " + useList + "\n";
   } else {
     presetBlock =
