@@ -1,3 +1,4 @@
+import { spawnOptions } from "./platform.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -50,11 +51,11 @@ export function readTickets(changeDir) {
 
 
 function git(root, args, options = {}) {
-  return execFileSync("git", ["-C", root, ...args], {
+  return execFileSync("git", ["-C", root, ...args], spawnOptions({
     encoding: options.binary ? "buffer" : "utf8",
     stdio: ["ignore", "pipe", "pipe"],
     maxBuffer: 20 * 1024 * 1024,
-  });
+  }));
 }
 
 function ticketRel(changeId) {

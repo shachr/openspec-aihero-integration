@@ -11,6 +11,8 @@ Mid-change updates via `openspec-update-change` must augment `grilling-context.m
 - Add behavioral test `test/10-update-regrill.test.mjs`.
 - Use git as the record of tickets before an update: refuse `update-regrill` outside a git repository or when the tickets have uncommitted changes, and add `openspec-aihero check-tickets --repo . --change <id> [--base <ref>]`, comparing against `HEAD` by default, with the ticket update rules in the schema's update path.
 
+- Run git from ticket checks with an argument array and `shell: false`.
+
 ## Capabilities
 
 ### New Capabilities

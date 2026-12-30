@@ -26,3 +26,10 @@ Augments `grilling-context.md` and deletes stale `design.md` via `openspec-aiher
 #### Scenario: Dirty tickets or a non-git directory refuse the update
 - **WHEN** `update-regrill` runs on a non-git directory or a change whose tickets have uncommitted changes
 - **THEN** it exits non-zero with a message explaining why, and `grilling-context.md` and `design.md` remain unchanged
+
+### Requirement: Ticket checks invoke git without a shell
+Ticket and re-grill checks SHALL invoke git with an argument array and `shell: false`.
+
+#### Scenario: Ticket check git call
+- **WHEN** check-tickets reads git history
+- **THEN** git receives an argument array and no shell is used

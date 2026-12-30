@@ -13,3 +13,7 @@
 ## 3. AI Hero Spec Lives at design.md
 
 - [x] 3.1 Make update-regrill delete stale `design.md` and update the schema update instructions and tests
+
+## 4. Windows Process Invocation
+
+- [x] 4.1 Move this slice's Windows process invocation into this slice and run the tests
