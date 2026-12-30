@@ -1,0 +1,23 @@
+# Proposal: schema-stages
+
+## Why
+
+The `aihero` preset needs a custom OpenSpec schema (`proposal → grilling → specs → to-spec → tickets` + `apply`) whose artifact and `apply` `instruction` fields carry all AI Hero overrides without modifying upstream AI Hero skills or spreading overrides into `config.yaml`.
+
+## What Changes
+
+- Add `schemas/aihero/schema.yaml` and templates (`proposal.md`, `spec.md`, `ticket.md`), invoking `openspec-aihero <cmd>` with minimum CLI version >= 0.1.0 and `openspec-aihero doctor` fallback.
+- Update `presets/aihero.yaml` to use `schema: aihero`.
+- Add behavioral test `test/05-schema-stages.test.mjs` verifying real OpenSpec 2.5.0 preset resolution, stage ordering, and enriched `grilling`/`apply` instructions.
+
+## Capabilities
+
+### New Capabilities
+
+- `schema-stages`: Custom `aihero` schema delivered via `presets/aihero.yaml` ordering `proposal → grilling → specs → to-spec → tickets` and `apply` with self-contained AI Hero and draft-PR-only overrides.
+
+### Modified Capabilities
+
+## Impact
+
+- New `schemas/aihero/schema.yaml`, templates, updated `presets/aihero.yaml`, new `test/05-schema-stages.test.mjs`.

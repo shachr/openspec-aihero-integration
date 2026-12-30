@@ -1,0 +1,121 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(__dirname, "..");
+const CLI_BIN = path.join(REPO_ROOT, "bin", "openspec-aihero.mjs");
+const OPENSPEC_BIN = path.join(REPO_ROOT, "node_modules", ".bin", "openspec");
+
+test("preset aihero resolves custom schema stages (proposal->grilling->specs->to-spec->tickets) and enriched apply instructions in OpenSpec 2.5", () => {
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-05-"));
+  const home = path.join(sandbox, "home");
+  const xdg = path.join(sandbox, "xdg");
+  const target = path.join(sandbox, "target");
+  fs.mkdirSync(home, { recursive: true });
+  fs.mkdirSync(xdg, { recursive: true });
+  fs.mkdirSync(target, { recursive: true });
+  const env = { ...process.env, HOME: home, XDG_DATA_HOME: xdg };
+
+  try {
+    execFileSync(OPENSPEC_BIN, ["init", "--tools", "none", "--force"], { cwd: target, stdio: "pipe" });
+    execFileSync(process.execPath, [CLI_BIN, "install"], { env, stdio: "pipe" });
+    execFileSync(process.execPath, [CLI_BIN, "setup", "--target", target, "--path", REPO_ROOT, "--openspec-bin", OPENSPEC_BIN], { env, stdio: "pipe" });
+
+    execFileSync(OPENSPEC_BIN, ["new", "change", "feat-stages"], { cwd: target, stdio: "pipe" });
+    const status = JSON.parse(execFileSync(OPENSPEC_BIN, ["status", "--change", "feat-stages", "--json"], { cwd: target, encoding: "utf8" }));
+    assert.equal(status.schemaName, "aihero");
+    assert.deepEqual(status.artifacts.map((a) => a.id), ["proposal", "grilling", "specs", "to-spec", "tickets"]);
+    assert.deepEqual(status.applyRequires, ["tickets"]);
+
+    // Verify OpenSpec actually delivers the grilling and apply overrides via enriched instructions
+    const grillInstr = JSON.parse(execFileSync(OPENSPEC_BIN, ["instructions", "grilling", "--change", "feat-stages", "--json"], { cwd: target, encoding: "utf8" }));
+    assert.match(grillInstr.instruction, /openspec-aihero validate-grilling/);
+    assert.match(grillInstr.instruction, /glossary-delta\.md/);
+    assert.match(grillInstr.instruction, /adrs\/<slug>\.md/);
+
+    // Create minimal ticket files so apply instructions can be queried
+    const tDir = path.join(target, "openspec", "changes", "feat-stages", "tickets");
+    fs.mkdirSync(tDir, { recursive: true });
+    fs.writeFileSync(path.join(tDir, "01-demo.md"), "# 01: Demo\n\n**Blocked by:** None (can start immediately)\n\n**Status:** ready-for-agent\n\n- [ ] Demo works\n");
+    const applyInstr = JSON.parse(execFileSync(OPENSPEC_BIN, ["instructions", "apply", "--change", "feat-stages", "--json"], { cwd: target, encoding: "utf8" }));
+    assert.match(applyInstr.instruction, /implement-spec\/SKILL\.md/);
+    assert.match(applyInstr.instruction, /NEVER open a regular/i);
+    assert.match(applyInstr.instruction, /NEVER mark a draft PR ready for review/i);
+  } finally {
+    fs.rmSync(sandbox, { recursive: true, force: true });
+  }
+});
+
+const DELTA = "# Spec Delta\n\n## Purpose\nHealth endpoint.\n\n## ADDED Requirements\n\n### Requirement: Health\nThe system SHALL return 200.\n\n#### Scenario: Ok\n- **WHEN** called\n- **THEN** 200\n";
+
+function ticket(nn, title, status, boxes) {
+  return "# " + nn + ": " + title + "\n\n**What to build:** " + title + ".\n\n**Blocked by:** None (can start immediately)\n\n**Status:** " + status + "\n\n" + boxes.map((b) => "- [" + (b[0] ? "x" : " ") + "] " + b[1]).join("\n") + "\n";
+}
+
+test("OpenSpec tracks acceptance checkboxes across tickets/*.md in status, list, instructions apply, and archive", () => {
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-05-tickets-"));
+  const home = path.join(sandbox, "home");
+  const xdg = path.join(sandbox, "xdg");
+  const target = path.join(sandbox, "target");
+  for (const d of [home, xdg, target]) fs.mkdirSync(d, { recursive: true });
+  const env = { ...process.env, HOME: home, XDG_DATA_HOME: xdg };
+
+  try {
+    execFileSync(OPENSPEC_BIN, ["init", "--tools", "none", "--force"], { cwd: target, stdio: "pipe" });
+    execFileSync(process.execPath, [CLI_BIN, "install"], { env, stdio: "pipe" });
+    execFileSync(process.execPath, [CLI_BIN, "setup", "--target", target, "--path", REPO_ROOT, "--openspec-bin", OPENSPEC_BIN], { env, stdio: "pipe" });
+    execFileSync(OPENSPEC_BIN, ["new", "change", "ticket-track"], { cwd: target, stdio: "pipe" });
+
+    const cDir = path.join(target, "openspec", "changes", "ticket-track");
+    fs.writeFileSync(path.join(cDir, "proposal.md"), "# Proposal\n\n## Why\nHealth endpoint is needed for uptime checks.\n\n## What Changes\n- Add health endpoint.\n");
+    fs.writeFileSync(path.join(cDir, "grilling-context.md"), "# Grilling\n");
+    fs.mkdirSync(path.join(cDir, "specs", "health"), { recursive: true });
+    fs.writeFileSync(path.join(cDir, "specs", "health", "spec.md"), DELTA);
+    fs.writeFileSync(path.join(cDir, "spec.md"), "# Spec\n");
+    const tDir = path.join(cDir, "tickets");
+    fs.mkdirSync(tDir);
+    fs.writeFileSync(path.join(tDir, "01-first.md"), ticket("01", "First", "in-progress", [[true, "a"], [false, "b"]]));
+    fs.writeFileSync(path.join(tDir, "02-second.md"), ticket("02", "Second", "ready-for-agent", [[false, "c"]]));
+    assert.equal(fs.existsSync(path.join(cDir, "tasks.md")), false);
+
+    const status = JSON.parse(execFileSync(OPENSPEC_BIN, ["status", "--change", "ticket-track", "--json"], { cwd: target, encoding: "utf8" }));
+    assert.equal(status.artifacts.find((a) => a.id === "tickets").status, "done");
+
+    const apply = JSON.parse(execFileSync(OPENSPEC_BIN, ["instructions", "apply", "--change", "ticket-track", "--json"], { cwd: target, encoding: "utf8" }));
+    assert.deepEqual(apply.progress, { total: 3, complete: 1, remaining: 2 });
+    assert.deepEqual(apply.trackingFiles.map((f) => path.basename(f)).sort(), ["01-first.md", "02-second.md"]);
+    assert.match(execFileSync(OPENSPEC_BIN, ["list"], { cwd: target, encoding: "utf8" }), /ticket-track\s+1\/3 tasks/);
+
+    // Archive without --yes and with no TTY refuses while ticket boxes are open.
+    let refused = null;
+    try {
+      execFileSync(OPENSPEC_BIN, ["archive", "ticket-track"], { cwd: target, stdio: ["ignore", "pipe", "pipe"], encoding: "utf8" });
+    } catch (err) {
+      refused = err;
+    }
+    assert.ok(refused, "archive should refuse with open ticket boxes");
+    assert.match(String(refused.stderr) + String(refused.stdout), /2 incomplete task\(s\)/);
+    assert.equal(fs.existsSync(cDir), true);
+
+    // Close both tickets in their own files.
+    fs.writeFileSync(path.join(tDir, "01-first.md"), ticket("01", "First", "done", [[true, "a"], [true, "b"]]));
+    fs.writeFileSync(path.join(tDir, "02-second.md"), ticket("02", "Second", "done", [[true, "c"]]));
+    const applyDone = JSON.parse(execFileSync(OPENSPEC_BIN, ["instructions", "apply", "--change", "ticket-track", "--json"], { cwd: target, encoding: "utf8" }));
+    assert.deepEqual(applyDone.progress, { total: 3, complete: 3, remaining: 0 });
+
+    // With every ticket box ticked, archive gets past the task check; --yes only answers the spec-update confirmation.
+    const archivedOut = execFileSync(OPENSPEC_BIN, ["archive", "ticket-track", "--yes"], { cwd: target, stdio: ["ignore", "pipe", "pipe"], encoding: "utf8" });
+    assert.doesNotMatch(archivedOut, /incomplete task/);
+    assert.equal(fs.existsSync(cDir), false);
+    const archived = fs.readdirSync(path.join(target, "openspec", "changes", "archive")).filter((n) => n.endsWith("-ticket-track"));
+    assert.equal(archived.length, 1);
+    assert.equal(fs.existsSync(path.join(target, "openspec", "changes", "archive", archived[0], "tickets", "02-second.md")), true);
+  } finally {
+    fs.rmSync(sandbox, { recursive: true, force: true });
+  }
+});

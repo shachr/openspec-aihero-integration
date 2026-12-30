@@ -1,4 +1,4 @@
-schema: spec-driven
+schema: aihero
 
 context: |
   This repository uses the OpenSpec + AI Hero integration (requires openspec-aihero CLI >= 0.1.0; if missing, run `openspec-aihero doctor`).

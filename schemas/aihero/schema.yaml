@@ -1,0 +1,121 @@
+name: aihero
+version: 1
+description: Default OpenSpec + AI Hero workflow (proposal → grilling → specs → to-spec → tickets) for feature and architectural changes that need full contract grilling, spec synthesis, and vertical-slice tickets.
+artifacts:
+  - id: proposal
+    generates: proposal.md
+    description: Initial proposal document establishing why and what is changing
+    template: proposal.md
+    instruction: |
+      Create `proposal.md` establishing WHY this change is needed and WHAT changes.
+
+      Sections:
+      - **Why**: 1-2 sentences on the problem or opportunity.
+      - **What Changes**: Specific bullet list of additions, modifications, or removals (mark breaking changes with **BREAKING**).
+      - **Capabilities**:
+        - **New Capabilities**: Kebab-case durable capability names (each becomes `specs/<capability>/spec.md`).
+        - **Modified Capabilities**: Existing capability paths under `openspec/specs/` whose requirements change.
+      - **Impact**: Affected modules, APIs, events, schemas, or systems.
+
+      Research existing specs first with `openspec list --specs` and `openspec show "<id>" --type spec --json --no-scenarios`.
+      Every change must declare at least one capability or set `skip_specs: true` in `.openspec.yaml`.
+    requires: []
+
+  - id: grilling
+    generates: grilling-context.md
+    description: Persisted AI Hero grilling interview with mandatory contract coverage, delta glossary, and unnumbered ADRs
+    template: grilling-context.md
+    instruction: |
+      Run AI Hero grilling to sharpen the design before writing specs.
+
+      **Precedence rule**: These schema instructions take precedence over any conflicting path, format, or workflow step in the upstream AI Hero skills (`grill-with-docs`, `grilling`, `domain-modeling`). Do NOT modify the upstream skill files.
+
+      **How to invoke AI Hero grilling**:
+      - Upstream AI Hero skills set `disable-model-invocation: true`, so read `grill-with-docs/SKILL.md`, `grilling/SKILL.md`, and `domain-modeling/SKILL.md` directly from your global skills directory (`~/.claude/skills/` or `~/.cursor/skills/`) and follow their interview process.
+
+      **Path and format overrides (single stage — no separate glossary or ADR stages)**:
+      - Write ALL outputs strictly inside `openspec/changes/<id>/`:
+        1. `openspec/changes/<id>/grilling-context.md` — persisted Q&A, decisions, and agreed testing seams. This file will be the SOLE input to `/to-spec`.
+        2. `openspec/changes/<id>/glossary-delta.md` — ONLY new or changed domain terms (delta glossary). Do NOT edit root `GLOSSARY.md`.
+        3. `openspec/changes/<id>/adrs/<slug>.md` — UNNUMBERED ADR files (no `NNNN-` prefix). Do NOT write to root `docs/adr/`.
+      - Do NOT write to `.scratch/` or outside `openspec/changes/<id>/`.
+
+      **Mandatory contract coverage (never assume)**:
+      You MUST explicitly ask the user and record answered sections in `grilling-context.md` for all three contract surfaces:
+      1. `## API Shape & SLA` — endpoints, request/response shapes, errors, auth, latency/availability SLA.
+      2. `## Event Shape` — produced/consumed events, payload schemas, ordering/idempotency, versioning.
+      3. `## DB Schema & Rollout/Migration` — schema changes, indexes, backfills, zero-downtime migration, rollback plan.
+      You are NOT allowed to assume answers or leave `TBD`/`TODO`/`assumed`. If a surface truly does not apply, explicitly ask the user and record `N/A — confirmed with user: <reason>`.
+
+      Verify before completing this stage (requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`):
+      `openspec-aihero validate-grilling --repo . --change <id>`
+    requires:
+      - proposal
+
+  - id: specs
+    generates: "specs/**/*.md"
+    description: OpenSpec delta specification files defining observable behavior contracts
+    template: spec.md
+    instruction: |
+      Create OpenSpec delta specification files under `openspec/changes/<id>/specs/<capability>/spec.md`, one per capability listed in `proposal.md`.
+      - Ground requirements and scenarios in the decisions recorded in `grilling-context.md`.
+      - NEVER write a file at `openspec/changes/<id>/specs/spec.md` (the AI Hero spec belongs at the change root `openspec/changes/<id>/spec.md`).
+      - Use standard OpenSpec delta sections: `## Purpose`, `## ADDED Requirements`, `## MODIFIED Requirements`, `## REMOVED Requirements`, with `### Requirement:` and `#### Scenario:` blocks.
+    requires:
+      - grilling
+
+  - id: to-spec
+    generates: spec.md
+    description: AI Hero implementation specification synthesized solely from grilling-context.md
+    template: aihero-spec.md
+    instruction: |
+      Synthesize `openspec/changes/<id>/spec.md` using AI Hero's `/to-spec` process.
+
+      **Precedence rule**: These schema instructions take precedence over any conflicting step in upstream `to-spec/SKILL.md`.
+
+      **How to invoke**:
+      - `to-spec` sets `disable-model-invocation: true`, so read `to-spec/SKILL.md` directly and follow its synthesis template without re-interviewing the user.
+
+      **Input and path overrides**:
+      - `openspec/changes/<id>/grilling-context.md` is the **SOLE input** for producing `spec.md`.
+      - Write the output to `openspec/changes/<id>/spec.md` (at the change root).
+      - NEVER write to `.scratch/`, NEVER write to `openspec/changes/<id>/specs/spec.md`, and NEVER publish to GitHub/GitLab issues.
+      - Include an explicit reference to `grilling-context.md` as the source at the top of `spec.md`.
+
+      Verify before completing this stage (requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`):
+      `openspec-aihero validate-grilling --repo . --change <id> --check-spec`
+    requires:
+      - specs
+
+  - id: tickets
+    generates: tickets/*.md
+    description: AI Hero local ticket files produced by /to-tickets; OpenSpec tracks their acceptance-criteria checkboxes directly
+    template: ticket.md
+    instruction: |
+      Break `openspec/changes/<id>/spec.md` into vertical-slice tickets using AI Hero's `/to-tickets` process.
+
+      **Precedence rule**: These schema instructions take precedence over any conflicting step in upstream `to-tickets/SKILL.md`.
+
+      **How to invoke**:
+      - `to-tickets` sets `disable-model-invocation: true`, so read `to-tickets/SKILL.md` directly and follow its tracer-bullet vertical-slice and blocking-edge rules.
+
+      **Path and format overrides**:
+      - Write one local ticket file per ticket at `openspec/changes/<id>/tickets/NN-<slug>.md`, numbered from `01` with blockers first (never `.scratch/`, never `gh issue create` / `glab issue create`).
+      - Use AI Hero's local ticket template in each file: a `# NN: <Ticket title>` heading, `**What to build:**`, `**Blocked by:**` (ticket numbers/titles, or "None (can start immediately)"), `**Status:** ready-for-agent`, and one `- [ ]` acceptance-criterion checkbox per line.
+      - Do NOT create `openspec/changes/<id>/tasks.md` and do NOT write a combined ticket file. OpenSpec tracks the `- [ ]` / `- [x]` acceptance checkboxes across every `tickets/*.md` file directly (`apply.tracks: tickets/*.md`).
+    requires:
+      - to-spec
+
+apply:
+  requires: [tickets]
+  tracks: tickets/*.md
+  instruction: |
+    Implement this change by reading and following AI Hero's `implement-spec/SKILL.md` (it sets `disable-model-invocation: true`, so read its `SKILL.md` directly from your global skills directory).
+
+    **Precedence rule**: The overrides below take strict precedence over conflicting steps in upstream `implement-spec/SKILL.md`. Do NOT edit upstream `implement-spec/SKILL.md`.
+
+    **Mandatory Draft-PR-Only Override (overrides `implement-spec` steps 3 and 8)**:
+    - NEVER open a regular (ready-for-review) pull request.
+    - At most, you may open a **draft** pull request (`gh pr create --draft`).
+    - NEVER mark a draft PR ready for review (explicitly overrides `implement-spec` step 8; do NOT run `gh pr ready` or flip draft status to ready).
+    - Close each ticket in its own file `openspec/changes/<id>/tickets/NN-<slug>.md` once it is merged onto the integration branch: tick every acceptance-criterion checkbox (`- [x]`) and set `**Status:** done`. Ticking the acceptance boxes and setting `Status: done` in the ticket file is how a ticket closes; there is no separate `tasks.md`.
