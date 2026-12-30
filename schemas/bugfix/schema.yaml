@@ -1,0 +1,34 @@
+name: bugfix
+version: 1
+description: "Golden-path schema for isolated, reproducible bug fixes to existing behavior (match when: fixing a defect/regression in existing code with a clear repro, no new capabilities, and no new API, event, or DB schema contracts). Skips grilling and /to-spec."
+artifacts:
+  - id: proposal
+    generates: proposal.md
+    description: Brief bugfix proposal describing the defect, root cause, and expected behavior
+    template: proposal.md
+    instruction: |
+      Document the bug, reproduction steps, root cause, and minimal fix in `proposal.md`.
+      List the existing capability under Modified Capabilities (or set `skip_specs: true` in `.openspec.yaml`).
+    requires: []
+  - id: specs
+    generates: "specs/**/*.md"
+    description: Delta spec capturing the corrected observable behavior
+    template: spec.md
+    instruction: |
+      Write a focused delta spec under `specs/<capability>/spec.md` capturing the regression scenario.
+    requires:
+      - proposal
+  - id: tasks
+    generates: tasks.md
+    description: Minimal checklist to reproduce with a failing test, fix, and verify
+    template: tasks.md
+    instruction: |
+      Create a concise `tasks.md` checklist: reproduce with a failing test, apply the fix, and verify tests pass.
+    requires:
+      - specs
+apply:
+  requires: [tasks]
+  tracks: tasks.md
+  instruction: |
+    Write a failing test that reproduces the bug, apply the minimal fix, verify tests pass, and mark tasks complete in `tasks.md`.
+    Never open a regular PR; at most open a draft PR and never mark it ready for review.

@@ -6,6 +6,7 @@ import { runSetup, DEFAULT_PRESET_REPO, DEFAULT_PRESETS } from "./setup.mjs";
 import { auditChangeLayout } from "./check-layout.mjs";
 import { validateGrillingContext } from "./validate-grilling.mjs";
 import { checkSpecCoverage } from "./check-spec-coverage.mjs";
+import { classifyAndSwitch } from "./classify-schema.mjs";
 
 function printHelp() {
   console.log(`openspec-aihero v${getCliVersion()}
@@ -23,6 +24,7 @@ Repo & change commands:
   check-layout [--repo <dir>] --change <id> [--json]
   check-spec-coverage [--repo <dir>] --change <id> [--json]
   validate-grilling [--repo <dir>] --change <id> [--check-spec] [--json]
+  classify-schema [--repo <dir>] --change <id> [--switch <name>] [--json]
 `);
 }
 
@@ -31,6 +33,7 @@ function parseFlags(argv) {
     force: false,
     json: false,
     skipDoctor: false,
+    blockRootDocs: false,
     checkSpec: false,
     repo: process.cwd(),
     target: process.cwd(),
@@ -40,6 +43,7 @@ function parseFlags(argv) {
     presets: DEFAULT_PRESETS,
     openspecBin: "",
     change: "",
+    switchTo: "",
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -55,6 +59,7 @@ function parseFlags(argv) {
     else if (a === "--use" && argv[i + 1]) opts.presets = argv[++i].split(",").map((s) => s.trim()).filter(Boolean);
     else if (a === "--openspec-bin" && argv[i + 1]) opts.openspecBin = path.resolve(argv[++i]);
     else if (a === "--change" && argv[i + 1]) opts.change = argv[++i];
+    else if (a === "--switch" && argv[i + 1]) opts.switchTo = argv[++i];
   }
   return opts;
 }
@@ -138,6 +143,15 @@ export function main(args) {
     if (opts.json) console.log(JSON.stringify(res, null, 2));
     else if (res.ok) console.log("grilling-context.md valid for " + opts.change);
     else for (const e of res.errors) console.error("GRILLING ERROR: " + e);
+    process.exit(res.ok ? 0 : 1);
+  }
+
+  if (cmd === "classify-schema") {
+    if (!opts.change) { console.error("Missing --change <id>"); process.exit(2); }
+    const res = classifyAndSwitch(opts.repo, opts.change, { forceSchema: opts.switchTo });
+    if (opts.json) console.log(JSON.stringify(res, null, 2));
+    else if (res.ok) console.log(res.message);
+    else console.error("CLASSIFY ERROR: " + res.error);
     process.exit(res.ok ? 0 : 1);
   }
 
