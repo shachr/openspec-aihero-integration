@@ -9,6 +9,7 @@ import { checkSpecCoverage } from "./check-spec-coverage.mjs";
 import { checkGlossaryDelta } from "./glossary-delta.mjs";
 import { checkPurposeLength } from "./check-purpose.mjs";
 import { explainMetadataError } from "./metadata-error.mjs";
+import { retroReminder } from "./retro-reminder.mjs";
 import { checkAutoArchive, changeSetProgress, checkArchiveOrder } from "./changeset.mjs";
 
 
@@ -69,7 +70,7 @@ const actions = {
   "archive-promote": (root, change) => {
     const result = promoteOnArchive(root, change);
     if (!result.ok) return { ok: false, error: result.error, result };
-    return { ok: true, result, message: "Promoted " + result.promotedAdrs.length + " ADR(s), skipped " + result.skippedAdrs.length + ", merged " + result.mergedTerms.length + " term(s)." };
+    return { ok: true, result, message: "Promoted " + result.promotedAdrs.length + " ADR(s), skipped " + result.skippedAdrs.length + ", merged " + result.mergedTerms.length + " term(s)." + (result.reminder ? " " + result.reminder : "") };
   },
 };
 
@@ -190,6 +191,9 @@ export function runArchive({ repo = process.cwd(), change = "", yes = false, ope
 
     const purpose = checkPurposeLength({ repoDir: root, changeId: change });
     if (!purpose.ok) return fail("Purpose length check failed for '" + change + "'; nothing was changed. " + purpose.errors.join(" "));
+
+    const retro = retroReminder({ repoDir: root, changeId: change });
+    if (retro) steps.push({ step: "preflight", ok: true, warning: true, message: retro });
 
     const order = checkArchiveOrder({ repoDir: root, changeId: change });
     if (!order.ok) return fail(order.error || "Change-set archive order check failed.");

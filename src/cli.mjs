@@ -232,7 +232,7 @@ export function main(args) {
     if (!opts.change) { console.error("Missing --change <id>"); process.exit(2); }
     const res = promoteOnArchive(opts.repo, opts.change);
     if (opts.json) console.log(JSON.stringify(res, null, 2));
-    else if (res.ok) console.log(`Promoted ${res.promotedAdrs.length} ADR(s), skipped ${res.skippedAdrs.length}, merged ${res.mergedTerms.length} term(s).`);
+    else if (res.ok) console.log(`Promoted ${res.promotedAdrs.length} ADR(s), skipped ${res.skippedAdrs.length}, merged ${res.mergedTerms.length} term(s).` + (res.reminder ? " " + res.reminder : ""));
     else console.error("ARCHIVE PROMOTE ERROR: " + res.error);
     process.exit(res.ok ? 0 : 1);
   }

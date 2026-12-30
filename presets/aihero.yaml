@@ -27,6 +27,7 @@ lifecycle:
         openspec-aihero review-gate --repo . --change <change-id>
         Judge each contract section in openspec/changes/<change-id>/grilling-context.md (API Shape & SLA, Event Shape, and DB Schema & Rollout/Migration, including later update rounds) for unconfirmed assumptions. Each section must be explicitly confirmed with the user or marked N/A — confirmed with user: <reason>. If any unconfirmed assumption is found, block adversarial review and resolve it with the user. The review-gate command itself checks only structure.
         OpenSpec verify MUST pass before adversarial review. Treat AI Hero internal code-review as non-binding.
+        Once verify passes, run `/retro` (the vendored retro skill; it sets disable-model-invocation: true, so read retro/SKILL.md directly) on this change's sessions. Write findings to openspec/changes/<change-id>/retro.md from the schema template retro.md. Findings are proposals only: do not edit the harness, AGENTS.md, or skills in this feature change. Each finding the user approves becomes its own OpenSpec change.
     archive-promote:
       title: Promote accepted ADRs and glossary delta to root
       description: Numbers and moves accepted unnumbered ADRs from openspec/changes/<id>/adrs/ into docs/adr/ and merges glossary-delta.md into root GLOSSARY.md.

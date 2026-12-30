@@ -116,7 +116,7 @@ test("archive confirms before changing files and completes promotion and OpenSpe
   const out = f.cli("archive", "--repo", f.target, "--change", "finish-me", "--yes", "--json");
   assert.equal(out.status, 0, out.stdout + out.stderr);
   const result = JSON.parse(out.stdout);
-  assert.deepEqual(result.steps.slice(0, 3).map((s) => s.step), ["change.archive.before:changeset-check-archive-order", "change.archive.before:archive-promote", "openspec archive"]);
+  assert.deepEqual(result.steps.slice(0, 4).map((s) => s.step), ["preflight", "change.archive.before:changeset-check-archive-order", "change.archive.before:archive-promote", "openspec archive"]);
   assert.equal(fs.existsSync(f.dir), false);
   assert.ok(fs.existsSync(path.join(f.target, "docs", "adr", "0001-use-health.md")));
   assert.match(fs.readFileSync(path.join(f.target, "GLOSSARY.md"), "utf8"), /\*\*Health\*\*:/);
@@ -158,7 +158,7 @@ test("archive reports an OpenSpec archive failure without running later steps", 
   const result = JSON.parse(out.stdout);
   assert.equal(result.failedStep, "openspec archive");
   assert.match(result.error, /simulated archive failure/);
-  assert.deepEqual(result.steps.map((s) => s.step), ["change.archive.before:changeset-check-archive-order", "change.archive.before:archive-promote", "openspec archive"]);
+  assert.deepEqual(result.steps.map((s) => s.step), ["preflight", "change.archive.before:changeset-check-archive-order", "change.archive.before:archive-promote", "openspec archive"]);
   assert.ok(fs.existsSync(f.dir));
 });
 

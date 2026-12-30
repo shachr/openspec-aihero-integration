@@ -1,0 +1,84 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(__dirname, "..");
+const CLI_BIN = path.join(REPO_ROOT, "bin", "openspec-aihero.mjs");
+const OPENSPEC_BIN = path.join(REPO_ROOT, "node_modules", ".bin", "openspec");
+
+function runCli(args, env) {
+  try {
+    const stdout = execFileSync(process.execPath, [CLI_BIN, ...args], { env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    return { status: 0, stdout, stderr: "" };
+  } catch (err) {
+    return { status: err.status ?? 1, stdout: err.stdout?.toString() || "", stderr: err.stderr?.toString() || "" };
+  }
+}
+
+test("review instructions run retro after verify and retro findings stay proposals", () => {
+  const schema = fs.readFileSync(path.join(REPO_ROOT, "schemas", "aihero", "schema.yaml"), "utf8");
+  const preset = fs.readFileSync(path.join(REPO_ROOT, "presets", "aihero.yaml"), "utf8");
+  for (const text of [schema, preset]) {
+    assert.match(text, /Once (OpenSpec )?verify passes, run `?\/retro/);
+    assert.match(text, /retro\/SKILL\.md/);
+    assert.match(text, /retro\.md/);
+    assert.match(text, /proposals only/);
+    assert.match(text, /own OpenSpec change/);
+  }
+  const template = fs.readFileSync(path.join(REPO_ROOT, "schemas", "aihero", "templates", "retro.md"), "utf8");
+  assert.match(template, /## Findings/);
+  assert.match(template, /proposals only/);
+});
+
+test("archive reminds without blocking when an aihero change has no retro.md", (t) => {
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-retro-"));
+  t.after(() => fs.rmSync(sandbox, { recursive: true, force: true }));
+  const home = path.join(sandbox, "home");
+  const target = path.join(sandbox, "target");
+  fs.mkdirSync(home);
+  fs.mkdirSync(target);
+  const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, "config"), XDG_DATA_HOME: path.join(home, "data"), OPENSPEC_TELEMETRY: "0" };
+  execFileSync(OPENSPEC_BIN, ["init", "--tools", "none", "--force"], { cwd: target, env, stdio: "pipe" });
+  assert.equal(runCli(["setup", "--target", target, "--path", REPO_ROOT, "--skip-doctor"], env).status, 0);
+  execFileSync(OPENSPEC_BIN, ["new", "change", "finish-me"], { cwd: target, env, stdio: "pipe" });
+  const dir = path.join(target, "openspec", "changes", "finish-me");
+  fs.writeFileSync(path.join(dir, ".openspec.yaml"), "preset: aihero\n");
+  fs.writeFileSync(path.join(dir, "proposal.md"), "# Proposal\n\n## Why\nThis change provides a sufficiently detailed reason for testing the retro reminder.\n\n## What Changes\n\n- Add a health endpoint.\n");
+  fs.mkdirSync(path.join(dir, "specs", "health"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "specs", "health", "spec.md"), "# Spec Delta\n\n## Purpose\nProvides a health endpoint for monitoring service availability.\n\n## ADDED Requirements\n\n### Requirement: Health endpoint\nThe service SHALL return a successful health response.\n\n#### Scenario: Health requested\n- **WHEN** a client requests health\n- **THEN** the service returns 200\n");
+  fs.mkdirSync(path.join(dir, "tickets"));
+  fs.writeFileSync(path.join(dir, "tickets", "01-health.md"), "# 01: Health\n\n**Status:** done\n\n- [x] Health works\n");
+  fs.writeFileSync(path.join(dir, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n- ### Requirement: Health endpoint\n");
+
+  const promoted = runCli(["archive-promote", "--repo", target, "--change", "finish-me"], env);
+  assert.equal(promoted.status, 0, promoted.stdout + promoted.stderr);
+  assert.match(promoted.stdout, /retro\.md is missing/);
+
+  const archived = runCli(["archive", "--repo", target, "--change", "finish-me", "--yes"], env);
+  assert.equal(archived.status, 0, archived.stdout + archived.stderr);
+  assert.match(archived.stdout, /retro\.md is missing/);
+});
+
+test("archive does not remind about retro.md for bugfix changes", (t) => {
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-retro-bugfix-"));
+  t.after(() => fs.rmSync(sandbox, { recursive: true, force: true }));
+  const home = path.join(sandbox, "home");
+  const target = path.join(sandbox, "target");
+  fs.mkdirSync(home);
+  fs.mkdirSync(target);
+  const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, "config"), XDG_DATA_HOME: path.join(home, "data"), OPENSPEC_TELEMETRY: "0" };
+  execFileSync(OPENSPEC_BIN, ["init", "--tools", "none", "--force"], { cwd: target, env, stdio: "pipe" });
+  assert.equal(runCli(["setup", "--target", target, "--path", REPO_ROOT, "--skip-doctor"], env).status, 0);
+  execFileSync(OPENSPEC_BIN, ["new", "change", "fix-login"], { cwd: target, env, stdio: "pipe" });
+  const dir = path.join(target, "openspec", "changes", "fix-login");
+  fs.writeFileSync(path.join(dir, ".openspec.yaml"), "preset: bugfix\nskip_specs: true\n");
+  fs.writeFileSync(path.join(dir, "proposal.md"), "# Proposal\n\n## Why\nThis change fixes a documented problem with enough detail for validation.\n");
+  fs.writeFileSync(path.join(dir, "tasks.md"), "- [x] reproduce\n- [x] fix\n");
+  const archived = runCli(["archive", "--repo", target, "--change", "fix-login", "--yes"], env);
+  assert.doesNotMatch(archived.stdout + archived.stderr, /retro\.md is missing/);
+});
