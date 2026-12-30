@@ -26,6 +26,8 @@ AI Hero's `/implement-spec` runs an internal `code-review` (step 7). OpenSpec ve
 - Make the review gate run the structural glossary-delta parse and merge check for aihero changes.
 - Document the standing invariant in the README section Deterministic vs agentic checks: every judgment call is agentic, never keyword or phrase matching; deterministic code performs only structural checks.
 
+- Name duplicate metadata keys and the metadata file when review-gate reports an unreadable preset.
+
 ## Capabilities
 
 ### New Capabilities

@@ -83,3 +83,10 @@ For aihero and bugfix changes, openspec-aihero review-gate SHALL refuse when a s
 #### Scenario: Short Purpose blocks review
 - **WHEN** a new capability spec has a ## Purpose shorter than 50 characters
 - **THEN** the review gate exits non-zero, names the spec, and asks the agent to expand the Purpose
+
+### Requirement: Review gate names duplicate metadata keys
+When review-gate receives OpenSpec's generic unreadable-preset error and the change's .openspec.yaml contains duplicate YAML keys, review-gate SHALL remain blocked and name the duplicate key and the file. Other unreadable-preset errors SHALL retain their original message.
+
+#### Scenario: Duplicate key blocks review gate
+- **WHEN** review-gate runs for a change whose .openspec.yaml repeats skip_specs and OpenSpec cannot determine the preset
+- **THEN** review-gate is blocked and names skip_specs and the .openspec.yaml file

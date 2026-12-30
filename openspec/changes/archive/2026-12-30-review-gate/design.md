@@ -28,3 +28,7 @@ The review-gate command checks only structure: validation, files, completion che
 The review gate also runs the structural glossary-delta check for aihero changes. Whether a term belongs in the glossary stays with the agent.
 
 The review gate also counts the ## Purpose of a new capability spec and refuses when it is shorter than 50 characters. Purpose quality stays with the agent.
+
+## Duplicate metadata diagnostics
+
+Review-gate reuses src/metadata-error.mjs, introduced for archive, to translate OpenSpec's generic unreadable-preset error when .openspec.yaml has duplicate keys. The validation check still fails and the metadata file is not modified.

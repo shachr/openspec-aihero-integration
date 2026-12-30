@@ -53,3 +53,8 @@
 
 - [x] 11.1 Refuse the review gate when a new capability spec has a Purpose shorter than 50 characters
 - [x] 11.2 Test a short bugfix Purpose and update the README
+
+## Round 10: Duplicate metadata diagnostics
+
+- [x] R10.1 Name duplicate metadata keys and the metadata file when review-gate reports an unreadable preset.
+- [x] R10.2 Add tests and run npm test and strict validation

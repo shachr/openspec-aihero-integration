@@ -9,6 +9,7 @@ import { validateGrillingContext } from "./validate-grilling.mjs";
 import { checkTickets, readTickets } from "./check-tickets.mjs";
 import { checkGlossaryDelta } from "./glossary-delta.mjs";
 import { checkPurposeLength } from "./check-purpose.mjs";
+import { explainMetadataError } from "./metadata-error.mjs";
 
 function resolveOpenspecBin(repoDir, explicitBin) {
   if (explicitBin) return explicitBin;
@@ -51,7 +52,7 @@ export function runReviewGate({ repoDir, changeId, openspecBin = "", base = "HEA
     execFileSync(resolved.command, [...resolved.prefixArgs, "validate", changeId, "--strict"], spawnOptions({ cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
     checks.push({ name: "openspec-validate-strict", passed: true, detail: "openspec validate --strict passed" });
   } catch (err) {
-    checks.push({ name: "openspec-validate-strict", passed: false, detail: (err.stderr || err.stdout || String(err)).trim() });
+    checks.push({ name: "openspec-validate-strict", passed: false, detail: explainMetadataError(changeDir, (err.stderr || err.stdout || String(err)).trim()) });
   }
 
   const workflow = readChangeWorkflow(changeDir);
