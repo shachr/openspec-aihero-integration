@@ -20,3 +20,7 @@ The review gate also runs spec coverage for aihero changes against `design.md`.
 ## Consequences
 
 Adversarial review is allowed only when the review gate passes. Golden-path changes are gated on their own checklist without ticket rules. The review gate does not run the golden-path fit check. The README says setup enables missing OpenSpec workflows.
+
+## Deterministic and agentic review
+
+The review-gate command checks only structure: validation, files, completion checkboxes, metadata, git state, headings, and literal template leftovers. The accompanying lifecycle instruction asks the agent to read each contract section and block adversarial review when it finds an unconfirmed assumption. The README documents this division for all checks.

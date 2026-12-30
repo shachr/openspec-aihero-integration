@@ -55,3 +55,17 @@ The README SHALL say that setup enables missing OpenSpec workflows and keeps wor
 #### Scenario: README mentions setup workflow enablement
 - **WHEN** the README describes missing OpenSpec workflows
 - **THEN** it says setup enables missing workflows and keeps workflows already enabled
+
+### Requirement: Review agent judges contract sections for unconfirmed assumptions
+The review-gate lifecycle action in presets/aihero.yaml SHALL instruct the agent to judge each contract section in grilling-context.md for unconfirmed assumptions and to block adversarial review if any are found. The review-gate command SHALL remain a structural check.
+
+#### Scenario: Agent receives the review gate action
+- **WHEN** OpenSpec delivers the change.apply.completed review-gate action
+- **THEN** its instructions require the structural review-gate command and an agent judgment of each contract section, blocking review if any unconfirmed assumption is found
+
+### Requirement: README distinguishes deterministic and agentic checks
+The README SHALL contain a Deterministic vs agentic checks section stating that every judgment call must be agentic, never keyword or phrase matching, that deterministic code performs only structural checks, and classifying every check.
+
+#### Scenario: Reader checks responsibility for a check
+- **WHEN** a reader opens the README section Deterministic vs agentic checks
+- **THEN** the section lists the deterministic structural checks and the judgments assigned to the agent

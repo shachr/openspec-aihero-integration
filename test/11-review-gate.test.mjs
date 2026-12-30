@@ -320,3 +320,18 @@ test("README says setup enables missing OpenSpec workflows", () => {
   const readme = fs.readFileSync(path.join(REPO_ROOT, "README.md"), "utf8");
   assert.match(readme, /Setup enables any missing workflows, keeps workflows already enabled/);
 });
+
+test("review-gate lifecycle action assigns contract assumption judgment to the agent", async () => {
+  const { parse } = await import("yaml");
+  const preset = parse(fs.readFileSync(path.join(REPO_ROOT, "presets", "aihero.yaml"), "utf8"));
+  const instruction = preset.lifecycle.actions["review-gate"].instructions;
+  assert.ok(instruction.includes("openspec-aihero review-gate --repo . --change <change-id>"));
+  assert.ok(instruction.includes("Judge each contract section"));
+  assert.ok(instruction.includes("for unconfirmed assumptions"));
+  assert.ok(instruction.includes("If any unconfirmed assumption is found, block adversarial review"));
+  const schema = parse(fs.readFileSync(path.join(REPO_ROOT, "schemas", "aihero", "schema.yaml"), "utf8"));
+  assert.ok(schema.apply.instruction.includes("If any unconfirmed assumption is found, block adversarial review"));
+  const readme = fs.readFileSync(path.join(REPO_ROOT, "README.md"), "utf8");
+  assert.ok(readme.includes("## Deterministic vs agentic checks"));
+  assert.ok(readme.includes("every judgment call must be agentic, never keyword or phrase matching"));
+});

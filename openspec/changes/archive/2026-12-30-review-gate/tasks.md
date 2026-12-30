@@ -37,3 +37,9 @@
 
 - [x] 8.1 Document in the README that setup enables missing OpenSpec workflows
 - [x] 8.2 Expect the project change-set archive action in the review-gate lifecycle test
+
+## 9. Agentic Review and Documentation
+
+- [x] 9.1 Add the agent judgment of contract sections to the review-gate lifecycle instruction
+- [x] 9.2 Add the README section Deterministic vs agentic checks and clarify the agentic classification workflow
+- [x] 9.3 Update tests and run the test suite and strict validation

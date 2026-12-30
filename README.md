@@ -83,7 +83,7 @@ openspec update
 
 ## 3. Workflow (`aihero` Preset)
 
-1. **`proposal`**: Write `proposal.md`. Classify against golden-path presets (`bugfix`, `docs-only`) via `openspec-aihero classify-schema`. If no golden path matches and Addy Osmani's Phase 0 Scope Check triggers, split into a change set via `openspec-aihero changeset create` (`x-change-set: <slug>` in `.openspec.yaml`). Active change sets stay editable via `openspec-aihero changeset update`. The folder location is the only state: `openspec/changesets/<slug>` is active and `openspec/changesets/archive/<slug>` is archived. Splitting a change removes its source folder if it contains only `.openspec.yaml` and/or `proposal.md`; otherwise the command retains it and warns you to transfer its remaining artifacts.
+1. **`proposal`**: Write `proposal.md`. The agent judges the proposal against each golden-path schema's match criteria and disqualifiers, listed by `openspec-aihero classify-schema`, states a one-line reason, and switches with `openspec-aihero classify-schema --change <id> --schema <name> --reason "<text>"`, staying on `aihero` when in doubt. If no golden path matches and Addy Osmani's Phase 0 Scope Check triggers, split into a change set via `openspec-aihero changeset create` (`x-change-set: <slug>` in `.openspec.yaml`). Active change sets stay editable via `openspec-aihero changeset update`. The folder location is the only state: `openspec/changesets/<slug>` is active and `openspec/changesets/archive/<slug>` is archived. Splitting a change removes its source folder if it contains only `.openspec.yaml` and/or `proposal.md`; otherwise the command retains it and warns you to transfer its remaining artifacts.
 2. **`grilling`**: Single stage reading unchanged AI Hero `grill-with-docs`/`grilling`/`domain-modeling` `SKILL.md`, overridden in `schemas/aihero/schema.yaml` to write only inside `openspec/changes/<id>/` (`grilling-context.md` with mandatory answered API Shape & SLA, Event Shape, and DB Schema & Rollout/Migration sections; `glossary-delta.md`; unnumbered `adrs/<slug>.md`). Verified via `openspec-aihero validate-grilling`.
 3. **`specs`**: OpenSpec delta specs under `openspec/changes/<id>/specs/<capability>/spec.md`.
 4. **`design`**: Synthesizes `openspec/changes/<id>/design.md` solely from `grilling-context.md`. Mid-change updates via `openspec-update-change` run `openspec-aihero update-regrill` (appends round, deletes stale `design.md`, requires committed tickets in git, re-runs `/to-spec`). Tickets are then updated under these rules: done tickets are frozen (add a rework ticket instead), not-started tickets may be rewritten, obsolete ones get `Status: superseded` with a one-line reason and plain bullets instead of checkboxes, new tickets are numbered after the highest existing NN, and in-progress tickets need the user's decision first. `openspec-aihero check-tickets --repo . --change <id> [--base <ref>]` enforces this by comparing tickets against git `HEAD` (or the given ref).
@@ -127,6 +127,33 @@ The agent classifies each proposal and decides whether a golden-path change stil
 - `openspec-aihero classify-schema --repo . --promote <id> --reason "<text>"` returns a golden-path change to `aihero`. It refuses once any task or ticket is ticked.
 
 When in doubt, the agent stays on `aihero`. Before implementing a bugfix or docs-only change, `check-layout` runs as a deterministic check and the agent re-judges the proposal and delta specs against the disqualifiers. Automated tests cover the CLI mechanics; judgment quality is covered by future agentic evals.
+
+## Deterministic vs agentic checks
+
+Standing invariant: every judgment call must be agentic, never keyword or phrase matching. Deterministic code performs only structural checks, such as paths, names, git state, checkboxes, required headings, metadata fields, and literal template placeholders. Automated tests cover these mechanics and the presence of agent instructions; judgment quality is covered by future agentic evals.
+
+| Check | Type | What it checks |
+| --- | --- | --- |
+| install, update, uninstall | Deterministic | Installed skill files, ownership manifest, and content hashes |
+| setup | Deterministic | Existing tracker names the local changes path; schema and preset configuration; agent pointer markers |
+| doctor | Deterministic | OpenSpec version, installed skills and integrity, preset configuration, tracker paths, agent pointers, and workflow files |
+| check-layout | Deterministic | Required and forbidden artifact paths and filenames |
+| validate-grilling | Deterministic | Non-empty grilling context; the three contract headings exist and are non-empty; case-sensitive TBD and TODO and the <explicit answer template marker; design.md references grilling-context.md |
+| check-spec-coverage | Deterministic | Delta requirement names exactly match the list under the final OpenSpec coverage heading |
+| classify-schema | Deterministic | Lists schemas declared as golden-path schemas and reads their labeled match and disqualifier fields; switches and records the agent's reason; refuses promotion after a ticked task or ticket |
+| archive-promote | Deterministic | ADR filenames and Status fields; glossary headings and bold-term entries |
+| archive | Deterministic | Change name, layout, spec coverage, explicit y/yes confirmation, and command exit status |
+| changeset create, update, check-archive, check-order | Deterministic | Change-set names, membership metadata, directory state, and task and ticket checkboxes |
+| update-regrill | Deterministic | Committed ticket state in git, non-empty update text, and structural grilling validation with rollback |
+| check-tickets | Deterministic | Ticket filenames, numbering, status and reason fields, checkboxes, and git history |
+| review-gate | Deterministic | Strict OpenSpec validation, task and ticket completion, ticket consistency, layout, grilling structure, and spec coverage |
+| Tracker configuration | Agentic | The setup skill has the agent read the existing and resulting tracker and judge whether it directs all work to the local markdown tracker |
+| Golden-path classification | Agentic | The agent compares the proposal with each golden-path schema's match criteria and disqualifiers and records its decision |
+| Golden-path fit | Agentic | Before implementing a bugfix or docs-only change, and when writing its artifacts, the agent judges the proposal and delta specs against the schema's disqualifiers |
+| Change-set decomposition | Agentic | The agent judges whether a proposal is too large for a single change |
+| Contract grilling | Agentic | The agent explicitly confirms each contract section with the user or records a user-confirmed N/A, with no unconfirmed assumptions |
+| Re-grilling and ticket updates | Agentic | The agent decides with the user how updates affect the design and existing tickets |
+| Review of contract assumptions | Agentic | The review-gate lifecycle action has the agent judge each contract section for unconfirmed assumptions and block review if any are found |
 
 ## Supported platforms
 

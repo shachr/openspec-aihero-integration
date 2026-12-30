@@ -175,4 +175,5 @@ apply:
 
     **Review Gate Override (overrides `implement-spec` step 7 authority)**:
     - OpenSpec verify (`openspec-verify-change` and `openspec-aihero review-gate --repo . --change <id>`, requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`) is the sole authority and MUST pass before any adversarial review.
+    - Judge each contract section in openspec/changes/<change-id>/grilling-context.md (API Shape & SLA, Event Shape, and DB Schema & Rollout/Migration, including later update rounds) for unconfirmed assumptions. Each section must be explicitly confirmed with the user or marked N/A — confirmed with user: <reason>. If any unconfirmed assumption is found, block adversarial review and resolve it with the user. The review-gate command itself checks only structure.
     - AI Hero's internal `code-review` (step 7 of `implement-spec`) is strictly advisory / **non-binding**; passing AI Hero's internal review does NOT satisfy or bypass OpenSpec verify.
