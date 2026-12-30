@@ -16,3 +16,8 @@
 - [x] 3.1 Add the auto change.apply.before preflight action for check-layout and the golden-path fit check
 - [x] 3.2 Run check-layout in the archive preflight
 - [x] 3.3 Add behavioral tests for the apply.before action and the archive layout preflight
+
+## 4. All-or-Nothing Archive
+
+- [x] 4.1 Snapshot and restore promotion paths when archive fails
+- [x] 4.2 Test restoration after a failing delta merge

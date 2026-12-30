@@ -5,6 +5,51 @@ import { PACKAGE_ROOT } from "./paths.mjs";
 import { promoteOnArchive } from "./archive-promote.mjs";
 import { auditChangeLayout } from "./check-layout.mjs";
 
+
+function snapshotTree(dir, snap) {
+  if (!fs.existsSync(dir)) {
+    snap.set(dir, null);
+    return;
+  }
+  snap.set(dir, "dir");
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) snapshotTree(full, snap);
+    else snap.set(full, fs.readFileSync(full));
+  }
+}
+
+function snapshotPromotion(root, changeDir) {
+  const snap = new Map();
+  snapshotTree(path.join(changeDir, "adrs"), snap);
+  snapshotTree(path.join(root, "docs", "adr"), snap);
+  const glossary = path.join(root, "GLOSSARY.md");
+  if (fs.existsSync(glossary) && fs.statSync(glossary).isDirectory()) snapshotTree(glossary, snap);
+  else snap.set(glossary, fs.existsSync(glossary) ? fs.readFileSync(glossary) : null);
+  return snap;
+}
+
+function restorePromotion(snap) {
+  const dirs = [...snap.keys()].filter((p) => snap.get(p) === "dir" || (snap.get(p) === null && fs.existsSync(p) && fs.statSync(p).isDirectory())).sort((a, b) => b.length - a.length);
+  for (const dir of dirs) {
+    if (!fs.existsSync(dir)) continue;
+    for (const entry of fs.readdirSync(dir)) {
+      const full = path.join(dir, entry);
+      if (!snap.has(full)) fs.rmSync(full, { recursive: true, force: true });
+    }
+  }
+  for (const [p, value] of snap) {
+    if (value === null) {
+      if (fs.existsSync(p)) fs.rmSync(p, { recursive: true, force: true });
+    } else if (value === "dir") {
+      fs.mkdirSync(p, { recursive: true });
+    } else {
+      fs.mkdirSync(path.dirname(p), { recursive: true });
+      fs.writeFileSync(p, value);
+    }
+  }
+}
+
 function findOpenspec(root, explicit) {
   if (explicit) return explicit;
   for (const dir of [root, PACKAGE_ROOT]) {
@@ -120,15 +165,20 @@ export function runArchive({ repo = process.cwd(), change = "", yes = false, ope
       return null;
     };
 
+    const promotionSnapshot = snapshotPromotion(root, changeDir);
     const beforeError = execute(before, "change.archive.before");
-    if (beforeError) return fail(beforeError);
+    if (beforeError) {
+      restorePromotion(promotionSnapshot);
+      return fail(beforeError);
+    }
 
     stage = "openspec archive";
     const archived = os(["archive", change, ...(confirmed ? ["--yes"] : [])]);
     let archiveOk = archived.ok && !fs.existsSync(changeDir);
     steps.push({ step: stage, ok: archiveOk, message: archived.stdout.trim() });
     if (!archiveOk) {
-      return fail((archived.stderr + archived.stdout).trim() || "OpenSpec did not archive the change.");
+      restorePromotion(promotionSnapshot);
+      return fail(((archived.stderr + archived.stdout).trim() || "OpenSpec did not archive the change.") + " Promoted ADRs and glossary changes were restored.");
     }
 
     const completedError = execute(completed, "change.archive.completed");

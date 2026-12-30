@@ -15,6 +15,8 @@ Accepted unnumbered ADRs and `glossary-delta.md` inside `openspec/changes/<id>/`
 - Add an auto `change.apply.before` lifecycle action that runs `openspec-aihero check-layout` and the golden-path fit check before implementation.
 - Run `check-layout` in the `openspec-aihero archive` preflight, before any promotion or archive.
 
+- Make `openspec-aihero archive` all-or-nothing: snapshot the ADRs and `GLOSSARY.md` that archive-promote touches and restore them if `openspec archive` fails or aborts.
+
 ## Capabilities
 
 ### New Capabilities

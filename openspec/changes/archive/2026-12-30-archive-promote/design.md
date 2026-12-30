@@ -1,0 +1,20 @@
+# Design: archive-promote
+
+## Context
+
+Accepted ADRs and glossary deltas live in the change folder until archive. Humans archive from the terminal with one command, while agents may run lifecycle actions individually.
+
+## Decision
+
+The aihero preset declares lifecycle actions and auto triggers. `openspec-aihero archive` runs archive.before actions, then `openspec archive`, then completed actions. Before promotion it snapshots the change adrs folder, docs/adr, and GLOSSARY.md, and restores them if promotion or OpenSpec archive fails.
+
+An auto `change.apply.before` action tells the agent to run check-layout and the golden-path fit check before implementation. The archive preflight also runs check-layout.
+
+## Alternatives rejected
+
+- Leaving promoted ADRs and glossary edits in place when archive fails: the repository would be partly archived.
+- Relying on agents to run promotion manually: the terminal wrapper keeps the order consistent.
+
+## Consequences
+
+A failed archive leaves promotion paths unchanged. A successful archive promotes accepted ADRs and merges the glossary delta.

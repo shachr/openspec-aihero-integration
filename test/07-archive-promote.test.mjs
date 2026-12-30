@@ -188,3 +188,25 @@ test("archive preflight refuses a layout violation before promoting or archiving
   assert.ok(fs.existsSync(f.dir));
   assert.equal(fs.existsSync(path.join(f.target, "docs", "adr")), false);
 });
+
+test("archive restores promoted ADRs and glossary when the delta merge fails", (t) => {
+  const f = archiveFixture(t);
+  const glossary = path.join(f.target, "GLOSSARY.md");
+  fs.writeFileSync(glossary, "# Glossary\n\n### Existing\n\nOriginal term.\n");
+  fs.writeFileSync(path.join(f.dir, "glossary-delta.md"), "### Added\n\nNew term.\n");
+  const spec = path.join(f.dir, "specs", "health", "spec.md");
+  fs.writeFileSync(spec, "# Spec Delta\n\n## Purpose\nHealth.\n\n## MODIFIED Requirements\n\n### Requirement: Missing\nThe service SHALL change.\n\n#### Scenario: Changed\n- **WHEN** called\n- **THEN** changed\n");
+  const beforeGlossary = fs.readFileSync(glossary, "utf8");
+  const beforeAdr = fs.readFileSync(path.join(f.dir, "adrs", "use-health.md"), "utf8");
+  const docsAdr = path.join(f.target, "docs", "adr");
+  const beforeDocs = fs.existsSync(docsAdr) ? fs.readdirSync(docsAdr).sort() : null;
+
+  const out = f.cli("archive", "--repo", f.target, "--change", "finish-me", "--yes", "--json");
+  assert.equal(out.status, 1, out.stdout + out.stderr);
+  assert.match(out.stdout + out.stderr, /restored/);
+  assert.ok(fs.existsSync(f.dir));
+  assert.equal(fs.readFileSync(path.join(f.dir, "adrs", "use-health.md"), "utf8"), beforeAdr);
+  assert.equal(fs.readFileSync(glossary, "utf8"), beforeGlossary);
+  const afterDocs = fs.existsSync(docsAdr) ? fs.readdirSync(docsAdr).sort() : null;
+  assert.deepEqual(afterDocs, beforeDocs);
+});

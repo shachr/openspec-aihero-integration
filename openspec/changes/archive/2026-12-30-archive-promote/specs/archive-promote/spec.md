@@ -48,3 +48,10 @@ The aihero preset SHALL configure an auto `change.apply.before` lifecycle action
 #### Scenario: Layout violation blocks archive
 - **WHEN** a root `.scratch/` exists and `openspec-aihero archive` runs
 - **THEN** archive exits non-zero, reports the layout failure, and leaves the change folder in place
+
+### Requirement: Archive restores promotion when archive fails
+`openspec-aihero archive` SHALL snapshot the change `adrs/` folder, `docs/adr/`, and `GLOSSARY.md` before archive-promote, and SHALL restore them if promotion fails or `openspec archive` fails or aborts.
+
+#### Scenario: Failed delta merge restores promoted files
+- **WHEN** archive-promote succeeds and `openspec archive` fails while merging specs
+- **THEN** the change ADRs, `docs/adr/`, and `GLOSSARY.md` match their state before archive
