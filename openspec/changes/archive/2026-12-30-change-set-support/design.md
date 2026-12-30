@@ -10,6 +10,8 @@ A change set lives under `openspec/changesets/<slug>` while active and under `op
 
 Member changes link to the set with `x-change-set`. The project-level lifecycle written by setup declares an auto `change.archive.completed` action that checks whether a set can move to the archive folder, so the check applies to every schema. The same project lifecycle declares an auto `change.apply.before` action that blocks apply while an earlier member is not done. `openspec-aihero archive` runs that check after a successful OpenSpec archive and reports change-set progress, including a non-blocking warning when a member is archived out of order.
 
+When archive reports change-set progress, it clears the redundant no-completed-change-sets message and keeps that lifecycle step in the results. That message remains only when the archived change is not in any set and nothing was archived. CLI help lists changeset check-order on its own line with a short description.
+
 ## Alternatives rejected
 
 - A status field on the change set: it can disagree with the folder location.

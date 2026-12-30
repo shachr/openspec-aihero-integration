@@ -20,6 +20,9 @@ Oversized proposals bundling multiple independently shippable capabilities shoul
 - Make setup merge that lifecycle idempotently, without duplicate action ids versus the presets.
 - Make openspec-aihero archive change-set aware regardless of schema: report progress after archiving, archive the set when the last member is archived, and warn without blocking when a member is archived out of order.
 
+- Suppress the redundant "No completed change sets to archive." archive message when change-set progress is reported.
+- List changeset check-order in the openspec-aihero help with a one-line description.
+
 ## Capabilities
 
 ### New Capabilities

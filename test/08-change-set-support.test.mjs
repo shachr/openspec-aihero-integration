@@ -217,3 +217,38 @@ test("archive reports change-set progress and warns when archived out of order",
   assert.match(human.stdout, /2 of 2 archived/);
   assert.ok(fs.existsSync(path.join(f.target, "openspec", "changesets", "archive", "prog", "changeset.json")));
 });
+
+test("archive omits the empty change-set message when it reports progress", (t) => {
+  const f = csFixture(t);
+  assert.equal(f.cli("setup", "--target", f.target, "--path", REPO_ROOT, "--skip-doctor").status, 0);
+  assert.equal(f.cli("changeset", "create", "--repo", f.target, "--slug", "quiet", "--changes", "one,two").status, 0);
+  f.osRun("new", "change", "standalone");
+  for (const id of ["one", "two", "standalone"]) {
+    const d = path.join(f.target, "openspec", "changes", id);
+    fs.writeFileSync(path.join(d, ".openspec.yaml"), fs.readFileSync(path.join(d, ".openspec.yaml"), "utf8") + "skip_specs: true" + String.fromCharCode(10));
+    fs.writeFileSync(path.join(d, "proposal.md"), ["# Proposal", "", "## Why", "Test the archive output for change sets and standalone changes.", "", "## What Changes", "", "- Test archive output.", ""].join(String.fromCharCode(10)));
+    fs.writeFileSync(path.join(d, "design.md"), ["# Spec", "> Source: grilling-context.md", "", "## OpenSpec coverage", ""].join(String.fromCharCode(10)));
+  }
+  const one = f.cli("archive", "--repo", f.target, "--change", "one", "--yes");
+  assert.equal(one.status, 0, one.stdout + one.stderr);
+  assert.match(one.stdout, /1 of 2 archived; next: two/);
+  assert.doesNotMatch(one.stdout, /No completed change sets to archive/);
+
+  const standalone = f.cli("archive", "--repo", f.target, "--change", "standalone", "--yes");
+  assert.equal(standalone.status, 0, standalone.stdout + standalone.stderr);
+  assert.match(standalone.stdout, /No completed change sets to archive/);
+  assert.doesNotMatch(standalone.stdout, /change-set progress/);
+
+  const two = f.cli("archive", "--repo", f.target, "--change", "two", "--yes", "--json");
+  assert.equal(two.status, 0, two.stdout + two.stderr);
+  const data = JSON.parse(two.stdout);
+  assert.ok(data.steps.some((s) => s.message === "Archived change set(s): quiet"));
+  assert.ok(!data.steps.some((s) => /No completed change sets to archive/.test(s.message)));
+  assert.ok(data.steps.some((s) => /2 of 2 archived/.test(s.message)));
+});
+
+test("CLI help lists changeset check-order with a description", () => {
+  const help = execFileSync(process.execPath, [CLI_BIN, "--help"], { encoding: "utf8" });
+  assert.match(help, /changeset check-order .*--change <id>/);
+  assert.match(help, /Block apply when an earlier member of the change set is not done/);
+});

@@ -34,6 +34,8 @@ Repo & change commands:
   archive-promote [--repo <dir>] --change <id> [--json]
   archive [--repo <dir>] --change <id> [--yes] [--json]
   changeset create|check-archive [--repo <dir>] [--slug <slug>] [--changes a,b] [--replace-change <id>] [--json]
+  changeset check-order [--repo <dir>] --change <id> [--json]
+      Block apply when an earlier member of the change set is not done, naming that member.
 `);
 }
 

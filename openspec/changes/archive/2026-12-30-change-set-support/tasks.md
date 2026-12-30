@@ -22,3 +22,8 @@
 - [x] 4.3 Report change-set progress, completion, and out-of-order warnings from archive
 - [x] 4.4 Add behavioral tests
 
+## 5. Archive Output and CLI Help
+
+- [x] 5.1 Suppress the redundant no-completed-change-sets message when archive reports change-set progress
+- [x] 5.2 Add changeset check-order and its description to CLI help
+- [x] 5.3 Add behavioral tests for archive output and CLI help

@@ -49,3 +49,20 @@ openspec-aihero archive SHALL, after archiving a change that belongs to a change
 - **WHEN** a later member of a change set is archived before an earlier member
 - **THEN** archive succeeds, reports how many members are archived and the next member, and warns that the member was archived out of order
 
+### Requirement: Archive omits redundant change-set output
+When openspec-aihero archive reports change-set progress, it SHALL NOT print "No completed change sets to archive.". It SHALL print that message only when the archived change is not in any change set and no change set was archived.
+
+#### Scenario: Change-set member archive
+- **WHEN** openspec-aihero archive archives a member of a change set
+- **THEN** the output reports change-set progress and does not print "No completed change sets to archive."
+
+#### Scenario: Standalone change archive
+- **WHEN** openspec-aihero archive archives a change outside any change set and no change set was archived
+- **THEN** the output may print "No completed change sets to archive."
+
+### Requirement: CLI help lists the change-set order check
+openspec-aihero help SHALL list changeset check-order with a one-line description.
+
+#### Scenario: Show help
+- **WHEN** the user runs openspec-aihero --help
+- **THEN** the help lists changeset check-order and describes that it blocks apply until earlier change-set members are done

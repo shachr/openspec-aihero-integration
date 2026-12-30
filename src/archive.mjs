@@ -226,6 +226,9 @@ export function runArchive({ repo = process.cwd(), change = "", yes = false, ope
     stage = "change-set progress";
     const progress = changeSetProgress({ repoDir: root, changeId: change });
     if (progress) {
+      for (const step of steps) {
+        if (step.message === "No completed change sets to archive.") step.message = "";
+      }
       steps.push({ step: stage, ok: true, message: "Change set '" + progress.slug + "': " + progress.message });
       if (progress.warning) steps.push({ step: stage, ok: true, warning: true, message: "Warning: " + progress.warning });
     }
