@@ -137,6 +137,8 @@ export function promoteToAihero(repoDir, changeId) {
   else if (/^schema:/m.test(next)) next = next.replace(/^schema:\s*.*$/m, "schema: aihero");
   else next = "preset: aihero\n" + next;
   next = next.replace(/^skip_specs:.*\n?/m, "");
+  next = next.replace(/^x-promoted-from:.*\n?/m, "");
+  next = next.trimEnd() + "\nx-promoted-from: " + current + "\n";
   fs.writeFileSync(metaPath, next, "utf8");
   const tasksPath = path.join(changeDir, "tasks.md");
   const droppedTasks = fs.existsSync(tasksPath);
@@ -147,7 +149,7 @@ export function promoteToAihero(repoDir, changeId) {
     previousSchema: current,
     targetSchema: "aihero",
     droppedTasks,
-    message: "Promoted '" + changeId + "' from '" + current + "' to 'aihero'" + (droppedTasks ? " and removed the golden-path tasks.md" : "") + ". proposal.md is kept; resume at grilling.",
+    message: "Promoted '" + changeId + "' from '" + current + "' to 'aihero'" + (droppedTasks ? " and removed the golden-path tasks.md" : "") + ". proposal.md is kept; resume at grilling. Existing delta specs came from the golden path and must be revisited after grilling.",
   };
 }
 

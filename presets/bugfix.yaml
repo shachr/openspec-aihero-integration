@@ -1,1 +1,19 @@
 schema: bugfix
+
+lifecycle:
+  actions:
+    golden-path-preflight:
+      title: Check layout and golden-path fit before implementation
+      description: Runs the layout audit and the golden-path fit check before implementation starts.
+      instructions: |
+        Requires openspec-aihero CLI >= 0.1.0 (if missing, run openspec-aihero doctor).
+        Before implementing, run:
+        openspec-aihero check-layout --repo . --change <change-id>
+        If it fails, fix the reported layout violations and rerun it. Do not start implementation until it passes.
+        Then run:
+        openspec-aihero classify-schema --check-fit --change <change-id>
+        If it fails, stop and run openspec-aihero classify-schema --promote <change-id>, then resume at grilling.
+  triggers:
+    - on: change.apply.before
+      action: golden-path-preflight
+      mode: auto

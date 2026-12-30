@@ -152,3 +152,48 @@ test("classify-schema --check-fit blocks strong golden-path mismatches and skips
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("golden-path presets run layout and fit checks before apply", (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-06-preflight-"));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const home = path.join(tmp, "home");
+  const target = path.join(tmp, "target");
+  fs.mkdirSync(home); fs.mkdirSync(target);
+  const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, "config"), XDG_DATA_HOME: path.join(home, "data"), OPENSPEC_TELEMETRY: "0" };
+  const osRun = (...args) => execFileSync(OPENSPEC_BIN, args, { cwd: target, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  osRun("init", "--tools", "none", "--force");
+  execFileSync(process.execPath, [CLI_BIN, "setup", "--target", target, "--path", REPO_ROOT, "--skip-doctor"], { env, stdio: "pipe" });
+  for (const schema of ["bugfix", "docs-only"]) {
+    osRun("new", "change", "gp-" + schema);
+    const meta = path.join(target, "openspec", "changes", "gp-" + schema, ".openspec.yaml");
+    fs.writeFileSync(meta, "preset: " + schema + "\n");
+    const apply = JSON.parse(osRun("instructions", "apply", "--change", "gp-" + schema, "--json"));
+    const before = (apply.lifecycle?.before || []).find((a) => a.id === "golden-path-preflight");
+    assert.ok(before, schema + " missing preflight: " + JSON.stringify(apply.lifecycle));
+    assert.equal(before.mode, "auto");
+    assert.match(before.instructions, /check-layout/);
+    assert.match(before.instructions, /classify-schema --check-fit/);
+    assert.match(before.instructions, /stop and run openspec-aihero classify-schema --promote/);
+  }
+  const bugfix = fs.readFileSync(path.join(REPO_ROOT, "schemas", "bugfix", "schema.yaml"), "utf8");
+  assert.equal(bugfix.split("run classify-schema --check-fit; if it fails, stop and run --promote").length - 1, 2);
+  assert.equal(bugfix.split("needs non-trivial design decisions (alternatives, architecture)").length - 1, 2);
+  const docs = fs.readFileSync(path.join(REPO_ROOT, "schemas", "docs-only", "schema.yaml"), "utf8");
+  assert.equal(docs.split("run classify-schema --check-fit; if it fails, stop and run --promote").length - 1, 1);
+  const aihero = fs.readFileSync(path.join(REPO_ROOT, "schemas", "aihero", "schema.yaml"), "utf8");
+  assert.match(aihero, /x-promoted-from/);
+  assert.match(aihero, /must be revisited after grilling/);
+});
+
+test("promote records the promotion and says golden-path delta specs must be revisited", (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-06-promote-"));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const dir = path.join(tmp, "openspec", "changes", "fix-it");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, ".openspec.yaml"), "preset: bugfix\n");
+  fs.writeFileSync(path.join(dir, "proposal.md"), "# Proposal\n");
+  const out = runCli(["classify-schema", "--promote", "fix-it", "--repo", tmp, "--json"]);
+  assert.equal(out.status, 0, out.stdout + out.stderr);
+  assert.match(JSON.parse(out.stdout).message, /Existing delta specs came from the golden path and must be revisited after grilling/);
+  assert.match(fs.readFileSync(path.join(dir, ".openspec.yaml"), "utf8"), /^x-promoted-from: bugfix$/m);
+});

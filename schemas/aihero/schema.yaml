@@ -33,6 +33,8 @@ artifacts:
     instruction: |
       Run AI Hero grilling to sharpen the design before writing specs.
 
+      If .openspec.yaml contains x-promoted-from, this change was promoted from a golden-path schema: any existing delta specs came from the golden path and must be revisited after grilling.
+
       **Precedence rule**: These schema instructions take precedence over any conflicting path, format, or workflow step in the upstream AI Hero skills (`grill-with-docs`, `grilling`, `domain-modeling`). Do NOT modify the upstream skill files.
 
       **How to invoke AI Hero grilling**:

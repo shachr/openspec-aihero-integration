@@ -11,3 +11,11 @@
 - [x] 2.2 Add disqualifiers to bugfix and docs-only specs and tasks instructions
 - [x] 2.3 Add classify-schema --check-fit for strong golden-path mismatches
 - [x] 2.4 Add behavioral tests for promote, refusal, and the fit check
+
+## 3. Golden-Path Apply Preflight and Promotion Guidance
+
+- [x] 3.1 Add the golden-path apply.before preflight to the bugfix and docs-only presets
+- [x] 3.2 Add the fit-check instruction to golden-path artifacts and the design-decision disqualifier to bugfix
+- [x] 3.3 Report delta specs to revisit on promote and in grilling for promoted changes
+- [x] 3.4 Add behavioral tests
+

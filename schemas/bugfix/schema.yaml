@@ -17,7 +17,8 @@ artifacts:
     instruction: |
       Write a focused delta spec under `specs/<capability>/spec.md` capturing the regression scenario.
 
-      Disqualifiers: stop if the change adds a new capability, a new API, event, or DB migration. When you hit one, stop and run `openspec-aihero classify-schema --promote <id>` to switch the change back to `aihero`, then resume at grilling.
+      Disqualifiers: stop if the change adds a new capability, a new API, event, or DB migration, or needs non-trivial design decisions (alternatives, architecture). When you hit one, stop and run `openspec-aihero classify-schema --promote <id>` to switch the change back to `aihero`, then resume at grilling.
+      Before writing, run classify-schema --check-fit; if it fails, stop and run --promote.
     requires:
       - proposal
   - id: tasks
@@ -27,7 +28,8 @@ artifacts:
     instruction: |
       Create a concise `tasks.md` checklist: reproduce with a failing test, apply the fix, and verify tests pass.
 
-      Disqualifiers: stop if the change adds a new capability, a new API, event, or DB migration. When you hit one, stop and run `openspec-aihero classify-schema --promote <id>` to switch the change back to `aihero`, then resume at grilling.
+      Disqualifiers: stop if the change adds a new capability, a new API, event, or DB migration, or needs non-trivial design decisions (alternatives, architecture). When you hit one, stop and run `openspec-aihero classify-schema --promote <id>` to switch the change back to `aihero`, then resume at grilling.
+      Before writing, run classify-schema --check-fit; if it fails, stop and run --promote.
     requires:
       - specs
 apply:
