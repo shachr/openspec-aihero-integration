@@ -1,0 +1,25 @@
+# Proposal: archive-promote
+
+## Why
+
+Accepted unnumbered ADRs and `glossary-delta.md` inside `openspec/changes/<id>/` must be promoted to root `docs/adr/NNNN-<slug>.md` and `GLOSSARY.md` on archive via the `aihero` preset's `change.archive.before` lifecycle trigger calling `openspec-aihero archive-promote`.
+
+## What Changes
+
+- Add `src/archive-promote.mjs` and wire `openspec-aihero archive-promote` into the global CLI.
+- Add `change.archive.before` (`mode: auto`) lifecycle trigger in `presets/aihero.yaml`.
+- Add behavioral test `test/07-archive-promote.test.mjs`.
+
+- Add `openspec-aihero archive --change <id> [--yes]` as the human terminal command that runs archive.before lifecycle actions and then archives the change with OpenSpec.
+
+## Capabilities
+
+### New Capabilities
+
+- `archive-promote`: Promotes accepted unnumbered ADRs and merges `glossary-delta.md` into root docs via `openspec-aihero archive-promote` wired to `presets/aihero.yaml` `change.archive.before`.
+
+### Modified Capabilities
+
+## Impact
+
+- New `src/archive-promote.mjs`, updated `presets/aihero.yaml`, new `test/07-archive-promote.test.mjs`.

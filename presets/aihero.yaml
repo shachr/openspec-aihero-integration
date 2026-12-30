@@ -4,3 +4,22 @@ context: |
   This repository uses the OpenSpec + AI Hero integration (requires openspec-aihero CLI >= 0.1.0; if missing, run `openspec-aihero doctor`).
   Keep all AI Hero working artifacts inside openspec/changes/<id>/.
   Never edit OpenSpec-managed openspec-* skills directly (openspec update reverts them).
+
+lifecycle:
+  actions:
+    archive-promote:
+      title: Promote accepted ADRs and glossary delta to root
+      description: Numbers and moves accepted unnumbered ADRs from openspec/changes/<id>/adrs/ into docs/adr/ and merges glossary-delta.md into root GLOSSARY.md.
+      instructions: |
+        Requires openspec-aihero CLI >= 0.1.0 (if missing, run `openspec-aihero doctor`).
+        For a human archiving from the terminal, use the single command:
+        openspec-aihero archive --repo . --change <change-id>
+        Add --yes to confirm without an interactive prompt. This command runs the before action,
+        archives the change with OpenSpec, and then runs completed actions.
+        If the agent archive workflow performs lifecycle actions individually, run before archiving:
+        openspec-aihero archive-promote --repo . --change <change-id>
+        Verify the promoted ADRs in docs/adr/ and merged terms in GLOSSARY.md.
+  triggers:
+    - on: change.archive.before
+      action: archive-promote
+      mode: auto

@@ -1,0 +1,150 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(__dirname, "..");
+const CLI_BIN = path.join(REPO_ROOT, "bin", "openspec-aihero.mjs");
+const OPENSPEC_BIN = path.join(REPO_ROOT, "node_modules", ".bin", "openspec");
+
+test("preset delivers change.archive.before lifecycle trigger and archive-promote numbers ADRs + merges glossary", () => {
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-07-"));
+  const home = path.join(sandbox, "home");
+  const xdg = path.join(sandbox, "xdg");
+  const target = path.join(sandbox, "target");
+  fs.mkdirSync(home, { recursive: true });
+  fs.mkdirSync(xdg, { recursive: true });
+  fs.mkdirSync(target, { recursive: true });
+  const env = { ...process.env, HOME: home, XDG_DATA_HOME: xdg };
+
+  try {
+    execFileSync(OPENSPEC_BIN, ["init", "--tools", "none", "--force"], { cwd: target, stdio: "pipe" });
+    execFileSync(process.execPath, [CLI_BIN, "install"], { env, stdio: "pipe" });
+    execFileSync(process.execPath, [CLI_BIN, "setup", "--target", target, "--path", REPO_ROOT, "--openspec-bin", OPENSPEC_BIN], { env, stdio: "pipe" });
+
+    // Real OpenSpec resolves the preset's lifecycle trigger and validates config/lifecycle
+    const lcOut = execFileSync(OPENSPEC_BIN, ["lifecycle", "actions"], { cwd: target, encoding: "utf8" });
+    assert.match(lcOut, /change\.archive\.before/);
+    assert.match(lcOut, /archive-promote \(auto\)/);
+    execFileSync(OPENSPEC_BIN, ["validate", "--all"], { cwd: target, stdio: "pipe" });
+
+    // Behavioral check on archive-promote CLI
+    execFileSync(OPENSPEC_BIN, ["new", "change", "promo"], { cwd: target, stdio: "pipe" });
+    const cDir = path.join(target, "openspec", "changes", "promo");
+    fs.mkdirSync(path.join(target, "docs", "adr"), { recursive: true });
+    fs.writeFileSync(path.join(target, "docs", "adr", "0002-existing.md"), "# Existing\nStatus: Accepted\n");
+    fs.writeFileSync(path.join(target, "GLOSSARY.md"), "# Glossary\n\n### Order\nOld.\n");
+
+    fs.mkdirSync(path.join(cDir, "adrs"), { recursive: true });
+    fs.writeFileSync(path.join(cDir, "adrs", "use-grpc.md"), "# Use gRPC\nStatus: Accepted\n");
+    fs.writeFileSync(path.join(cDir, "adrs", "use-soap.md"), "# Use SOAP\nStatus: Rejected\n");
+    fs.writeFileSync(path.join(cDir, "glossary-delta.md"), "### Invoice\nA bill.\n\n### Order\nUpdated.\n");
+
+    const out = JSON.parse(execFileSync(process.execPath, [CLI_BIN, "archive-promote", "--repo", target, "--change", "promo", "--json"], { encoding: "utf8" }));
+    assert.equal(out.ok, true);
+    assert.equal(out.promotedAdrs.length, 1);
+    assert.deepEqual(out.skippedAdrs, ["use-soap.md"]);
+    assert.ok(fs.existsSync(path.join(target, "docs", "adr", "0003-use-grpc.md")));
+    assert.equal(fs.existsSync(path.join(cDir, "adrs", "use-grpc.md")), false);
+    const glossary = fs.readFileSync(path.join(target, "GLOSSARY.md"), "utf8");
+    assert.match(glossary, /### Invoice/);
+    assert.match(glossary, /Updated\./);
+    assert.ok(glossary.indexOf("### Invoice") < glossary.indexOf("### Order"));
+  } finally {
+    fs.rmSync(sandbox, { recursive: true, force: true });
+  }
+});
+
+function archiveFixture(t) {
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-archive-"));
+  t.after(() => fs.rmSync(sandbox, { recursive: true, force: true }));
+  const home = path.join(sandbox, "home");
+  const target = path.join(sandbox, "target");
+  fs.mkdirSync(home);
+  fs.mkdirSync(target);
+  const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, "config"), XDG_DATA_HOME: path.join(home, "data"), OPENSPEC_TELEMETRY: "0" };
+  const osRun = (...args) => execFileSync(OPENSPEC_BIN, args, { cwd: target, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const cli = (...args) => {
+    try {
+      const stdout = execFileSync(process.execPath, [CLI_BIN, ...args], { cwd: target, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+      return { status: 0, stdout, stderr: "" };
+    } catch (e) {
+      return { status: e.status ?? 1, stdout: e.stdout?.toString() || "", stderr: e.stderr?.toString() || "" };
+    }
+  };
+  osRun("init", "--tools", "none", "--force");
+  assert.equal(cli("setup", "--target", target, "--path", REPO_ROOT, "--skip-doctor").status, 0);
+  osRun("new", "change", "finish-me");
+  const dir = path.join(target, "openspec", "changes", "finish-me");
+  fs.writeFileSync(path.join(dir, ".openspec.yaml"), "preset: aihero\n");
+  fs.writeFileSync(path.join(dir, "proposal.md"), "# Proposal\n\n## Why\nThis change provides a sufficiently detailed reason for testing the archive command.\n\n## What Changes\n\n- Add a health endpoint.\n\n## Capabilities\n\n### New Capabilities\n\n- health: Health endpoint.\n");
+  const specs = path.join(dir, "specs", "health");
+  fs.mkdirSync(specs, { recursive: true });
+  fs.writeFileSync(path.join(specs, "spec.md"), "# Spec Delta\n\n## Purpose\nProvides a health endpoint for monitoring service availability.\n\n## ADDED Requirements\n\n### Requirement: Health endpoint\nThe service SHALL return a successful health response.\n\n#### Scenario: Health requested\n- **WHEN** a client requests health\n- **THEN** the service returns 200\n");
+  fs.mkdirSync(path.join(dir, "tickets"));
+  const ticket = path.join(dir, "tickets", "01-health.md");
+  fs.writeFileSync(ticket, "# 01: Health\n\n**Status:** done\n\n- [x] Health works\n");
+  fs.mkdirSync(path.join(dir, "adrs"));
+  fs.writeFileSync(path.join(dir, "adrs", "use-health.md"), "# Use health checks\n\nStatus: Accepted\n");
+  fs.writeFileSync(path.join(dir, "glossary-delta.md"), "### Health\n\nService availability.\n");
+  return { sandbox, target, dir, ticket, env, cli, osRun };
+}
+
+test("archive confirms before changing files and completes promotion and OpenSpec archive", (t) => {
+  const f = archiveFixture(t);
+  const unconfirmed = f.cli("archive", "--repo", f.target, "--change", "finish-me", "--json");
+  assert.equal(unconfirmed.status, 1);
+  assert.match(JSON.parse(unconfirmed.stdout).error, /--yes/);
+  assert.equal(fs.existsSync(path.join(f.target, "docs", "adr")), false);
+
+  const out = f.cli("archive", "--repo", f.target, "--change", "finish-me", "--yes", "--json");
+  assert.equal(out.status, 0, out.stdout + out.stderr);
+  const result = JSON.parse(out.stdout);
+  assert.deepEqual(result.steps.slice(0, 2).map((s) => s.step), ["change.archive.before:archive-promote", "openspec archive"]);
+  assert.equal(fs.existsSync(f.dir), false);
+  assert.ok(fs.existsSync(path.join(f.target, "docs", "adr", "0001-use-health.md")));
+  assert.match(fs.readFileSync(path.join(f.target, "GLOSSARY.md"), "utf8"), /### Health/);
+  assert.ok(fs.existsSync(path.join(f.target, "openspec", "specs", "health", "spec.md")));
+
+  assert.match(fs.readFileSync(path.join(REPO_ROOT, "README.md"), "utf8"), /openspec-aihero archive --repo \. --change <id>/);
+  assert.match(f.osRun("lifecycle", "actions", "--at", "change.archive.before", "--json"), /openspec-aihero archive --repo \. --change <change-id>/);
+});
+
+test("archive stops on incomplete tasks or failed promotion", (t) => {
+  const f = archiveFixture(t);
+  fs.writeFileSync(f.ticket, "# 01: Health\n\n**Status:** in-progress\n\n- [ ] Health works\n");
+  const incomplete = f.cli("archive", "--repo", f.target, "--change", "finish-me", "--json");
+  assert.equal(incomplete.status, 1);
+  assert.match(JSON.parse(incomplete.stdout).error, /incomplete task/);
+  assert.equal(fs.existsSync(path.join(f.target, "docs", "adr")), false);
+  assert.ok(fs.existsSync(f.dir));
+
+  fs.writeFileSync(f.ticket, "# 01: Health\n\n**Status:** done\n\n- [x] Health works\n");
+  fs.mkdirSync(path.join(f.target, "GLOSSARY.md"));
+  const failed = f.cli("archive", "--repo", f.target, "--change", "finish-me", "--yes", "--json");
+  assert.equal(failed.status, 1);
+  const result = JSON.parse(failed.stdout);
+  assert.equal(result.failedStep, "change.archive.before:archive-promote");
+  assert.ok(fs.existsSync(f.dir));
+  assert.equal(fs.existsSync(path.join(f.target, "openspec", "specs", "health", "spec.md")), false);
+});
+
+test("archive reports an OpenSpec archive failure without running later steps", (t) => {
+  const f = archiveFixture(t);
+  const fake = path.join(f.sandbox, "openspec-fail");
+  fs.writeFileSync(fake, "#!" + process.execPath + "\n" +
+    "const {spawnSync}=require('node:child_process');\n" +
+    "if(process.argv[2]==='archive'){console.error('simulated archive failure');process.exit(3);}\n" +
+    "const r=spawnSync(" + JSON.stringify(OPENSPEC_BIN) + ",process.argv.slice(2),{stdio:'inherit'});process.exit(r.status??1);\n", { mode: 0o755 });
+  const out = f.cli("archive", "--repo", f.target, "--change", "finish-me", "--yes", "--json", "--openspec-bin", fake);
+  assert.equal(out.status, 1);
+  const result = JSON.parse(out.stdout);
+  assert.equal(result.failedStep, "openspec archive");
+  assert.match(result.error, /simulated archive failure/);
+  assert.deepEqual(result.steps.map((s) => s.step), ["change.archive.before:archive-promote", "openspec archive"]);
+  assert.ok(fs.existsSync(f.dir));
+});

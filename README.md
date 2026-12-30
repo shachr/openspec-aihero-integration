@@ -4,6 +4,10 @@ OpenSpec + AI Hero (`github.com/mattpocock/skills`) integration repository.
 
 This repository is built in stacked slices, one OpenSpec change and one pull request per capability-map slice. See the open PR stack for each slice's implementation and the final `integration-evals` PR for the full documentation and eval suite.
 
+## Archiving a change from the terminal
+
+Run `openspec-aihero archive --repo . --change <id>` (add `--yes` to confirm without a prompt). This runs the change's archive.before actions, such as `archive-promote`, and then `openspec archive`. If a step fails, later steps do not run.
+
 ## Bumping vendored AI Hero skills
 
 Vendored AI Hero skills and OpenSpec's own `openspec-*` skills and commands are never edited. Put every override in this project's OpenSpec schema, preset, CLI, or `openspec-aihero-setup` skill.
