@@ -41,3 +41,10 @@ The aihero review-gate instructions SHALL tell the agent to read writing-for-age
 #### Scenario: writing-for-agents cannot be invoked
 - **WHEN** the agent runs retro and cannot invoke writing-for-agents
 - **THEN** the instruction tells the agent to read writing-for-agents/SKILL.md directly
+
+### Requirement: Deferred work is documented for future agents
+The repository SHALL contain docs/todo.md listing deferred features and owner follow-ups, and README.md SHALL link to it. Each item SHALL have its own section describing what it is, current behavior, problem or risk, reason for deferral, intended approach and constraints, and references.
+
+#### Scenario: Agent opens the deferred work list
+- **WHEN** an agent follows the deferred-work link in README.md
+- **THEN** it reaches docs/todo.md and finds each deferred item in a consistently structured section

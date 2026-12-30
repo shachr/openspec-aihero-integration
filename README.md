@@ -170,3 +170,7 @@ openspec-aihero setup --target . --path <integration-repo>
 openspec-aihero doctor
 openspec-aihero uninstall
 ```
+
+## Deferred Work
+
+See [docs/todo.md](docs/todo.md) for deferred features and owner follow-ups.

@@ -13,6 +13,8 @@ After OpenSpec verify passes, an aihero change should run the vendored retro ski
 
 - Run retro on the current session, record the sources read, define the finding format, and read writing-for-agents directly when it cannot be invoked.
 
+- Document all deferred features and owner follow-ups in docs/todo.md and link that document from README.md.
+
 ## Capabilities
 
 ### New Capabilities

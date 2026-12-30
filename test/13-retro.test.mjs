@@ -146,3 +146,35 @@ test("retro uses the current session, records sources, and defines proposal find
   assert.match(read("src", "retro-reminder.mjs"), /Run \/retro on the current session/);
 
 });
+
+test("README links to deferred work with consistent sections and valid local references", () => {
+  const readme = fs.readFileSync(path.join(REPO_ROOT, "README.md"), "utf8");
+  assert.match(readme, /\]\(docs\/todo\.md\)/);
+  const docPath = path.join(REPO_ROOT, "docs", "todo.md");
+  const doc = fs.readFileSync(docPath, "utf8");
+  const sections = doc.split(/^## /m).slice(1);
+  assert.ok(sections.length > 0);
+  const expected = [
+    "What it is",
+    "Current behavior",
+    "Problem or risk",
+    "Why it was deferred",
+    "Intended approach and constraints",
+    "References",
+  ];
+  for (const raw of sections) {
+    const section = raw.split(/^# /m)[0];
+    const title = section.split("\n")[0];
+    const fields = [...section.matchAll(/^### (.+)\n\n([\s\S]*?)(?=^### |$(?![\s\S]))/gm)];
+    assert.deepEqual(fields.map((m) => m[1]), expected, title);
+    for (const field of fields) assert.ok(field[2].trim().length > 0, title + ": " + field[1]);
+  }
+  for (const match of doc.matchAll(/\]\(([^)]+)\)/g)) {
+    const link = match[1];
+    if (/^https?:/.test(link)) continue;
+    const target = path.resolve(path.dirname(docPath), link.split("#")[0]);
+    // The retro change is active until it is re-archived.
+    const active = target.replace(path.join("openspec", "changes", "archive", "2026-12-30-retro"), path.join("openspec", "changes", "retro"));
+    assert.ok(fs.existsSync(target) || fs.existsSync(active), "Missing local reference: " + link);
+  }
+});
