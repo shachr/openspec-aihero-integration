@@ -44,3 +44,10 @@ The design instruction SHALL require `design.md` to end with `## OpenSpec covera
 #### Scenario: Complete coverage passes and golden-path changes are skipped
 - **WHEN** the coverage section lists every required name, or the change uses bugfix or docs-only
 - **THEN** the command exits zero
+
+### Requirement: Design template includes OpenSpec coverage
+The aihero `design.md` template SHALL end with an `## OpenSpec coverage` section for listing delta-spec requirements by their exact `### Requirement:` names.
+
+#### Scenario: Template ends with coverage section
+- **WHEN** the aihero design template is read
+- **THEN** its last section is `## OpenSpec coverage`

@@ -14,3 +14,8 @@
 - [x] 3.1 Rename the AI Hero spec artifact to `design` at `design.md`
 - [x] 3.2 Add `check-spec-coverage` and require the coverage section in the design instruction
 - [x] 3.3 Add behavioral tests for missing, unknown, complete, renamed, removed, and non-aihero coverage
+
+## 4. Coverage Section in Design Template
+
+- [x] 4.1 Add the OpenSpec coverage section to the aihero design template and test it
+

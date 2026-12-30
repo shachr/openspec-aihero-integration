@@ -195,3 +195,9 @@ test("check-spec-coverage fails on missing or unknown requirements and passes wh
     fs.rmSync(f.sandbox, { recursive: true, force: true });
   }
 });
+
+test("aihero design template ends with the OpenSpec coverage section", () => {
+  const text = fs.readFileSync(path.join(REPO_ROOT, "schemas", "aihero", "templates", "aihero-spec.md"), "utf8");
+  const sections = [...text.matchAll(/^## .+$/gm)].map((m) => m[0]);
+  assert.equal(sections.at(-1), "## OpenSpec coverage");
+});
