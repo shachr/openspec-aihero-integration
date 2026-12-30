@@ -19,3 +19,7 @@
 - [x] 3.3 Report delta specs to revisit on promote and in grilling for promoted changes
 - [x] 3.4 Add behavioral tests
 
+## 4. Proposal Text in the Fit Check
+
+- [x] 4.1 Scan What Changes, or the whole proposal when absent, for golden-path disqualifiers
+- [x] 4.2 Add behavioral tests for each disqualifier, fallback scanning, and legitimate proposals

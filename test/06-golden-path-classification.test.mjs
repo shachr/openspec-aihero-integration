@@ -197,3 +197,96 @@ test("promote records the promotion and says golden-path delta specs must be rev
   assert.match(JSON.parse(out.stdout).message, /Existing delta specs came from the golden path and must be revisited after grilling/);
   assert.match(fs.readFileSync(path.join(dir, ".openspec.yaml"), "utf8"), /^x-promoted-from: bugfix$/m);
 });
+
+function proposalFitFixture(t) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-06-proposal-fit-"));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const dir = path.join(tmp, "openspec", "changes", "sample");
+  fs.mkdirSync(dir, { recursive: true });
+  return (preset, proposal) => {
+    fs.writeFileSync(path.join(dir, ".openspec.yaml"), "preset: " + preset + "\n");
+    fs.writeFileSync(path.join(dir, "proposal.md"), proposal);
+    const out = runCli(["classify-schema", "--check-fit", "--change", "sample", "--repo", tmp, "--json"]);
+    return { status: out.status, body: JSON.parse(out.stdout) };
+  };
+}
+
+const fitProposal = (what, extra = "") =>
+  "# Proposal: sample\n\n## Why\n\nUsers need this update to the todo app.\n\n## What Changes\n\n- " + what +
+  "\n\n## Capabilities\n\n### New Capabilities\n\n- none\n\n### Modified Capabilities\n\n- todos\n\n## Impact\n\n" + extra + "\n";
+
+test("fit check rejects a docs-only proposal that adds a new API endpoint", (t) => {
+  const check = proposalFitFixture(t);
+  const res = check("docs-only", fitProposal("Add a new API endpoint"));
+  assert.equal(res.status, 1);
+  assert.match(res.body.message, /--promote sample/);
+  assert.ok(res.body.signals.some((s) => /What Changes mentions a new API or endpoint/.test(s)));
+});
+
+test("fit check detects every disqualifier in What Changes", (t) => {
+  const check = proposalFitFixture(t);
+  const cases = [
+    ["Introduce a new capability for saved views", /new capability/],
+    ["Add an authenticated REST API", /new API or endpoint/],
+    ["Create endpoints for todos", /new API or endpoint/],
+    ["Publish a todo-completed event", /an event/],
+    ["Add new events for todo changes", /an event/],
+    ["Run a DB migration", /DB migration or schema change/],
+    ["Change the database schema", /DB migration or schema change/],
+    ["Add a database column for tags", /DB migration or schema change/],
+    ["Needs non-trivial design decisions", /non-trivial design decisions/],
+    ["Evaluate alternatives for storing todos", /non-trivial design decisions/],
+    ["Change the architecture of the todo app", /non-trivial design decisions/],
+  ];
+  for (const preset of ["bugfix", "docs-only"]) {
+    for (const [text, expected] of cases) {
+      const res = check(preset, fitProposal(text));
+      assert.equal(res.status, 1, preset + ": " + text + " => " + JSON.stringify(res.body));
+      assert.ok(res.body.signals.some((s) => expected.test(s)), preset + ": " + text + " => " + JSON.stringify(res.body));
+    }
+  }
+  for (const text of ["Update runtime code for todo sorting", "Fix the implementation", "Modify src/todos.js", "Include a runtime code change"]) {
+    const docs = check("docs-only", fitProposal(text));
+    assert.equal(docs.status, 1, text + " => " + JSON.stringify(docs.body));
+    assert.ok(docs.body.signals.some((s) => /runtime code change/.test(s)), text);
+    assert.equal(check("bugfix", fitProposal(text)).status, 0, "bugfix may change runtime code: " + text);
+  }
+});
+
+test("fit check passes legitimate docs-only and bugfix proposals", (t) => {
+  const check = proposalFitFixture(t);
+  const cases = [
+    ["docs-only", "Update README documentation for the todo app."],
+    ["docs-only", "Add a README with the test command."],
+    ["docs-only", "Document the existing todo API and its endpoints."],
+    ["docs-only", "Describe the existing architecture of the todo app."],
+    ["docs-only", "Update the code examples in the todo guide."],
+    ["docs-only", "Update database documentation for todos."],
+    ["docs-only", "Clarify the README with no runtime code changes."],
+    ["bugfix", "Trim the search text and ignore whitespace-only searches for todos."],
+    ["bugfix", "Fix the todo filter to prevent duplicate items and eventually show every todo."],
+    ["bugfix", "Fix duplicate todo entries without a database migration."],
+    ["bugfix", "Correct the response of the existing todo API endpoint."],
+  ];
+  for (const [preset, text] of cases) {
+    const res = check(preset, fitProposal(text, "README.md"));
+    assert.equal(res.status, 0, preset + ": " + text + " => " + JSON.stringify(res.body));
+  }
+  const negated = check("docs-only", fitProposal("Update the todo guide.\n- No new API endpoint.\n- No DB migration.\n- Runtime code remains unchanged."));
+  assert.equal(negated.status, 0, JSON.stringify(negated.body));
+  const mixed = check("docs-only", fitProposal("No DB migration and add a new API endpoint"));
+  assert.equal(mixed.status, 1, JSON.stringify(mixed.body));
+});
+
+test("fit check limits the proposal scan to What Changes and otherwise scans the whole proposal", (t) => {
+  const check = proposalFitFixture(t);
+  const limited = check("bugfix", "# Proposal\n\n## Why\nThe previous database migration caused a bug.\n\n## What Changes\n\n### Details\n\n- Fix the todo date display.\n\n## Impact\n\n- Mentions a schema change in context.\n");
+  assert.equal(limited.status, 0, JSON.stringify(limited.body));
+
+  const fallbackBad = check("docs-only", "# Proposal\n\n## Why\nAdd a new API endpoint for todos.\n\n## Capabilities\n\n### New Capabilities\n");
+  assert.equal(fallbackBad.status, 1);
+  assert.ok(fallbackBad.body.signals.some((s) => /^proposal\.md mentions a new API or endpoint/.test(s)));
+
+  const fallbackGood = check("docs-only", "# Proposal: todo\n\n## Why\nThe todo guide has a typo.\n\n## Capabilities\n\n### New Capabilities\n\n### Modified Capabilities\n");
+  assert.equal(fallbackGood.status, 0, JSON.stringify(fallbackGood.body));
+});

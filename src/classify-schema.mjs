@@ -169,6 +169,107 @@ function addedCapabilities(proposal) {
   return found;
 }
 
+function proposalChangeText(proposal) {
+  const lines = proposal.replace(/<!--[\s\S]*?-->/g, "").split(/\r?\n/);
+  let start = -1;
+  let level = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const h = lines[i].match(/^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/);
+    if (h && /^what changes:?$/i.test(h[2].replace(/[*_]/g, "").trim())) {
+      start = i;
+      level = h[1].length;
+      break;
+    }
+  }
+  if (start === -1) {
+    // Template headings describe sections, not proposed changes.
+    return { scope: "proposal.md", text: lines.filter((l) => !/^\s{0,3}#{1,6}\s+/.test(l)).join("\n") };
+  }
+  const body = [];
+  for (const line of lines.slice(start + 1)) {
+    const h = line.match(/^\s{0,3}(#{1,6})\s+/);
+    if (h && h[1].length <= level) break;
+    body.push(line);
+  }
+  return { scope: "proposal.md What Changes", text: body.join("\n") };
+}
+
+const PROPOSAL_RULES = [
+  ["a new capability", [
+    /\b(?:new|additional)\s+(?:capabilit(?:y|ies)|features?)\b/i,
+    /\b(?:add|adds|create|creates|introduce|introduces|implement|implements)\s+(?:an?\s+)?capabilit(?:y|ies)\b/i,
+  ]],
+  ["a new API or endpoint", [
+    /\b(?:new|additional)\s+(?:[\w-]+\s+){0,2}?(?:apis?|endpoints?)\b/i,
+    /\b(?:add|adds|adding|create|creates|creating|introduce|introduces|introducing|implement|implements|expose|exposes)\b(?:\s+[\w-]+){0,3}?\s+(?:apis?|endpoints?)\b/i,
+  ]],
+  ["an event", [
+    /\b(?:new|additional)\s+(?:[\w-]+\s+){0,2}?events?\b/i,
+    /\b(?:add|adds|adding|create|creates|creating|introduce|introduces|introducing|publish|publishes|publishing|emit|emits|emitting|remove|removes)\b(?:\s+[\w-]+){0,3}?\s+events?\b/i,
+    /\b(?:change|changes|changing|modify|modifies|alter|alters)\b(?:\s+[\w-]+){0,2}?\s+event\s+(?:contracts?|schemas?|types?|payloads?)\b/i,
+  ]],
+  ["a DB migration or schema change", [
+    /\bmigrations?\b/i,
+    /\bmigrate\s+(?:(?:the|existing|stored)\s+)?(?:db|database|data|storage|schema|tables?)\b/i,
+    /\b(?:new|additional)\s+(?:db|database)\s+(?:tables?|columns?|schemas?|fields?)\b/i,
+    /\b(?:db|database)\s+(?:schema\s+)?(?:changes?|alterations?|updates?)\b/i,
+    /\bschema\s+(?:changes?|alterations?)\b/i,
+    /\b(?:change|changes|changing|modify|modifies|alter|alters|update|updates|extend|extends|drop|drops)\s+(?:(?:the|existing|current)\s+)*(?:db|database|schema)(?:\s+(?:schema|tables?|columns?))?\b(?!\s+(?:docs?|documentation|guide|readme|section|description|diagram)\b)/i,
+    /\b(?:add|adds|adding|remove|removes|drop|drops|rename|renames)\s+(?:an?\s+)?(?:db|database)\s+(?:tables?|columns?)\b/i,
+    /\b(?:add|adds|adding|drop|drops)\s+(?:an?\s+)?(?:tables?|columns?)\s+(?:to|from|in)\s+(?:the\s+)?(?:db|database)\b/i,
+  ]],
+  ["non-trivial design decisions", [
+    /\bnon(?:-| |\u2010)?trivial\s+design(?:\s+decisions?)?\b/i,
+    /\bdesign\s+(?:alternatives|decisions|trade(?:-| |\u2010)?offs)\b/i,
+    /\b(?:compare|compares|comparing|evaluate|evaluates|evaluating|consider|considers|weigh|weighs|choose|chooses|decide)\b(?:\s+[\w-]+){0,3}?\s+(?:alternatives|trade(?:-| |\u2010)?offs)\b/i,
+    /\b(?:alternative|new)\s+architectures?\b/i,
+    /\barchitectur(?:e|al)\s+(?:changes?|decisions?|redesign)\b/i,
+    /\b(?:change|changes|changing|redesign|redesigns|rework|reworks|replace|replaces)\b(?:\s+[\w-]+){0,2}?\s+architecture\b/i,
+    /\bredesign(?:s|ing)?\b/i,
+  ]],
+];
+
+const CODE_EDIT = "(?:add|adds|adding|change|changes|changing|modify|modifies|modifying|update|updates|updating|edit|edits|editing|fix|fixes|fixing|remove|removes|delete|deletes|refactor|refactors|touch|touches|patch|patches)";
+const DOCS_ONLY_RULES = [
+  ["a runtime code change", [
+    /\b(?:runtime|run-time|source|application|production|implementation)\s+code\s+(?:changes?|edits?|updates?|fixes?|modifications?)\b/i,
+    /\b(?:runtime|code)\s+changes?\b/i,
+    new RegExp("\\b" + CODE_EDIT + "\\s+(?:(?:the|a|an|some|existing|actual)\\s+)*(?:runtime|run-time|source|application|production)(?:\\s+code)?\\b(?!\\s+(?:docs?|documentation|readme|guide|section|description)\\b)", "i"),
+    new RegExp("\\b" + CODE_EDIT + "\\s+(?:(?:the|a|an|some|existing|actual)\\s+)*(?:code|implementation)\\b(?!\\s+(?:examples?|snippets?|samples?|blocks?|comments?|documentation|docs?)\\b)", "i"),
+    new RegExp("\\b" + CODE_EDIT + "\\s+(?:(?:the|files?|modules?|in|under)\\s+)*\\.?\\/?src\\/", "i"),
+    /\bchanges?\s+to\s+(?:the\s+)?(?:runtime(?:\s+code)?|source\s+code|application\s+code|code|src\/[\w./-]*|implementation)\b/i,
+  ]],
+];
+
+function isNegated(clause, index, length) {
+  const before = clause.slice(0, index);
+  const after = clause.slice(index + length);
+  const neg = before.match(/\b(?:no|not|without|never|zero|nor|neither|don't|doesn't|won't|isn't|aren't|excluding)\b((?:\s+[\w'-]+){0,3}\s*)$/i);
+  if (neg && !/\bonly\b/i.test(neg[1])) return true;
+  return /^\s*(?:(?:are|is|will be|remain|remains)\s+)?(?:unchanged|not\s+(?:needed|required|included))\b/i.test(after);
+}
+
+function proposalDisqualifiers(proposal, schema) {
+  const { scope, text } = proposalChangeText(proposal);
+  const normalized = text.replace(/[\u2018\u2019]/g, "'").split(String.fromCharCode(96)).join("").replace(/[*_]/g, "");
+  const clauses = normalized.split(/[\n!?;,]+|\.(?=\s|$)|\b(?:but|however|and then|while)\b|\s+and\s+(?=(?:add|create|introduce|change|modify|update|emit|publish|implement|migrate|refactor)\b)/i);
+  const rules = schema === "docs-only" ? [...PROPOSAL_RULES, ...DOCS_ONLY_RULES] : PROPOSAL_RULES;
+  const found = [];
+  for (const [label, patterns] of rules) {
+    let hit = false;
+    for (const clause of clauses) {
+      for (const pattern of patterns) {
+        const re = new RegExp(pattern.source, pattern.flags.replace("g", "") + "g");
+        for (const m of clause.matchAll(re)) {
+          if (!isNegated(clause, m.index, m[0].length)) hit = true;
+        }
+      }
+    }
+    if (hit) found.push(scope + " mentions " + label);
+  }
+  return found;
+}
+
 export function checkGoldenPathFit(repoDir, changeId) {
   const changeDir = path.join(path.resolve(repoDir), "openspec", "changes", changeId);
   const metaPath = path.join(changeDir, ".openspec.yaml");
@@ -180,9 +281,11 @@ export function checkGoldenPathFit(repoDir, changeId) {
   const signals = [];
   const proposalPath = path.join(changeDir, "proposal.md");
   if (fs.existsSync(proposalPath)) {
-    for (const cap of addedCapabilities(fs.readFileSync(proposalPath, "utf8"))) {
+    const proposal = fs.readFileSync(proposalPath, "utf8");
+    for (const cap of addedCapabilities(proposal)) {
       signals.push("proposal.md lists a new capability under New Capabilities: " + cap);
     }
+    signals.push(...proposalDisqualifiers(proposal, schema));
   }
   for (const f of walkFiles(path.join(changeDir, "specs"))) {
     if (!f.endsWith(".md")) continue;

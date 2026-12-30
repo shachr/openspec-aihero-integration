@@ -58,3 +58,29 @@ classify-schema --promote SHALL say in its output that existing delta specs came
 #### Scenario: Promote reports delta specs to revisit
 - **WHEN** a golden-path change is promoted to aihero
 - **THEN** the output says existing delta specs came from the golden path and must be revisited after grilling, and the change metadata records the promotion
+
+### Requirement: Fit check scans proposed changes for disqualifiers
+classify-schema --check-fit SHALL scan the proposal's What Changes section, or the whole proposal if that section is absent. It SHALL fail on a new capability, a new API or endpoint, an event, a DB migration or schema change, or non-trivial design decisions, and for docs-only changes on any runtime code change.
+
+#### Scenario: Docs-only proposal adds an API endpoint
+- **WHEN** a docs-only proposal says "Add a new API endpoint"
+- **THEN** the fit check exits non-zero and tells the agent to run --promote
+
+#### Scenario: Proposal without What Changes
+- **WHEN** a golden-path proposal has no What Changes section and mentions a disqualifier elsewhere
+- **THEN** the fit check scans the whole proposal and exits non-zero
+
+#### Scenario: Sections outside What Changes
+- **WHEN** a golden-path proposal has a What Changes section without disqualifiers and its Why section mentions one
+- **THEN** the proposal-text scan does not flag that disqualifier
+
+### Requirement: Fit check avoids false positives on matching words
+The proposal-text scan SHALL match whole words and descriptive phrases. It SHALL ignore negated statements that exclude a disqualifier, and ordinary words such as "todo" SHALL NOT cause a failure.
+
+#### Scenario: Legitimate golden-path proposals pass
+- **WHEN** a docs-only proposal updates README documentation and a bugfix proposal corrects the todo list
+- **THEN** the fit check passes for both
+
+#### Scenario: Negated disqualifier
+- **WHEN** a docs-only proposal says it makes no runtime code changes and no DB migration
+- **THEN** the fit check passes

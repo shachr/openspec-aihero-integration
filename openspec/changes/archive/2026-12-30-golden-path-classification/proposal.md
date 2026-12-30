@@ -20,6 +20,8 @@ Isolated bug fixes and documentation-only edits should be classified at the end 
 - Add "needs non-trivial design decisions (alternatives, architecture)" to the bugfix disqualifiers. The fit check is not added to the review gate or archive.
 - Make classify-schema --promote output, and the aihero grilling instruction when the change was promoted, say that existing delta specs came from the golden path and must be revisited after grilling.
 
+- Extend classify-schema --check-fit to scan the proposal's What Changes section, or the whole proposal when that section is absent, for new capabilities, new APIs or endpoints, events, DB migrations or schema changes, and non-trivial design decisions, and for runtime code changes in docs-only changes.
+
 ## Capabilities
 
 ### New Capabilities
