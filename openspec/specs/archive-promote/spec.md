@@ -126,3 +126,10 @@ openspec-aihero archive preflight and archive-promote SHALL refuse when a change
 #### Scenario: Short Purpose on a new capability
 - **WHEN** a new capability spec has a ## Purpose shorter than 50 characters
 - **THEN** archive preflight and archive-promote exit non-zero, name the spec, and ask the agent to expand the Purpose
+
+### Requirement: Archive names duplicate metadata keys
+When openspec-aihero archive receives OpenSpec's generic unreadable-preset error and the change's .openspec.yaml contains duplicate YAML keys, archive SHALL fail with a message naming the duplicate key and the file. Other unreadable-preset errors SHALL retain their original message.
+
+#### Scenario: Duplicate key in change metadata
+- **WHEN** archive runs for a change whose .openspec.yaml repeats skip_specs and OpenSpec cannot determine the preset
+- **THEN** archive fails, names skip_specs and the .openspec.yaml file, and leaves the change unarchived

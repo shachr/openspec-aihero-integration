@@ -31,6 +31,8 @@ Accepted unnumbered ADRs and `glossary-delta.md` inside `openspec/changes/<id>/`
 - Fail all-or-nothing when an ADDED term exists, a MODIFIED, REMOVED, or RENAMED-from term is missing, a RENAMED-to term collides, the delta has content but no operations, or GLOSSARY-MAP.md exists. Check the glossary delta structurally in the archive preflight.
 - Tell the archive instruction to fill the description of a newly created glossary, and leave glossary membership and bold cross-reference updates after a rename to the agent.
 
+- Name duplicate metadata keys and the metadata file when archive reports an unreadable preset.
+
 ## Capabilities
 
 ### New Capabilities

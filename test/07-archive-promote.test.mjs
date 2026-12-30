@@ -479,3 +479,41 @@ test("archive allows a short Purpose when the capability already exists", (t) =>
   const out = f.cli("archive", "--repo", f.target, "--change", "finish-me", "--yes", "--json");
   assert.doesNotMatch(out.stdout + out.stderr, /Purpose length check failed/);
 });
+
+test("archive names duplicate metadata keys and preserves other preset errors", (t) => {
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-duplicate-metadata-"));
+  t.after(() => fs.rmSync(sandbox, { recursive: true, force: true }));
+  const home = path.join(sandbox, "home");
+  const target = path.join(sandbox, "target");
+  fs.mkdirSync(home);
+  fs.mkdirSync(target);
+  const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, "config"), XDG_DATA_HOME: path.join(home, "data"), OPENSPEC_TELEMETRY: "0" };
+  execFileSync(OPENSPEC_BIN, ["init", "--tools", "none", "--force"], { cwd: target, env, stdio: "pipe" });
+  execFileSync(process.execPath, [CLI_BIN, "setup", "--target", target, "--path", REPO_ROOT, "--skip-doctor"], { env, stdio: "pipe" });
+  execFileSync(OPENSPEC_BIN, ["new", "change", "edit-docs"], { cwd: target, env, stdio: "pipe" });
+  const dir = path.join(target, "openspec", "changes", "edit-docs");
+  const meta = path.join(dir, ".openspec.yaml");
+  fs.writeFileSync(path.join(dir, "proposal.md"), "# Proposal\n\n## Why\nUpdate documentation to make the installation instructions clearer.\n");
+  fs.writeFileSync(path.join(dir, "tasks.md"), "- [x] Update README\n");
+  const run = () => {
+    try {
+      const stdout = execFileSync(process.execPath, [CLI_BIN, "archive", "--repo", target, "--change", "edit-docs", ...["--yes"]], { env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+      return { status: 0, output: stdout };
+    } catch (err) {
+      return { status: err.status ?? 1, output: (err.stdout?.toString() || "") + (err.stderr?.toString() || "") };
+    }
+  };
+  const duplicate = 'preset: docs-only\nskip_specs: true\n"skip_specs": true\n';
+  fs.writeFileSync(meta, duplicate);
+  const result = run();
+  assert.notEqual(result.status, 0, result.output);
+  assert.ok(result.output.includes("Duplicate key 'skip_specs' in " + meta), result.output);
+  assert.equal(fs.readFileSync(meta, "utf8"), duplicate);
+  assert.ok(fs.existsSync(dir));
+
+  fs.writeFileSync(meta, "preset: [docs-only\n");
+  const other = run();
+  assert.notEqual(other.status, 0, other.output);
+  assert.match(other.output, /Can't tell which preset/);
+  assert.doesNotMatch(other.output, /Duplicate key/);
+});

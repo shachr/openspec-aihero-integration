@@ -52,3 +52,8 @@
 - [x] 10.1 Place ADDED terms by ### subheadings under ## ADDED Terms and reject Group: lines
 - [x] 10.2 Refuse a new capability spec whose Purpose is shorter than 50 characters in archive preflight and archive-promote
 - [x] 10.3 Update tests and run the test suite and strict validation
+
+## Round 10: Duplicate metadata diagnostics
+
+- [x] R10.1 Name duplicate metadata keys and the metadata file when archive reports an unreadable preset.
+- [x] R10.2 Add tests and run npm test and strict validation

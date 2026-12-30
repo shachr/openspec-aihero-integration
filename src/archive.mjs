@@ -8,6 +8,7 @@ import { auditChangeLayout } from "./check-layout.mjs";
 import { checkSpecCoverage } from "./check-spec-coverage.mjs";
 import { checkGlossaryDelta } from "./glossary-delta.mjs";
 import { checkPurposeLength } from "./check-purpose.mjs";
+import { explainMetadataError } from "./metadata-error.mjs";
 
 
 function snapshotTree(dir, snap) {
@@ -122,7 +123,14 @@ export function runArchive({ repo = process.cwd(), change = "", yes = false, ope
       const resolved = resolveCommand(bin);
       const r = spawnSync(resolved.command, [...resolved.prefixArgs, ...args], spawnOptions({ cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: process.env }));
       if (r.error) return { ok: false, stdout: "", stderr: r.error.message };
-      return { ok: r.status === 0, stdout: r.stdout || "", stderr: r.stderr || "" };
+      const stdout = r.stdout || "";
+      const stderr = r.stderr || "";
+      if (r.status !== 0) {
+        const message = (stderr + stdout).trim();
+        const explained = explainMetadataError(changeDir, message);
+        if (explained !== message) return { ok: false, stdout: "", stderr: explained };
+      }
+      return { ok: r.status === 0, stdout, stderr };
     };
     const json = (args) => {
       const r = os(args);

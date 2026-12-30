@@ -26,3 +26,7 @@ glossary-delta.md uses delta-spec sections: ADDED, MODIFIED, REMOVED, and RENAME
 ## Purpose length
 
 Archive preflight and archive-promote refuse a new capability spec whose ## Purpose is shorter than 50 characters. The refusal names the spec and asks the agent to expand the Purpose. This is a character-count check. Whether the Purpose is good stays with the agent.
+
+## Duplicate metadata diagnostics
+
+OpenSpec reports duplicate YAML keys in preset metadata as a generic unreadable-preset error. The archive wrapper translates only that error, and only when parsing .openspec.yaml finds duplicate keys. The diagnostic names the keys and the file. Archive still fails and does not repair the file.
