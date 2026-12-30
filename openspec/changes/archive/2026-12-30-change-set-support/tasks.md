@@ -53,3 +53,9 @@
 
 - [x] R11.1 Reject duplicate change metadata in the project-level before-archive check for every schema.
 - [x] R11.2 Add tests and run npm test and strict validation
+
+## Round 12: Replacement validation and stable setup
+
+- [x] R12.1 Refuse changeset create with --replace-change when the named active change does not exist, before writing anything.
+- [x] R12.2 Make setup refresh lifecycle instructions without adding blank lines, and keep repeated setup runs byte-stable.
+- [x] R12.3 Add tests and run npm test and strict validation

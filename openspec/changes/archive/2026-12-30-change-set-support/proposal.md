@@ -29,6 +29,9 @@ Oversized proposals bundling multiple independently shippable capabilities shoul
 
 - Reject duplicate change metadata in the project-level before-archive check for every schema.
 
+- Refuse changeset create with --replace-change when the named active change does not exist, before writing anything.
+- Make setup refresh lifecycle instructions without adding blank lines, and keep repeated setup runs byte-stable.
+
 ## Capabilities
 
 ### New Capabilities

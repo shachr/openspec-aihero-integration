@@ -34,3 +34,11 @@ changeset create writes x-change-set to each member. The proposal instruction th
 ## Duplicate metadata check for every schema
 
 archive-promote runs only for aihero. Setup writes changeset-check-archive-order as a project-level change.archive.before action for every preset. changeset check-archive-order therefore runs the shared duplicate-key check first. Existing projects receive the command behavior immediately, and rerunning setup refreshes the stored instruction. Out-of-order results without duplicate keys remain non-blocking and still exit 0.
+
+## Missing replacement change
+
+createChangeSet checks --replace-change before creating the change set or writing child metadata. The target must be a direct child directory of openspec/changes/, excluding the archive directory itself. An archived change is not an active replacement target. Omitting --replace-change keeps the existing behavior.
+
+## Byte-stable setup refresh
+
+Setup previously reserialized openspec/config.yaml on every run, including when the preset entry was already current. On a config created by setup, this changed the inline preset list into a block list on the second run. Setup now leaves the file untouched when the preset entry is already current. When it only refreshes existing managed actions, it replaces those action blocks in the original text, preserving surrounding spacing, comments and line endings. The written instruction has no trailing newline, so its block does not gain a trailing blank line. Other lifecycle additions retain the existing document writer, with normalized instruction nodes.

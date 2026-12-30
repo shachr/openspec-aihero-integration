@@ -108,3 +108,21 @@ The project-level change.archive.before command, changeset check-archive-order, 
 #### Scenario: Docs-only change has duplicate metadata
 - **WHEN** the agent runs changeset check-archive-order for a bugfix or docs-only change whose .openspec.yaml has a duplicate key
 - **THEN** the command exits non-zero and names the duplicate key and the file
+
+### Requirement: Replacement requires an existing active change
+When changeset create receives --replace-change, it SHALL require that id to name an existing active change directory under openspec/changes/. Otherwise it SHALL exit non-zero before writing anything, with an error naming the missing change. Git HEAD and all files SHALL remain unchanged.
+
+#### Scenario: Missing change to replace
+- **WHEN** changeset create is run with --replace-change nope and openspec/changes/nope does not exist
+- **THEN** the command exits non-zero, names nope, and leaves Git HEAD and all files unchanged
+
+### Requirement: Setup refresh is byte-stable
+When setup refreshes an existing changeset-check-archive or changeset-check-archive-order action in openspec/config.yaml, it SHALL write the current instructions without adding a trailing blank line to that action. After setup, running setup again with the same options SHALL leave openspec/config.yaml byte-identical.
+
+#### Scenario: Refresh an older archive instruction twice
+- **WHEN** setup refreshes an older changeset-check-archive-order instruction and setup is then run again with the same options
+- **THEN** the first run writes the current instructions with no extra blank line after the action, and the second run changes no bytes
+
+#### Scenario: Rerun setup on a newly created config
+- **WHEN** setup creates openspec/config.yaml and is run again with the same options
+- **THEN** the config remains byte-identical

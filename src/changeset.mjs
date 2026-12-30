@@ -59,6 +59,15 @@ export function createChangeSet({ repoDir, slug, title, changes, replaceChange =
   if (!Array.isArray(changes) || changes.length < 2) {
     return { ok: false, error: "A change set requires at least 2 child changes" };
   }
+  if (replaceChange) {
+    const changesRoot = path.join(root, "openspec", "changes");
+    const original = path.join(changesRoot, replaceChange);
+    const direct = path.basename(replaceChange) === replaceChange && replaceChange !== "." && replaceChange !== ".." && replaceChange !== "archive";
+    if (!direct || !fs.existsSync(original) || !fs.statSync(original).isDirectory()) {
+      return { ok: false, error: "Cannot replace change '" + replaceChange + "': no active change exists at openspec/changes/" + replaceChange + ". Nothing was changed." };
+    }
+  }
+
   const csDir = path.join(root, "openspec", "changesets", slug);
   const archivedDir = path.join(root, "openspec", "changesets", "archive", slug);
   if (fs.existsSync(csDir) || fs.existsSync(archivedDir)) {

@@ -1,5 +1,6 @@
 import { toPosixPath } from "./platform.mjs";
-import { parseDocument } from "yaml";
+import { parseDocument, stringify } from "yaml";
+import { isDeepStrictEqual } from "node:util";
 import { enableMissingWorkflows } from "./workflows.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -9,6 +10,45 @@ import { prepareAgentPointers, writeAgentPointers } from "./agent-pointers.mjs";
 
 export const DEFAULT_PRESET_REPO = "https://github.com/shachr/openspec-aihero-integration";
 export const DEFAULT_PRESETS = ["aihero", "bugfix", "docs-only"];
+
+// Replace only the refreshed action, preserving surrounding spacing and comments.
+function refreshActionText(source, id, value, expected) {
+  const doc = parseDocument(source);
+  if (doc.errors.length) return null;
+  const actions = doc.getIn(["lifecycle", "actions"], true);
+  if (!actions || !Array.isArray(actions.items) || actions.flow) return null;
+  const pair = actions.items.find((p) => p.key && p.key.value === id);
+  if (!pair || !pair.key.range || !pair.value || !pair.value.range) return null;
+  const start = pair.key.range[0];
+  const lineStart = source.lastIndexOf("\n", start - 1) + 1;
+  const indent = source.slice(lineStart, start);
+  if (!/^ *$/.test(indent)) return null;
+
+  // End at the last non-whitespace character of the old action. Following
+  // blank lines belong to the separation before the next YAML entry.
+  let last = pair.value.range[2];
+  while (last > start && /\s/.test(source[last - 1])) last--;
+  const newline = source.indexOf("\n", last);
+  let end;
+  let suffix;
+  if (newline < 0) {
+    end = source.length;
+    suffix = "";
+  } else {
+    end = newline + 1;
+    suffix = "\n";
+  }
+  const eol = source.includes("\r\n") ? "\r\n" : "\n";
+  const rendered = stringify({ [id]: value }, { lineWidth: Math.max(20, 80 - indent.length) }).trimEnd().split("\n")
+    .map((line) => (line ? indent + line : line)).join(eol);
+  if (suffix && eol === "\r\n") suffix = "\r\n";
+  const result = source.slice(0, lineStart) + rendered + suffix + source.slice(end);
+  const checked = parseDocument(result);
+  if (checked.errors.length) return null;
+
+  if (!isDeepStrictEqual(checked.toJSON(), expected)) return null;
+  return result;
+}
 
 export function runSetup({
   target = process.cwd(),
@@ -120,13 +160,40 @@ export function runSetup({
       const v = item && typeof item.toJSON === "function" ? item.toJSON() : item;
       return v && ((presetPath && v.path === entry.path) || (!presetPath && v.repo === entry.repo));
     };
+    let preserved = false;
     if (!items) doc.set("presets", [entry]);
     else {
       const index = items.findIndex(same);
-      if (index >= 0) items[index] = doc.createNode(entry);
+      if (index >= 0) {
+        const previous = items[index] && typeof items[index].toJSON === "function" ? items[index].toJSON() : items[index];
+        if (isDeepStrictEqual(previous, entry)) {
+          preserved = true;
+        } else {
+          items[index] = doc.createNode(entry);
+          // Preserve the style of the existing preset list when its pin changes.
+          const oldUse = parseDocument(fs.readFileSync(configPath, "utf8")).getIn(["presets", index, "use"], true);
+          if (oldUse && oldUse.flow) items[index].get("use", true).flow = true;
+          if (!presetPath && previous && isDeepStrictEqual({ ...previous, sha }, entry)) {
+            const original = fs.readFileSync(configPath, "utf8");
+            const oldSha = parseDocument(original).getIn(["presets", index, "sha"], true);
+            if (oldSha && oldSha.range && typeof oldSha.value === "string") {
+              const quoted = original[oldSha.range[0]];
+              const replacement = quoted === '"' || quoted === "'" ? quoted + sha + quoted : sha;
+              // An all-digit commit could parse as a number; quote it to keep it a string.
+              const safe = /^[0-9]+$/.test(sha) && quoted !== '"' && quoted !== "'" ? '"' + sha + '"' : replacement;
+              const updated = original.slice(0, oldSha.range[0]) + safe + original.slice(oldSha.range[1]);
+              const check = parseDocument(updated);
+              if (!check.errors.length && isDeepStrictEqual(check.toJSON(), doc.toJSON())) {
+                fs.writeFileSync(configPath, updated, "utf8");
+                preserved = true;
+              }
+            }
+          }
+        }
+      }
       else items.push(doc.createNode(entry));
     }
-    fs.writeFileSync(configPath, String(doc), "utf8");
+    if (!preserved) fs.writeFileSync(configPath, String(doc), "utf8");
   } else {
     fs.writeFileSync(configPath, presetBlock, "utf8");
   }
@@ -134,7 +201,8 @@ export function runSetup({
 
   // Project-level change-set lifecycle, combined by OpenSpec with every preset.
   {
-    const doc = parseDocument(fs.readFileSync(configPath, "utf8"));
+    const lifecycleSource = fs.readFileSync(configPath, "utf8");
+    const doc = parseDocument(lifecycleSource);
     if (doc.errors.length) return { ok: false, errors: ["Cannot parse " + configPath + ": " + doc.errors[0].message], actions };
     let lifecycle = doc.get("lifecycle");
     if (!lifecycle) {
@@ -163,16 +231,20 @@ export function runSetup({
       },
     };
     let added = false;
+    let onlyRefresh = true;
+    const refreshed = [];
     for (const [id, value] of Object.entries(wanted)) {
       if (!actionsNode.has(id)) {
         actionsNode.set(id, doc.createNode(value));
         added = true;
+        onlyRefresh = false;
       } else if (id === "changeset-check-archive" || id === "changeset-check-archive-order") {
         const current = actionsNode.get(id);
         const text = current && typeof current.toJSON === "function" ? current.toJSON() : null;
         if (!text || text.instructions !== value.instructions) {
           actionsNode.set(id, doc.createNode(value));
           added = true;
+          refreshed.push(id);
         }
       }
     }
@@ -189,10 +261,25 @@ export function runSetup({
       if (!exists) {
         triggersNode.add(doc.createNode(trigger));
         added = true;
+        onlyRefresh = false;
       }
     }
     if (added) {
-      fs.writeFileSync(configPath, String(doc), "utf8");
+      let result = onlyRefresh && refreshed.length ? lifecycleSource : null;
+      if (result !== null) {
+        try {
+          for (const id of refreshed) {
+            const partial = parseDocument(result);
+            partial.setIn(["lifecycle", "actions", id], wanted[id]);
+            result = refreshActionText(result, id, wanted[id], partial.toJSON());
+            if (result === null) break;
+          }
+          if (result !== null && !isDeepStrictEqual(parseDocument(result).toJSON(), doc.toJSON())) result = null;
+        } catch {
+          result = null;
+        }
+      }
+      fs.writeFileSync(configPath, result !== null ? result : String(doc), "utf8");
       actions.push("Wrote project lifecycle for schema-independent change sets in openspec/config.yaml");
     } else {
       actions.push("Project lifecycle for change sets already present in openspec/config.yaml");

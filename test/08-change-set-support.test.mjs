@@ -414,3 +414,91 @@ test("project before-archive check rejects duplicate metadata for bugfix and doc
     assert.equal(good.status, 0, good.stdout + good.stderr);
   }
 });
+
+test("changeset create refuses a missing --replace-change without changing files or HEAD", (t) => {
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-missing-replace-"));
+  t.after(() => fs.rmSync(sandbox, { recursive: true, force: true }));
+  const home = path.join(sandbox, "home");
+  const target = path.join(sandbox, "target");
+  fs.mkdirSync(home);
+  fs.mkdirSync(path.join(target, "openspec", "changes", "existing"), { recursive: true });
+  fs.mkdirSync(path.join(target, "openspec", "changes", "archive", "2026-12-30-old"), { recursive: true });
+  fs.writeFileSync(path.join(target, "openspec", "changes", "existing", ".openspec.yaml"), "preset: aihero\n");
+  const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, "config"), XDG_DATA_HOME: path.join(home, "data"), OPENSPEC_TELEMETRY: "0" };
+  const git = (...args) => execFileSync("git", ["-C", target, ...args], { env, encoding: "utf8" });
+  git("init", "-q");
+  git("add", "-A");
+  git("-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "-qm", "initial");
+  const snapshot = (dir = target, rel = "") => {
+    const out = {};
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (!rel && entry.name === ".git") continue;
+      const name = rel ? rel + "/" + entry.name : entry.name;
+      const abs = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        out[name + "/"] = "";
+        Object.assign(out, snapshot(abs, name));
+      } else out[name] = fs.readFileSync(abs).toString("base64");
+    }
+    return out;
+  };
+  const before = snapshot();
+  const head = git("rev-parse", "HEAD");
+  const status = git("status", "--porcelain");
+  for (const missing of ["nope", "archive", "old"]) {
+    for (const json of [false, true]) {
+      const args = [CLI_BIN, "changeset", "create", "--repo", target, "--slug", "split", "--changes", "existing,new-child", "--replace-change", missing];
+      if (json) args.push("--json");
+      const result = spawnSync(process.execPath, args, { env, encoding: "utf8" });
+      assert.notEqual(result.status, 0, result.stdout + result.stderr);
+      assert.ok((result.stdout + result.stderr).includes("'" + missing + "'"), result.stdout + result.stderr);
+      assert.deepEqual(snapshot(), before);
+      assert.equal(git("rev-parse", "HEAD"), head);
+      assert.equal(git("status", "--porcelain"), status);
+    }
+  }
+});
+
+test("setup refreshes lifecycle instructions without extra blank lines and repeated setup is byte-stable", (t) => {
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-stable-setup-"));
+  t.after(() => fs.rmSync(sandbox, { recursive: true, force: true }));
+  const home = path.join(sandbox, "home");
+  fs.mkdirSync(home);
+  const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, "config"), XDG_DATA_HOME: path.join(home, "data"), OPENSPEC_TELEMETRY: "0" };
+  for (const mode of ["remote", "local"]) {
+    const target = path.join(sandbox, mode);
+    fs.mkdirSync(target);
+    const setup = (sha = "a".repeat(40)) => execFileSync(process.execPath, [
+      CLI_BIN, "setup", "--target", target,
+      ...(mode === "local" ? ["--path", REPO_ROOT] : ["--sha", sha]),
+      "--skip-doctor",
+    ], { env, stdio: "pipe" });
+    setup();
+    const configPath = path.join(target, "openspec", "config.yaml");
+    const initial = fs.readFileSync(configPath, "utf8");
+    setup();
+    assert.equal(fs.readFileSync(configPath, "utf8"), initial);
+
+    const addition = "\n\n        If this command fails, stop and fix the reported error before archiving.\n";
+    assert.ok(initial.includes(addition));
+    const old = initial.replace(addition, "\n");
+    fs.writeFileSync(configPath, old + "");
+    setup();
+    const refreshed = fs.readFileSync(configPath, "utf8");
+    assert.equal(refreshed, initial);
+    const current = parseDocument(refreshed).getIn(["lifecycle", "actions", "changeset-check-archive-order", "instructions"]);
+    assert.ok(current.endsWith("If this command fails, stop and fix the reported error before archiving."));
+    assert.match(refreshed, /If this command fails, stop and fix the reported error before archiving\.\n    changeset-apply-order:/);
+    setup();
+    assert.equal(fs.readFileSync(configPath, "utf8"), refreshed);
+
+    if (mode === "remote") {
+      fs.writeFileSync(configPath, old.replace(/\n/g, "\r\n"));
+      setup("b".repeat(40));
+      const updated = fs.readFileSync(configPath, "utf8");
+      assert.equal(updated, initial.replace("a".repeat(40), "b".repeat(40)).replace(/\n/g, "\r\n"));
+      setup("b".repeat(40));
+      assert.equal(fs.readFileSync(configPath, "utf8"), updated);
+    }
+  }
+});
