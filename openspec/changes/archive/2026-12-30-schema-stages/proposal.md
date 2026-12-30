@@ -32,3 +32,5 @@ The `aihero` preset needs a custom OpenSpec schema (`proposal → grilling → s
 ## Impact
 
 - New `schemas/aihero/schema.yaml`, templates, updated `presets/aihero.yaml`, new `test/05-schema-stages.test.mjs`.
+
+- Drop the Group: line from the glossary-delta.md template. Under ## ADDED Terms, terms use the AI Hero shape: directly under ## ADDED Terms when ungrouped, or under a ### <Subheading> there. The template says an ungrouped ADDED term is placed under ## Language, before the first subheading.

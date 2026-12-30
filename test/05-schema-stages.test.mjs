@@ -214,7 +214,9 @@ test("grilling instruction requires each contract section to be confirmed with t
 test("glossary delta template and grilling instruction follow the AI Hero glossary format", () => {
   const template = fs.readFileSync(path.join(REPO_ROOT, "schemas", "aihero", "templates", "glossary-delta.md"), "utf8");
   for (const h of ["## ADDED Terms", "## MODIFIED Terms", "## REMOVED Terms", "## RENAMED Terms"]) assert.ok(template.includes(h), h);
-  assert.match(template, /Group: <subheading>/);
+  assert.doesNotMatch(template, /Group:/);
+  assert.match(template, /### <Subheading>/);
+  assert.match(template, /before the first subheading/);
   assert.ok(template.includes("**Term**:"));
   const schema = fs.readFileSync(path.join(REPO_ROOT, "schemas", "aihero", "schema.yaml"), "utf8");
   assert.ok(schema.includes("glossary-delta.md" + String.fromCharCode(96) + " and follow the AI Hero glossary format"));

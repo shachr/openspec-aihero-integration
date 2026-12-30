@@ -10,9 +10,10 @@
      One or two sentence definition, with other glossary terms in **bold**.
      _Avoid_: Other words for the same concept
 
-     An ADDED term may name the subheading it belongs under with a
-     "Group: <subheading>" line directly above its **Term**: line.
-     Without a Group line, the term is added under ## Language.
+     Under ## ADDED Terms, write terms in the same shape they have in GLOSSARY.md:
+     directly under ## ADDED Terms, or under a ### <Subheading> there.
+     An ungrouped ADDED term is placed under ## Language, before the first subheading.
+     An ADDED term under ### <Subheading> is placed under that subheading in GLOSSARY.md.
 
      RENAMED Terms use FROM: and TO: lines naming the old and new term.
 

@@ -60,11 +60,11 @@ The aihero grilling instruction SHALL tell the agent that each contract section 
 - **THEN** the instruction requires explicit user confirmation or a user-confirmed N/A for each contract section and forbids unconfirmed assumptions
 
 ### Requirement: Glossary delta template follows delta-spec sections and the AI Hero format
-The aihero schema templates SHALL include glossary-delta.md with ADDED, MODIFIED, REMOVED, and RENAMED Terms sections. Term blocks SHALL use the AI Hero glossary format. An ADDED term MAY name its target subheading with a Group: <subheading> line directly above it. The grilling instruction SHALL point to the template and the AI Hero glossary format, and SHALL leave glossary membership and bold cross-reference updates after a rename to the agent.
+The aihero templates SHALL include glossary-delta.md with ADDED, MODIFIED, REMOVED, and RENAMED Terms sections in the AI Hero glossary format. ADDED terms SHALL sit directly under ## ADDED Terms, or under a ### <Subheading> there, with no Group: line. The template SHALL say an ungrouped ADDED term goes under ## Language, before the first subheading. The grilling instruction SHALL point to the template and format, and leave membership and post-rename cross-references to the agent.
 
 #### Scenario: Agent reads the glossary delta template and grilling instruction
 - **WHEN** the glossary-delta.md template and the aihero grilling instruction are read
-- **THEN** the template contains the four Terms sections and the Group: line guidance, and the grilling instruction names the template, the AI Hero glossary format, and the agent judgments
+- **THEN** the template contains the four Terms sections and the ### <Subheading> guidance, and does not mention a Group: line, and the grilling instruction names the template, the AI Hero glossary format, and the agent judgments
 
 ### Requirement: Specs instruction requires a sufficient Purpose for new capabilities
 The aihero specs instruction SHALL state that a new capability's spec needs a ## Purpose of at least 50 characters, which OpenSpec strict validation requires.

@@ -28,3 +28,8 @@
 - [x] 6.1 Add the glossary-delta.md template and point the grilling instruction to it and the AI Hero format
 - [x] 6.2 Require a 50-character Purpose for new capabilities in the specs instruction
 - [x] 6.3 Add tests and run the test suite and strict validation
+
+## 7. Glossary Delta Subheadings
+
+- [x] 7.1 Replace the Group: line in the glossary-delta template and grilling instruction with ### <Subheading> under ## ADDED Terms
+- [x] 7.2 Update the template test and run the test suite and strict validation
