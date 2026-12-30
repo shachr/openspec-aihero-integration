@@ -25,6 +25,8 @@ Accepted unnumbered ADRs and `glossary-delta.md` inside `openspec/changes/<id>/`
 
 - Put the archive rollback note on its own line, separate from the OpenSpec output.
 
+- Remove the retired automatic golden-path fit command from the aihero apply preflight. The aihero preflight keeps the structural layout and spec-coverage checks; bugfix and docs-only presets tell the agent to judge golden-path fit.
+
 ## Capabilities
 
 ### New Capabilities

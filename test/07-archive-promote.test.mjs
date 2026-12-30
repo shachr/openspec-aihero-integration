@@ -161,13 +161,13 @@ test("archive reports an OpenSpec archive failure without running later steps", 
   assert.ok(fs.existsSync(f.dir));
 });
 
-test("preset delivers the auto change.apply.before preflight with check-layout and the fit check", (t) => {
+test("preset delivers the auto change.apply.before preflight with check-layout and spec coverage", (t) => {
   const f = archiveFixture(t);
   const out = f.osRun("lifecycle", "actions", "--at", "change.apply.before", "--json");
   assert.match(out, /change\.apply\.before/);
   assert.match(out, /apply-preflight/);
   assert.match(out, /openspec-aihero check-layout --repo \. --change <change-id>/);
-  assert.match(out, /classify-schema --check-fit/);
+  assert.doesNotMatch(out, /classify-schema --check-fit/);
   assert.match(out, /check-spec-coverage --repo \. --change <change-id>/);
   assert.match(out, /"mode": "auto"/);
 

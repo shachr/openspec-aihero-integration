@@ -36,3 +36,6 @@
 
 - [x] 7.1 Put the rollback note on its own line and add a behavioral test
 
+## 8. Remove Retired Fit Command
+
+- [x] 8.1 Remove the retired golden-path fit command from the aihero apply preflight and update its test
