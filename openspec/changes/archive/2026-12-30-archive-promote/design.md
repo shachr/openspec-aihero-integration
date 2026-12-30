@@ -6,7 +6,7 @@ Accepted ADRs and glossary deltas live in the change folder until archive. Human
 
 ## Decision
 
-The aihero preset declares lifecycle actions and auto triggers. `openspec-aihero archive` runs archive.before actions, then `openspec archive`, then completed actions. Before promotion it snapshots the change adrs folder, docs/adr, and GLOSSARY.md, and restores them if promotion or OpenSpec archive fails, whether the step reports a failure or throws.
+The aihero preset declares lifecycle actions and auto triggers. `openspec-aihero archive` runs archive.before actions, then `openspec archive`, then completed actions. Before promotion it snapshots the change adrs folder, docs/adr, and GLOSSARY.md, and restores them if promotion or OpenSpec archive fails, whether the step reports a failure or throws. The rollback note is printed on its own line after the OpenSpec output.
 
 An auto `change.apply.before` action tells the agent to run check-layout, the golden-path fit check, and spec coverage for aihero changes before implementation. The archive preflight also runs check-layout and spec coverage.
 

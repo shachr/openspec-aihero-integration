@@ -23,6 +23,8 @@ Accepted unnumbered ADRs and `glossary-delta.md` inside `openspec/changes/<id>/`
 
 - Restore promoted ADRs and glossary files when promotion or OpenSpec archive throws an exception.
 
+- Put the archive rollback note on its own line, separate from the OpenSpec output.
+
 ## Capabilities
 
 ### New Capabilities

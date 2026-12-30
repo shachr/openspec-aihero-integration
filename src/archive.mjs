@@ -185,7 +185,7 @@ export function runArchive({ repo = process.cwd(), change = "", yes = false, ope
     steps.push({ step: stage, ok: archiveOk, message: archived.stdout.trim() });
     if (!archiveOk) {
       restorePromotion(promotionSnapshot);
-      return fail(((archived.stderr + archived.stdout).trim() || "OpenSpec did not archive the change.") + " Promoted ADRs and glossary changes were restored.");
+      return fail(((archived.stderr + archived.stdout).trim() || "OpenSpec did not archive the change.") + "\nPromoted ADRs and glossary changes were restored.");
     }
 
     promotionSnapshot = null;
@@ -199,7 +199,7 @@ export function runArchive({ repo = process.cwd(), change = "", yes = false, ope
       } catch (restoreErr) {
         return fail(err.message + " Restoration failed: " + restoreErr.message);
       }
-      return fail(err.message + " Promoted ADRs and glossary changes were restored.");
+      return fail(err.message + "\nPromoted ADRs and glossary changes were restored.");
     }
     return fail(err.message);
   }

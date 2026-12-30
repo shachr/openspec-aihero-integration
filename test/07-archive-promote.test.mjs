@@ -239,3 +239,16 @@ test('archive restores promoted ADRs when promotion throws a filesystem error', 
   assert.equal(fs.existsSync(path.join(f.target, 'docs', 'adr')), false);
   assert.equal(fs.readFileSync(path.join(glossary, 'keep.txt'), 'utf8'), 'keep');
 });
+
+test("archive prints the rollback note on its own line after OpenSpec output", (t) => {
+  const f = archiveFixture(t);
+  const spec = path.join(f.dir, "specs", "health", "spec.md");
+  fs.writeFileSync(spec, "# Spec Delta\n\n## Purpose\nHealth.\n\n## MODIFIED Requirements\n\n### Requirement: Missing\nThe service SHALL change.\n\n#### Scenario: Changed\n- **WHEN** called\n- **THEN** changed\n");
+  fs.writeFileSync(path.join(f.dir, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n- ### Requirement: Missing\n");
+  const out = f.cli("archive", "--repo", f.target, "--change", "finish-me", "--yes", "--json");
+  assert.equal(out.status, 1, out.stdout + out.stderr);
+  const error = JSON.parse(out.stdout).error;
+  const lines = error.split("\n");
+  assert.ok(lines.length >= 2, error);
+  assert.equal(lines.at(-1), "Promoted ADRs and glossary changes were restored.");
+});

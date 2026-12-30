@@ -31,3 +31,8 @@
 
 - [x] 6.1 Move this slice's Windows process invocation into this slice and run the tests
 - [x] 6.2 Restore promotion paths when promotion or OpenSpec archive throws, and add a regression test
+
+## 7. Rollback Note Formatting
+
+- [x] 7.1 Put the rollback note on its own line and add a behavioral test
+

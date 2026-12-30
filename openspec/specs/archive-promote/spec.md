@@ -73,3 +73,10 @@ The auto `change.apply.before` action SHALL instruct the agent to run `openspec-
 #### Scenario: Archive runs OpenSpec on Windows
 - **WHEN** archive runs on Windows
 - **THEN** OpenSpec is resolved to its JavaScript entry when available and invoked without a shell
+
+### Requirement: Archive rollback note is on its own line
+When archive restores promoted files after a failure, the rollback note SHALL appear on its own line, separate from the OpenSpec output.
+
+#### Scenario: Failed archive separates the rollback note
+- **WHEN** archive fails after promotion and restores promoted files
+- **THEN** the error contains the rollback note on a separate line after the OpenSpec output
