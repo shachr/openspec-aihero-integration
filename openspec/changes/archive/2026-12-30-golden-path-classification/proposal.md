@@ -16,6 +16,8 @@ Isolated bug fixes and documentation-only edits should be classified at the end 
 
 - Tell the bugfix specs instruction that a new capability's spec needs a ## Purpose of at least 50 characters, which OpenSpec strict validation requires.
 
+- Tell proposal-writing agents to preserve existing metadata keys and avoid adding a second copy.
+
 ## Capabilities
 
 ### New Capabilities

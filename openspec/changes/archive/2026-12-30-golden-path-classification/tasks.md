@@ -34,3 +34,8 @@
 ## 6. Purpose Length Guidance
 
 - [x] 6.1 Require a 50-character Purpose for new capabilities in the bugfix specs instruction and test it
+
+## 7. Duplicate Metadata Instructions
+
+- [x] 7.1 Reword proposal instructions to preserve existing metadata keys
+- [x] 7.2 Audit other schema instructions and test the updated instructions

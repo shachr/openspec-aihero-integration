@@ -94,3 +94,10 @@ The bugfix specs instruction SHALL state that a new capability's spec needs a ##
 #### Scenario: Agent reads the bugfix specs instruction
 - **WHEN** the bugfix specs instruction is read
 - **THEN** it states the 50-character minimum for a new capability's ## Purpose
+
+### Requirement: Proposal instructions avoid duplicate metadata keys
+The docs-only proposal instruction SHALL tell the agent to make sure .openspec.yaml has skip_specs: true, noting that classification normally sets it and that the agent must not add a second copy. The aihero and bugfix proposal instructions SHALL tell agents that optionally skip specs to check for an existing skip_specs key and not duplicate it.
+
+#### Scenario: Agent reads proposal instructions
+- **WHEN** the docs-only, bugfix, or aihero proposal instruction is read
+- **THEN** it tells the agent to check for an existing skip_specs key instead of adding another copy

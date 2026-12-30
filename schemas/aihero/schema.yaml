@@ -18,7 +18,7 @@ artifacts:
       - **Impact**: Affected modules, APIs, events, schemas, or systems.
 
       Research existing specs first with `openspec list --specs` and `openspec show "<id>" --type spec --json --no-scenarios`.
-      Every change must declare at least one capability or set `skip_specs: true` in `.openspec.yaml`.
+      Every change must declare at least one capability. Alternatively, if the change needs no specs, make sure `.openspec.yaml` has `skip_specs: true` (check the existing file and edit an existing `skip_specs` entry; don't add a second copy).
 
       **Golden-path classification (required at end of proposal stage)**:
       1. List the available golden-path schemas with their match criteria and disqualifiers by running `openspec-aihero classify-schema --repo .` (requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`).

@@ -278,3 +278,32 @@ test("bugfix specs instruction requires a 50-character Purpose for a new capabil
   const schema = fs.readFileSync(new URL("../schemas/bugfix/schema.yaml", import.meta.url), "utf8");
   assert.ok(schema.includes("A new capability's spec needs a " + String.fromCharCode(96) + "## Purpose" + String.fromCharCode(96) + " of at least 50 characters"));
 });
+
+test("proposal instructions tell agents not to duplicate existing metadata keys", (t) => {
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-06-metadata-"));
+  t.after(() => fs.rmSync(sandbox, { recursive: true, force: true }));
+  const home = path.join(sandbox, "home");
+  const target = path.join(sandbox, "target");
+  fs.mkdirSync(home);
+  fs.mkdirSync(target);
+  const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, "config"), XDG_DATA_HOME: path.join(home, "data"), OPENSPEC_TELEMETRY: "0" };
+  execFileSync(OPENSPEC_BIN, ["init", "--tools", "none", "--force"], { cwd: target, env, stdio: "pipe" });
+  execFileSync(process.execPath, [CLI_BIN, "setup", "--target", target, "--path", REPO_ROOT, "--skip-doctor"], { env, stdio: "pipe" });
+  execFileSync(OPENSPEC_BIN, ["new", "change", "edit-docs"], { cwd: target, env, stdio: "pipe" });
+  const dir = path.join(target, "openspec", "changes", "edit-docs");
+  fs.writeFileSync(path.join(dir, "proposal.md"), "# Proposal\n\n## Why\nUpdate documentation for readers.\n");
+  execFileSync(process.execPath, [CLI_BIN, "classify-schema", "--repo", target, "--change", "edit-docs", "--schema", "docs-only", "--reason", "Documentation only"], { env, stdio: "pipe" });
+  const docs = JSON.parse(execFileSync(OPENSPEC_BIN, ["instructions", "proposal", "--change", "edit-docs", "--json"], { cwd: target, env, encoding: "utf8" }));
+  assert.ok(docs.instruction.includes("Make sure \x60.openspec.yaml\x60 has \x60skip_specs: true\x60 (classification normally sets it; don't add a second copy)"), docs.instruction);
+  const raw = fs.readFileSync(path.join(dir, ".openspec.yaml"), "utf8");
+  assert.equal(raw.split("\n").filter((line) => line.startsWith("skip_specs:")).length, 1);
+  for (const schema of ["aihero", "bugfix", "docs-only"]) {
+    const doc = parse(fs.readFileSync(path.join(REPO_ROOT, "schemas", schema, "schema.yaml"), "utf8"));
+    const instruction = doc.artifacts.find((a) => a.id === "proposal").instruction;
+    const line = instruction.split("\n").find((l) => l.includes("skip_specs"));
+    assert.ok(line, schema);
+    assert.match(line, /make sure/i, schema);
+    assert.ok(line.includes("don't add a second copy"), schema);
+    assert.doesNotMatch(line, /\bset \x60skip_specs/i, schema);
+  }
+});

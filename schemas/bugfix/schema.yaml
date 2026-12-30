@@ -8,7 +8,7 @@ artifacts:
     template: proposal.md
     instruction: |
       Document the bug, reproduction steps, root cause, and minimal fix in `proposal.md`.
-      List the existing capability under Modified Capabilities (or set `skip_specs: true` in `.openspec.yaml`).
+      List the existing capability under Modified Capabilities. Alternatively, if the change needs no specs, make sure `.openspec.yaml` has `skip_specs: true` (check the existing file and edit an existing `skip_specs` entry; don't add a second copy).
     requires: []
   - id: specs
     generates: "specs/**/*.md"

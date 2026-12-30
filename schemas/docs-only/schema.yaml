@@ -8,7 +8,7 @@ artifacts:
     template: proposal.md
     instruction: |
       State which documentation files are being added or updated and why.
-      Set `skip_specs: true` in `openspec/changes/<id>/.openspec.yaml` since no runtime behavior changes.
+      Make sure `.openspec.yaml` has `skip_specs: true` (classification normally sets it; don't add a second copy) since no runtime behavior changes.
     requires: []
   - id: tasks
     generates: tasks.md
