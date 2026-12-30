@@ -25,6 +25,18 @@ artifacts:
       2. Compare this proposal against each golden-path schema's match criteria in its `description` (e.g., `bugfix`, `docs-only`).
       3. If **exactly one** golden-path schema clearly matches, switch `schema:` in `openspec/changes/<id>/.openspec.yaml` to that schema (or run `node scripts/openspec-aihero/classify-schema.mjs --repo . --change <id>`) and explicitly inform the user of the decision and why.
       4. If zero or more than one golden-path schema matches, keep `schema: aihero` and inform the user.
+
+      **Scope check & change-set decomposition (Addy Osmani Phase 0 Scope Check)**:
+      If no golden-path schema matched, check whether this proposal is too large for a single change. Decompose into a **change set** when ANY of these Phase 0 detection criteria apply:
+      - The requirement names distinct capabilities with their own consumers or data (e.g. identity, billing, notifications, reporting).
+      - Acceptance criteria cluster into groups that could ship and be verified separately.
+      - One capability could be cut or replaced without rewriting the others' requirements.
+
+      **What `x-change-set` means and when to set it**:
+      - `x-change-set: <slug>` is a custom metadata key in a child change's `.openspec.yaml` (the `x-` prefix avoids collision with core OpenSpec fields) linking that change to a change set at `openspec/changesets/<slug>/`.
+      - Set `x-change-set: <slug>` on every smaller change created when decomposing an oversized proposal. Do NOT set it on standalone single-capability changes.
+      - To create the change set, create `openspec/changesets/<slug>/`, create the smaller changes linked via `x-change-set: <slug>`, and remove/archive the original oversized change (or run `node scripts/openspec-aihero/changeset.mjs create --repo . --slug <slug> --changes c1,c2,... --replace-change <orig-id>`).
+      - When all member changes of a change set have been archived, the `change.archive.completed` lifecycle trigger automatically moves `openspec/changesets/<slug>` to `openspec/changesets/archive/<slug>`.
     requires: []
 
   - id: grilling

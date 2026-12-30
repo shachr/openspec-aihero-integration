@@ -14,7 +14,17 @@ lifecycle:
         Before archiving the change, run:
         node scripts/openspec-aihero/archive-promote.mjs --repo . --change <change-id>
         Verify the promoted ADRs in docs/adr/ and merged terms in GLOSSARY.md.
+    changeset-auto-archive:
+      title: Auto-archive completed change sets
+      description: Checks active change sets under openspec/changesets/<slug> and moves any change set whose member changes are all archived into openspec/changesets/archive/<slug>.
+      instructions: |
+        After archiving the change, run:
+        node scripts/openspec-aihero/changeset.mjs check-archive --repo .
+        If a change set was moved to openspec/changesets/archive/<slug>, report that to the user.
   triggers:
     - on: change.archive.before
       action: archive-promote
+      mode: auto
+    - on: change.archive.completed
+      action: changeset-auto-archive
       mode: auto
