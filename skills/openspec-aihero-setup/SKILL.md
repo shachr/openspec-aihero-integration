@@ -31,7 +31,7 @@ Before running setup, read the existing tracker configuration:
    - **Overridden required setting**: reconcile `docs/agents/issue-tracker.md` or `openspec/config.yaml`, or re-run with `--force`.
    - **Doctor failure**: follow the printed `Fix:` instructions (e.g. run `openspec-aihero install` or upgrade OpenSpec >= 2.5.0).
 
-   If doctor prints `[FAIL] openspec-workflows` or `[WARN] openspec-optional-workflows`, tell the user to enable the OpenSpec workflows using the printed `Fix:` commands.
+   Setup enables any missing OpenSpec workflows (`propose`, `explore`, `apply`, `update`, `sync`, `archive`, `verify`), keeps workflows the user already enabled, sets profile `custom`, runs `openspec update`, and prints exactly what changed. If doctor still prints `[FAIL] openspec-workflows` or `[WARN] openspec-optional-workflows`, follow the printed `Fix:` commands.
 
 
 3. Read the resulting `docs/agents/issue-tracker.md` and judge whether it directs designs, grilling artifacts, and tickets to `openspec/changes/<id>/` and avoids external trackers and `.scratch/`. If it does not, stop and resolve the problem with the user. Doctor verifies only that the required paths are named; it does not judge the meaning of the instructions.

@@ -26,3 +26,7 @@
 ## 5. Windows Hardening
 
 - [x] 5.1 Print the workflow enablement fix with PowerShell-safe separators on Windows
+
+## 6. Setup Workflow Documentation
+
+- [x] 6.1 Document in the setup skill that setup enables missing OpenSpec workflows and keeps existing ones

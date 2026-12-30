@@ -18,6 +18,8 @@ AI Hero skills default to writing specs/issues under `.scratch/` and domain docs
 
 - Print a PowerShell-safe workflow fix command on Windows.
 
+- Document that setup enables missing OpenSpec workflows and keeps workflows the user already enabled.
+
 ## Capabilities
 
 ### New Capabilities

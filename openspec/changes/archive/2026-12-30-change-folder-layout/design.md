@@ -12,7 +12,7 @@ Layout is config-first. `docs/agents/issue-tracker.md` and schema instructions t
 
 The preset runs check-layout as an auto `change.apply.before` action before implementation. The review gate and the archive preflight also run it.
 
-Doctor fails when required OpenSpec workflows are missing for Claude Code or Cursor, and warns when explore or sync is missing.
+Doctor fails when required OpenSpec workflows are missing for Claude Code or Cursor, and warns when explore or sync is missing. The setup skill says setup enables missing workflows and keeps workflows the user already enabled.
 
 ## Alternatives rejected
 

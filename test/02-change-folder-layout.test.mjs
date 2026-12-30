@@ -231,3 +231,9 @@ test("doctor --global checks machine-global OpenSpec skills and ignores project-
   assert.equal(checks.find((c) => c.name === "openspec-workflows").passed, true);
   assert.equal(Boolean(checks.find((c) => c.name === "openspec-optional-workflows").warning), false);
 });
+
+test("setup skill says setup enables missing OpenSpec workflows", () => {
+  const skill = fs.readFileSync(path.join(REPO_ROOT, "skills", "openspec-aihero-setup", "SKILL.md"), "utf8");
+  assert.match(skill, /Setup enables any missing OpenSpec workflows/);
+  assert.match(skill, /keeps workflows the user already enabled/);
+});

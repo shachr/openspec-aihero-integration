@@ -48,3 +48,10 @@ When doctor reports missing OpenSpec workflows on Windows, the fix command SHALL
 #### Scenario: Windows fix command avoids POSIX shell operators
 - **WHEN** the workflow fix command is generated for `win32`
 - **THEN** it uses semicolons between commands and keeps the workflows JSON in single quotes
+
+### Requirement: Setup skill describes automatic workflow enablement
+The setup skill SHALL say that setup enables missing OpenSpec workflows and keeps workflows the user already enabled.
+
+#### Scenario: Setup skill mentions automatic workflow enablement
+- **WHEN** the setup skill describes doctor workflow failures
+- **THEN** it says setup enables missing workflows and keeps existing ones
