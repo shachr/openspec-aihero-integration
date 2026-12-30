@@ -39,3 +39,10 @@
 ## 8. Remove Retired Fit Command
 
 - [x] 8.1 Remove the retired golden-path fit command from the aihero apply preflight and update its test
+
+## 9. In-Place Glossary Delta Merge
+
+- [x] 9.1 Parse glossary-delta.md sections and merge them in place into the AI Hero glossary format
+- [x] 9.2 Fail all-or-nothing on glossary conflicts, unparsed content, and GLOSSARY-MAP.md, and check the delta in the archive preflight
+- [x] 9.3 Create a missing root glossary in the AI Hero shape and document the agent instructions
+- [x] 9.4 Add tests for round trips, failure modes, rollback, GLOSSARY-MAP refusal, and lazy creation

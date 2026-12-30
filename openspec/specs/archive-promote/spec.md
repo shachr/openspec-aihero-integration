@@ -7,7 +7,7 @@ Promotes accepted unnumbered ADRs and merges `glossary-delta.md` into root `docs
 ## Requirements
 
 ### Requirement: Archive promote numbers accepted ADRs and merges glossary delta
-`openspec-aihero archive-promote` SHALL move accepted ADRs from `openspec/changes/<id>/adrs/` into sequentially numbered `docs/adr/NNNN-<slug>.md`, skip rejected/deferred ADRs, and merge `glossary-delta.md` alphabetically into root `GLOSSARY.md`.
+`openspec-aihero archive-promote` SHALL move accepted ADRs from `openspec/changes/<id>/adrs/` into sequentially numbered `docs/adr/NNNN-<slug>.md`, skip rejected/deferred ADRs, and merge glossary-delta.md into root GLOSSARY.md in place.
 
 #### Scenario: Accepted ADR promoted and rejected ADR skipped
 - **WHEN** `docs/adr/0002-existing.md` exists and a change has `use-grpc.md` (Accepted) and `use-soap.md` (Rejected)
@@ -80,3 +80,42 @@ When archive restores promoted files after a failure, the rollback note SHALL ap
 #### Scenario: Failed archive separates the rollback note
 - **WHEN** archive fails after promotion and restores promoted files
 - **THEN** the error contains the rollback note on a separate line after the OpenSpec output
+
+### Requirement: Glossary delta merges in place in the AI Hero format
+archive-promote SHALL apply glossary-delta.md to the root GLOSSARY.md in place. ADDED inserts under ## Language or the subheading named by a Group: line, creating that subheading if missing. MODIFIED replaces only that term block, REMOVED deletes it, and RENAMED changes only the term header. Every other byte SHALL stay unchanged.
+
+#### Scenario: AI Hero glossary keeps its format
+- **WHEN** a glossary delta adds, modifies, and renames terms in a root GLOSSARY.md that has a description, _Avoid_ lines, and subheadings
+- **THEN** only the touched term blocks and inserted blocks change, and the description, _Avoid_ lines, and subheadings remain
+
+### Requirement: Missing root glossary is created in the AI Hero shape
+When the root GLOSSARY.md does not exist and glossary-delta.md adds terms, archive-promote SHALL create GLOSSARY.md with a heading named from the package name or repository folder name, a description line without template placeholders, and ## Language.
+
+#### Scenario: First glossary term creates the file
+- **WHEN** there is no root GLOSSARY.md and glossary-delta.md adds a term
+- **THEN** GLOSSARY.md is created with that context heading, a description line, ## Language, and the added term
+
+### Requirement: Glossary delta merge is all-or-nothing
+archive-promote SHALL fail without changing GLOSSARY.md or promoting ADRs when an ADDED term already exists, a MODIFIED, REMOVED, or RENAMED-from term is missing, a RENAMED-to term already exists, glossary-delta.md has non-whitespace content but no parsed operations, or GLOSSARY-MAP.md exists. The GLOSSARY-MAP.md failure SHALL say "multi-context glossaries not supported yet". These failures SHALL be restored by the archive rollback when promotion has already changed files.
+
+#### Scenario: Conflicting glossary operation fails
+- **WHEN** glossary-delta.md adds a term that already exists
+- **THEN** archive-promote exits non-zero and leaves GLOSSARY.md unchanged
+
+#### Scenario: Multi-context glossary is refused
+- **WHEN** GLOSSARY-MAP.md exists at the repository root
+- **THEN** archive-promote exits non-zero and says multi-context glossaries not supported yet
+
+### Requirement: Archive preflight checks the glossary delta
+openspec-aihero archive SHALL structurally check glossary-delta.md before promotion and SHALL stop without changing files when that check fails.
+
+#### Scenario: Invalid glossary delta stops archive
+- **WHEN** glossary-delta.md cannot be applied to GLOSSARY.md
+- **THEN** archive exits non-zero in preflight and leaves the change folder and GLOSSARY.md unchanged
+
+### Requirement: Archive instruction leaves glossary judgment to the agent
+The archive-promote lifecycle instructions SHALL tell the agent to fill the description of a glossary created by archive, and SHALL leave to the agent whether a term belongs in the glossary and updating bold cross-references after a rename.
+
+#### Scenario: Agent reads archive instructions
+- **WHEN** the archive-promote lifecycle instructions are read
+- **THEN** they mention filling a created glossary description and the agent judgments about glossary membership and cross-references

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { mergeGlossaryDelta, checkGlossaryDelta } from "./glossary-delta.mjs";
 
 function getNextAdrNumber(adrRootDir) {
   if (!fs.existsSync(adrRootDir)) return 1;
@@ -18,37 +19,16 @@ function isRejectedOrDeferred(markdown) {
   return /^\s*(?:[-*]\s*)?(?:\*\*)?status(?:\*\*)?\s*:\s*(rejected|deferred|superseded|abandoned)\b/im.test(markdown);
 }
 
-export function parseGlossaryTerms(markdown) {
-  const terms = new Map();
-  const headingMatches = [...markdown.matchAll(/^###\s+(.+?)\s*$/gm)];
-  for (let i = 0; i < headingMatches.length; i++) {
-    const term = headingMatches[i][1].trim();
-    const start = headingMatches[i].index + headingMatches[i][0].length;
-    const end = i + 1 < headingMatches.length ? headingMatches[i + 1].index : markdown.length;
-    const def = markdown.slice(start, end).replace(/<!--[\s\S]*?-->/g, "").trim();
-    if (term && def) terms.set(term, def);
-  }
-  const bulletMatches = [...markdown.matchAll(/^[-*]\s+\*\*(.+?)\*\*\s*:\s*(.+)$/gm)];
-  for (const m of bulletMatches) {
-    const term = m[1].trim();
-    const def = m[2].trim();
-    if (term && def && !terms.has(term)) terms.set(term, def);
-  }
-  return terms;
-}
-
-function renderGlossary(termsMap) {
-  const sorted = [...termsMap.entries()].sort(([a], [b]) => a.localeCompare(b, "en", { sensitivity: "base" }));
-  const lines = ["# Glossary", ""];
-  for (const [term, def] of sorted) lines.push("### " + term, "", def, "");
-  return lines.join("\n");
-}
-
 export function promoteOnArchive(repoDir, changeId) {
   const root = path.resolve(repoDir);
   const changeDir = path.join(root, "openspec", "changes", changeId);
   if (!fs.existsSync(changeDir)) {
     return { ok: false, error: "Change directory not found: " + changeDir, promotedAdrs: [], skippedAdrs: [], mergedTerms: [] };
+  }
+
+  const glossaryCheck = checkGlossaryDelta({ repoDir: root, changeId });
+  if (!glossaryCheck.ok) {
+    return { ok: false, error: "Glossary delta check failed: " + glossaryCheck.errors.join("; "), promotedAdrs: [], skippedAdrs: [], mergedTerms: [] };
   }
 
   const promotedAdrs = [];
@@ -81,21 +61,11 @@ export function promoteOnArchive(repoDir, changeId) {
     }
   }
 
-  const deltaPath = path.join(changeDir, "glossary-delta.md");
-  if (fs.existsSync(deltaPath)) {
-    const deltaTerms = parseGlossaryTerms(fs.readFileSync(deltaPath, "utf8"));
-    if (deltaTerms.size > 0) {
-      const rootGlossaryPath = path.join(root, "GLOSSARY.md");
-      const existingTerms = fs.existsSync(rootGlossaryPath)
-        ? parseGlossaryTerms(fs.readFileSync(rootGlossaryPath, "utf8"))
-        : new Map();
-      for (const [term, def] of deltaTerms.entries()) {
-        existingTerms.set(term, def);
-        mergedTerms.push(term);
-      }
-      fs.writeFileSync(rootGlossaryPath, renderGlossary(existingTerms), "utf8");
-    }
+  const merged = mergeGlossaryDelta({ repoDir: root, changeId });
+  if (!merged.ok) {
+    return { ok: false, error: "Glossary delta merge failed: " + merged.errors.join("; "), promotedAdrs, skippedAdrs, mergedTerms: [] };
   }
+  mergedTerms.push(...merged.mergedTerms);
 
   return { ok: true, promotedAdrs, skippedAdrs, mergedTerms };
 }

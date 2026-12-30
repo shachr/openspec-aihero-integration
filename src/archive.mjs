@@ -6,6 +6,7 @@ import { PACKAGE_ROOT } from "./paths.mjs";
 import { promoteOnArchive } from "./archive-promote.mjs";
 import { auditChangeLayout } from "./check-layout.mjs";
 import { checkSpecCoverage } from "./check-spec-coverage.mjs";
+import { checkGlossaryDelta } from "./glossary-delta.mjs";
 
 
 function snapshotTree(dir, snap) {
@@ -142,6 +143,9 @@ export function runArchive({ repo = process.cwd(), change = "", yes = false, ope
 
     const coverage = checkSpecCoverage({ repoDir: root, changeId: change });
     if (!coverage.ok) return fail("Spec coverage check failed for '" + change + "'; nothing was changed. " + coverage.errors.join(" "));
+
+    const glossary = checkGlossaryDelta({ repoDir: root, changeId: change });
+    if (!glossary.ok) return fail("Glossary delta check failed for '" + change + "'; nothing was changed. " + glossary.errors.join(" "));
 
     const remaining = apply.progress?.remaining || 0;
     if (remaining > 0 && !yes) {

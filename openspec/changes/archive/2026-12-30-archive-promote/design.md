@@ -18,3 +18,8 @@ An auto change.apply.before action tells the agent to run check-layout and spec 
 ## Consequences
 
 A failed archive leaves promotion paths unchanged. A successful archive promotes accepted ADRs and merges the glossary delta.
+
+## Glossary delta merge
+
+glossary-delta.md uses delta-spec sections: ADDED, MODIFIED, REMOVED, and RENAMED Terms. Term blocks use the AI Hero format. The merge edits GLOSSARY.md in place and does not rewrite untouched bytes. A Group: line directly above an ADDED term names the target subheading. Only a single root GLOSSARY.md is supported; GLOSSARY-MAP.md is refused. The archive preflight runs the same structural check before promotion. Glossary membership and cross-reference updates after a rename stay with the agent.
+

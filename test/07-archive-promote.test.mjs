@@ -48,12 +48,12 @@ test("preset delivers change.archive.before lifecycle trigger and archive-promot
     const cDir = path.join(target, "openspec", "changes", "promo");
     fs.mkdirSync(path.join(target, "docs", "adr"), { recursive: true });
     fs.writeFileSync(path.join(target, "docs", "adr", "0002-existing.md"), "# Existing\nStatus: Accepted\n");
-    fs.writeFileSync(path.join(target, "GLOSSARY.md"), "# Glossary\n\n### Order\nOld.\n");
+    fs.writeFileSync(path.join(target, "GLOSSARY.md"), "# Shop\n\nSells things.\n\n## Language\n\n**Order**:\nOld.\n");
 
     fs.mkdirSync(path.join(cDir, "adrs"), { recursive: true });
     fs.writeFileSync(path.join(cDir, "adrs", "use-grpc.md"), "# Use gRPC\nStatus: Accepted\n");
     fs.writeFileSync(path.join(cDir, "adrs", "use-soap.md"), "# Use SOAP\nStatus: Rejected\n");
-    fs.writeFileSync(path.join(cDir, "glossary-delta.md"), "### Invoice\nA bill.\n\n### Order\nUpdated.\n");
+    fs.writeFileSync(path.join(cDir, "glossary-delta.md"), "## ADDED Terms\n\n**Invoice**:\nA bill.\n\n## MODIFIED Terms\n\n**Order**:\nUpdated.\n");
 
     const out = JSON.parse(execFileSync(process.execPath, [CLI_BIN, "archive-promote", "--repo", target, "--change", "promo", "--json"], { encoding: "utf8" }));
     assert.equal(out.ok, true);
@@ -62,9 +62,9 @@ test("preset delivers change.archive.before lifecycle trigger and archive-promot
     assert.ok(fs.existsSync(path.join(target, "docs", "adr", "0003-use-grpc.md")));
     assert.equal(fs.existsSync(path.join(cDir, "adrs", "use-grpc.md")), false);
     const glossary = fs.readFileSync(path.join(target, "GLOSSARY.md"), "utf8");
-    assert.match(glossary, /### Invoice/);
+    assert.match(glossary, /\*\*Invoice\*\*:/);
     assert.match(glossary, /Updated\./);
-    assert.ok(glossary.indexOf("### Invoice") < glossary.indexOf("### Order"));
+    assert.match(glossary, /^# Shop\n/); assert.ok(glossary.includes("Sells things."));
   } finally {
     fs.rmSync(sandbox, { recursive: true, force: true });
   }
@@ -101,7 +101,7 @@ function archiveFixture(t) {
   fs.writeFileSync(ticket, "# 01: Health\n\n**Status:** done\n\n- [x] Health works\n");
   fs.mkdirSync(path.join(dir, "adrs"));
   fs.writeFileSync(path.join(dir, "adrs", "use-health.md"), "# Use health checks\n\nStatus: Accepted\n");
-  fs.writeFileSync(path.join(dir, "glossary-delta.md"), "### Health\n\nService availability.\n");
+  fs.writeFileSync(path.join(dir, "glossary-delta.md"), "## ADDED Terms\n\n**Health**:\nService availability.\n");
   fs.writeFileSync(path.join(dir, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n- ### Requirement: Health endpoint\n");
   return { sandbox, target, dir, ticket, env, cli, osRun };
 }
@@ -119,7 +119,7 @@ test("archive confirms before changing files and completes promotion and OpenSpe
   assert.deepEqual(result.steps.slice(0, 2).map((s) => s.step), ["change.archive.before:archive-promote", "openspec archive"]);
   assert.equal(fs.existsSync(f.dir), false);
   assert.ok(fs.existsSync(path.join(f.target, "docs", "adr", "0001-use-health.md")));
-  assert.match(fs.readFileSync(path.join(f.target, "GLOSSARY.md"), "utf8"), /### Health/);
+  assert.match(fs.readFileSync(path.join(f.target, "GLOSSARY.md"), "utf8"), /\*\*Health\*\*:/);
   assert.ok(fs.existsSync(path.join(f.target, "openspec", "specs", "health", "spec.md")));
 
   assert.match(fs.readFileSync(path.join(REPO_ROOT, "README.md"), "utf8"), /openspec-aihero archive --repo \. --change <id>/);
@@ -140,7 +140,8 @@ test("archive stops on incomplete tasks or failed promotion", (t) => {
   const failed = f.cli("archive", "--repo", f.target, "--change", "finish-me", "--yes", "--json");
   assert.equal(failed.status, 1);
   const result = JSON.parse(failed.stdout);
-  assert.equal(result.failedStep, "change.archive.before:archive-promote");
+  assert.equal(result.failedStep, "preflight");
+  assert.match(result.error, /GLOSSARY\.md is a directory/);
   assert.ok(fs.existsSync(f.dir));
   assert.equal(fs.existsSync(path.join(f.target, "openspec", "specs", "health", "spec.md")), false);
 });
@@ -194,8 +195,8 @@ test("archive preflight refuses a layout violation before promoting or archiving
 test("archive restores promoted ADRs and glossary when the delta merge fails", (t) => {
   const f = archiveFixture(t);
   const glossary = path.join(f.target, "GLOSSARY.md");
-  fs.writeFileSync(glossary, "# Glossary\n\n### Existing\n\nOriginal term.\n");
-  fs.writeFileSync(path.join(f.dir, "glossary-delta.md"), "### Added\n\nNew term.\n");
+    fs.writeFileSync(glossary, "# Shop\n\nSells things.\n\n## Language\n\n**Existing**:\nOriginal term.\n");
+  fs.writeFileSync(path.join(f.dir, "glossary-delta.md"), "## ADDED Terms\n\n**Added**:\nNew term.\n");
   fs.writeFileSync(path.join(f.dir, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n- ### Requirement: Missing\n");
   const spec = path.join(f.dir, "specs", "health", "spec.md");
   fs.writeFileSync(spec, "# Spec Delta\n\n## Purpose\nHealth.\n\n## MODIFIED Requirements\n\n### Requirement: Missing\nThe service SHALL change.\n\n#### Scenario: Changed\n- **WHEN** called\n- **THEN** changed\n");
@@ -226,9 +227,9 @@ test("archive preflight refuses missing spec coverage before promoting", (t) => 
 
 test('archive restores promoted ADRs when promotion throws a filesystem error', (t) => {
   const f = archiveFixture(t);
-  const glossary = path.join(f.target, 'GLOSSARY.md');
-  fs.mkdirSync(glossary);
-  fs.writeFileSync(path.join(glossary, 'keep.txt'), 'keep');
+  const docs = path.join(f.target, 'docs');
+  fs.rmSync(docs, { recursive: true, force: true });
+  fs.writeFileSync(docs, 'not a directory');
   const adr = path.join(f.dir, 'adrs', 'use-health.md');
   const beforeAdr = fs.readFileSync(adr, 'utf8');
   const out = f.cli('archive', '--repo', f.target, '--change', 'finish-me', '--yes', '--json');
@@ -236,8 +237,7 @@ test('archive restores promoted ADRs when promotion throws a filesystem error', 
   assert.equal(JSON.parse(out.stdout).failedStep, 'change.archive.before:archive-promote');
   assert.ok(fs.existsSync(f.dir));
   assert.equal(fs.readFileSync(adr, 'utf8'), beforeAdr);
-  assert.equal(fs.existsSync(path.join(f.target, 'docs', 'adr')), false);
-  assert.equal(fs.readFileSync(path.join(glossary, 'keep.txt'), 'utf8'), 'keep');
+  assert.equal(fs.readFileSync(docs, 'utf8'), 'not a directory');
 });
 
 test("archive prints the rollback note on its own line after OpenSpec output", (t) => {
@@ -251,4 +251,163 @@ test("archive prints the rollback note on its own line after OpenSpec output", (
   const lines = error.split("\n");
   assert.ok(lines.length >= 2, error);
   assert.equal(lines.at(-1), "Promoted ADRs and glossary changes were restored.");
+});
+
+const GLOSSARY = [
+  "# Shop",
+  "",
+  "Sells things to people.",
+  "",
+  "## Language",
+  "",
+  "**Order**:",
+  "A request from a **Customer**.",
+  "_Avoid_: Purchase",
+  "",
+  "### People",
+  "",
+  "**Customer**:",
+  "A person who places an **Order**.",
+  "_Avoid_: Client",
+  "",
+].join("\n");
+
+function glossaryFixture(t) {
+  const f = archiveFixture(t);
+  fs.writeFileSync(path.join(f.target, "GLOSSARY.md"), GLOSSARY);
+  return f;
+}
+
+function promote(f) {
+  return f.cli("archive-promote", "--repo", f.target, "--change", "finish-me", "--json");
+}
+
+test("glossary delta merges ADDED, MODIFIED, REMOVED, and RENAMED terms in place", (t) => {
+  const f = glossaryFixture(t);
+  fs.writeFileSync(path.join(f.dir, "glossary-delta.md"), [
+    "# Glossary Delta",
+    "",
+    "## ADDED Terms",
+    "",
+    "**Invoice**:",
+    "A bill for an **Order**.",
+    "_Avoid_: Bill",
+    "",
+    "Group: People",
+    "",
+    "**Buyer**:",
+    "Someone who buys.",
+    "",
+    "Group: Shipping",
+    "",
+    "**Shipment**:",
+    "Goods sent for an **Order**.",
+    "",
+    "## MODIFIED Terms",
+    "",
+    "**Order**:",
+    "A confirmed request from a **Customer**.",
+    "_Avoid_: Purchase",
+    "",
+    "## RENAMED Terms",
+    "",
+    "FROM: Customer",
+    "TO: Client",
+    "",
+  ].join("\n"));
+  const out = promote(f);
+  assert.equal(out.status, 0, out.stdout + out.stderr);
+  const got = fs.readFileSync(path.join(f.target, "GLOSSARY.md"), "utf8");
+  assert.ok(got.startsWith("# Shop\n\nSells things to people.\n\n## Language\n"));
+  assert.ok(got.includes("**Order**:\nA confirmed request from a **Customer**.\n_Avoid_: Purchase"));
+  assert.ok(got.includes("_Avoid_: Bill"));
+  assert.ok(got.includes("### People\n"));
+  assert.ok(got.includes("**Client**:\nA person who places an **Order**."));
+  assert.ok(got.includes("**Buyer**:"));
+  assert.ok(got.includes("### Shipping\n"));
+  assert.ok(got.includes("**Shipment**:"));
+  assert.ok(!got.includes("**Customer**:"));
+  assert.ok(got.indexOf("**Invoice**:") < got.indexOf("### People"));
+  assert.ok(got.indexOf("**Buyer**:") > got.indexOf("### People"));
+});
+
+test("glossary delta removes a term and leaves the rest byte-identical", (t) => {
+  const f = glossaryFixture(t);
+  fs.writeFileSync(path.join(f.dir, "glossary-delta.md"), "## REMOVED Terms\n\n**Customer**:\n");
+  const out = promote(f);
+  assert.equal(out.status, 0, out.stdout + out.stderr);
+  const got = fs.readFileSync(path.join(f.target, "GLOSSARY.md"), "utf8");
+  const expected = GLOSSARY.replace("**Customer**:\nA person who places an **Order**.\n_Avoid_: Client\n", "");
+  assert.equal(got, expected);
+});
+
+test("glossary delta failures are all-or-nothing", (t) => {
+  const cases = [
+    ["## ADDED Terms\n\n**Order**:\nAgain.\n", /ADDED term already exists/],
+    ["## MODIFIED Terms\n\n**Missing**:\nNo.\n", /MODIFIED term is missing/],
+    ["## REMOVED Terms\n\n**Missing**:\n", /REMOVED term is missing/],
+    ["## RENAMED Terms\n\nFROM: Missing\nTO: Other\n", /RENAMED term is missing/],
+    ["## RENAMED Terms\n\nFROM: Customer\nTO: Order\n", /RENAMED target already exists/],
+    ["### Order\nOld format.\n", /no glossary operations/],
+  ];
+  for (const [delta, pattern] of cases) {
+    const f = glossaryFixture(t);
+    fs.writeFileSync(path.join(f.dir, "glossary-delta.md"), delta);
+    const before = fs.readFileSync(path.join(f.target, "GLOSSARY.md"), "utf8");
+    const out = promote(f);
+    assert.equal(out.status, 1, delta);
+    assert.match(out.stdout + out.stderr, pattern);
+    assert.equal(fs.readFileSync(path.join(f.target, "GLOSSARY.md"), "utf8"), before);
+    assert.ok(fs.existsSync(path.join(f.dir, "adrs", "use-health.md")));
+  }
+});
+
+test("glossary delta refuses GLOSSARY-MAP.md", (t) => {
+  const f = glossaryFixture(t);
+  fs.writeFileSync(path.join(f.target, "GLOSSARY-MAP.md"), "# Glossary Map\n");
+  fs.writeFileSync(path.join(f.dir, "glossary-delta.md"), "## ADDED Terms\n\n**Invoice**:\nA bill.\n");
+  const before = fs.readFileSync(path.join(f.target, "GLOSSARY.md"), "utf8");
+  const out = promote(f);
+  assert.equal(out.status, 1);
+  assert.match(out.stdout + out.stderr, /multi-context glossaries not supported yet/);
+  assert.equal(fs.readFileSync(path.join(f.target, "GLOSSARY.md"), "utf8"), before);
+});
+
+test("glossary delta creates a root glossary in the AI Hero shape when none exists", (t) => {
+  const f = archiveFixture(t);
+  fs.writeFileSync(path.join(f.dir, "glossary-delta.md"), "## ADDED Terms\n\n**Health**:\nService availability.\n_Avoid_: Uptime\n");
+  const out = promote(f);
+  assert.equal(out.status, 0, out.stdout + out.stderr);
+  const got = fs.readFileSync(path.join(f.target, "GLOSSARY.md"), "utf8");
+  assert.match(got, /^# .+\n\nDomain terms for .+\.\n\n## Language\n/);
+  assert.ok(got.includes("**Health**:\nService availability.\n_Avoid_: Uptime"));
+  assert.doesNotMatch(got, /TBD|TODO|<explicit answer/);
+});
+
+test("archive preflight rejects an invalid glossary delta before promoting", (t) => {
+  const f = glossaryFixture(t);
+  fs.writeFileSync(path.join(f.dir, "glossary-delta.md"), "## ADDED Terms\n\n**Order**:\nAgain.\n");
+  const before = fs.readFileSync(path.join(f.target, "GLOSSARY.md"), "utf8");
+  const out = f.cli("archive", "--repo", f.target, "--change", "finish-me", "--yes", "--json");
+  assert.equal(out.status, 1, out.stdout + out.stderr);
+  const result = JSON.parse(out.stdout);
+  assert.equal(result.failedStep, "preflight");
+  assert.match(result.error, /ADDED term already exists/);
+  assert.equal(fs.readFileSync(path.join(f.target, "GLOSSARY.md"), "utf8"), before);
+  assert.ok(fs.existsSync(path.join(f.dir, "adrs", "use-health.md")));
+});
+
+test("archive restores a merged glossary when OpenSpec archive fails", (t) => {
+  const f = glossaryFixture(t);
+  fs.writeFileSync(path.join(f.dir, "glossary-delta.md"), "## ADDED Terms\n\n**Invoice**:\nA bill.\n");
+  const before = fs.readFileSync(path.join(f.target, "GLOSSARY.md"), "utf8");
+  const fake = path.join(f.sandbox, "openspec-fail");
+  fs.writeFileSync(fake, "#!" + process.execPath + "\n" +
+    "const {spawnSync}=require('node:child_process');\n" +
+    "if(process.argv[2]==='archive'){console.error('simulated archive failure');process.exit(3);}\n" +
+    "const r=spawnSync(" + JSON.stringify(OPENSPEC_BIN) + ",process.argv.slice(2),{stdio:'inherit'});process.exit(r.status??1);\n", { mode: 0o755 });
+  const out = f.cli("archive", "--repo", f.target, "--change", "finish-me", "--yes", "--json", "--openspec-bin", fake);
+  assert.equal(out.status, 1, out.stdout + out.stderr);
+  assert.match(out.stdout + out.stderr, /restored/);
+  assert.equal(fs.readFileSync(path.join(f.target, "GLOSSARY.md"), "utf8"), before);
 });

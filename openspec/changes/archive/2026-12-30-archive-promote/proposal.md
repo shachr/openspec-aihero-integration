@@ -27,6 +27,10 @@ Accepted unnumbered ADRs and `glossary-delta.md` inside `openspec/changes/<id>/`
 
 - Remove the retired automatic golden-path fit command from the aihero apply preflight. The aihero preflight keeps the structural layout and spec-coverage checks; bugfix and docs-only presets tell the agent to judge golden-path fit.
 
+- Replace the glossary merge with an in-place structural merge of glossary-delta.md into the root GLOSSARY.md in the AI Hero format. ADDED inserts under ## Language or a named subheading, MODIFIED replaces only that term block, REMOVED deletes the block, and RENAMED changes the term header. Every other byte stays unchanged. If there is no root GLOSSARY.md, create one in the AI Hero shape.
+- Fail all-or-nothing when an ADDED term exists, a MODIFIED, REMOVED, or RENAMED-from term is missing, a RENAMED-to term collides, the delta has content but no operations, or GLOSSARY-MAP.md exists. Check the glossary delta structurally in the archive preflight.
+- Tell the archive instruction to fill the description of a newly created glossary, and leave glossary membership and bold cross-reference updates after a rename to the agent.
+
 ## Capabilities
 
 ### New Capabilities
