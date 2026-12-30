@@ -166,3 +166,122 @@ test("replace-change fails clearly outside a git repository and keeps the origin
   assert.equal(fs.existsSync(path.join(orig, "proposal.md")), true);
   assert.equal(fs.existsSync(path.join(tmp, "openspec", "changesets", "pay")), false);
 });
+
+function treeState(root) {
+  const out = [];
+  const walk = (dir, rel) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      if (entry.name === ".git") continue;
+      const r = rel ? rel + "/" + entry.name : entry.name;
+      if (entry.isDirectory()) walk(path.join(dir, entry.name), r);
+      else out.push(r + ":" + fs.readFileSync(path.join(dir, entry.name), "utf8"));
+    }
+  };
+  walk(root, "");
+  return out.join("\n");
+}
+
+function noIdentityEnv() {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-noident-"));
+  return {
+    ...process.env,
+    HOME: home,
+    XDG_CONFIG_HOME: path.join(home, "config"),
+    GIT_CONFIG_GLOBAL: path.join(home, "gitconfig"),
+    GIT_CONFIG_SYSTEM: path.join(home, "gitconfig-system"),
+    GIT_AUTHOR_NAME: "",
+    GIT_AUTHOR_EMAIL: "",
+    GIT_COMMITTER_NAME: "",
+    GIT_COMMITTER_EMAIL: "",
+    EMAIL: "",
+  };
+}
+
+function runCliEnv(args, env) {
+  const r = spawnSync(process.execPath, [CLI_BIN, ...args], { encoding: "utf8", env });
+  return { status: r.status ?? 1, stdout: r.stdout || "", stderr: r.stderr || "" };
+}
+
+test("replace-change and split preflight git identity and roll back a failed commit", (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-09-git-"));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const orig = path.join(tmp, "openspec", "changes", "mega");
+  fs.mkdirSync(orig, { recursive: true });
+  fs.writeFileSync(path.join(orig, "proposal.md"), "# Proposal\n\nOriginal.\n");
+  git(tmp, "init", "-q");
+  git(tmp, "config", "user.name", "Test");
+  git(tmp, "config", "user.email", "test@example.com");
+  git(tmp, "config", "commit.gpgsign", "false");
+  git(tmp, "add", "-A");
+  git(tmp, "commit", "-q", "-m", "initial");
+
+  const before = treeState(tmp);
+  const head = git(tmp, "rev-parse", "HEAD");
+  git(tmp, "config", "--unset", "user.name");
+  git(tmp, "config", "--unset", "user.email");
+  const env = noIdentityEnv();
+  const failed = runCliEnv(["changeset", "create", "--repo", tmp, "--slug", "pay", "--changes", "auth-s,bill-s", "--replace-change", "mega", "--json"], env);
+  assert.equal(failed.status, 1, failed.stdout + failed.stderr);
+  assert.match(failed.stdout + failed.stderr, /GIT_AUTHOR_IDENT|GIT_COMMITTER_IDENT|identity|cannot commit/);
+  assert.equal(treeState(tmp), before);
+  assert.equal(git(tmp, "rev-parse", "HEAD"), head);
+  assert.equal(fs.existsSync(path.join(tmp, "openspec", "changesets", "pay")), false);
+
+  git(tmp, "config", "user.name", "Test");
+  git(tmp, "config", "user.email", "test@example.com");
+  const retry = runCli(["changeset", "create", "--repo", tmp, "--slug", "pay", "--changes", "auth-s,bill-s", "--replace-change", "mega", "--json"]);
+  assert.equal(retry.status, 0, retry.stdout + retry.stderr);
+
+  const splitRoot = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-09-split-git-"));
+  t.after(() => fs.rmSync(splitRoot, { recursive: true, force: true }));
+  assert.equal(runCli(["changeset", "create", "--repo", splitRoot, "--slug", "dyn", "--changes", "stub,full"]).status, 0);
+  initGit(splitRoot);
+  const source = path.join(splitRoot, "openspec", "changes", "stub");
+  fs.writeFileSync(path.join(source, "proposal.md"), "# Proposal\n\nStub.\n");
+  git(splitRoot, "add", "-A");
+  git(splitRoot, "commit", "-q", "-m", "stub");
+  const splitBefore = treeState(splitRoot);
+  git(splitRoot, "config", "--unset", "user.name");
+  git(splitRoot, "config", "--unset", "user.email");
+  const splitNoIdent = runCliEnv(["changeset", "update", "--repo", splitRoot, "--slug", "dyn", "--split", "stub:s1,s2", "--json"], noIdentityEnv());
+  assert.equal(splitNoIdent.status, 1, splitNoIdent.stdout + splitNoIdent.stderr);
+  assert.match(splitNoIdent.stdout + splitNoIdent.stderr, /GIT_AUTHOR_IDENT|GIT_COMMITTER_IDENT|cannot commit/);
+  assert.equal(treeState(splitRoot), splitBefore);
+  git(splitRoot, "config", "user.name", "Test");
+  git(splitRoot, "config", "user.email", "test@example.com");
+  const splitHead = git(splitRoot, "rev-parse", "HEAD");
+  const hook = path.join(splitRoot, ".git", "hooks", "pre-commit");
+  fs.writeFileSync(hook, "#!/bin/sh\necho hook refused commit >&2\nexit 1\n", { mode: 0o755 });
+  const blocked = runCli(["changeset", "update", "--repo", splitRoot, "--slug", "dyn", "--split", "stub:s1,s2", "--json"]);
+  assert.equal(blocked.status, 1, blocked.stdout + blocked.stderr);
+  assert.match(blocked.stdout + blocked.stderr, /hook refused commit|commit failed|Created files were removed/);
+  assert.equal(treeState(splitRoot), splitBefore);
+  assert.equal(git(splitRoot, "rev-parse", "HEAD"), splitHead);
+  assert.equal(fs.existsSync(source), true);
+  assert.equal(fs.existsSync(path.join(splitRoot, "openspec", "changes", "s1")), false);
+
+  fs.rmSync(hook);
+  const splitRetry = runCli(["changeset", "update", "--repo", splitRoot, "--slug", "dyn", "--split", "stub:s1,s2", "--json"]);
+  assert.equal(splitRetry.status, 0, splitRetry.stdout + splitRetry.stderr);
+  assert.equal(fs.existsSync(source), false);
+});
+
+test("replace-change rolls back when a pre-commit hook rejects the commit", (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-09-hook-"));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const orig = path.join(tmp, "openspec", "changes", "mega");
+  fs.mkdirSync(orig, { recursive: true });
+  fs.writeFileSync(path.join(orig, "proposal.md"), "# Proposal\n\nOriginal.\n");
+  initGit(tmp);
+  const before = treeState(tmp);
+  const head = git(tmp, "rev-parse", "HEAD");
+  const hook = path.join(tmp, ".git", "hooks", "pre-commit");
+  fs.writeFileSync(hook, "#!/bin/sh\necho hook refused commit >&2\nexit 1\n", { mode: 0o755 });
+  const failed = runCli(["changeset", "create", "--repo", tmp, "--slug", "pay", "--changes", "auth-s,bill-s", "--replace-change", "mega", "--json"]);
+  assert.equal(failed.status, 1, failed.stdout + failed.stderr);
+  assert.equal(treeState(tmp), before);
+  assert.equal(git(tmp, "rev-parse", "HEAD"), head);
+  fs.rmSync(hook);
+  const retry = runCli(["changeset", "create", "--repo", tmp, "--slug", "pay", "--changes", "auth-s,bill-s", "--replace-change", "mega", "--json"]);
+  assert.equal(retry.status, 0, retry.stdout + retry.stderr);
+});

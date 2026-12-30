@@ -55,3 +55,14 @@ The aihero schema SHALL describe splitting as preserving the source in git histo
 #### Scenario: Stale split retention wording is gone
 - **WHEN** the aihero schema describes splitting
 - **THEN** it says the source is committed and removed, and it does not say the source is retained with a warning
+
+### Requirement: Replace-change and split preflight git commits and roll back failures
+changeset create --replace-change and changeset update --split SHALL check, before writing anything, that the directory is a git repository and that git var GIT_AUTHOR_IDENT and git var GIT_COMMITTER_IDENT succeed. If a commit still fails, the command SHALL remove every file and folder it created, restore the source change, undo commits it created, and exit non-zero. A retry after git can commit SHALL succeed.
+
+#### Scenario: Missing git identity
+- **WHEN** replace-change or split runs in a git repository where author or committer identity is unavailable
+- **THEN** the command exits non-zero before writing, and the working tree and HEAD are unchanged
+
+#### Scenario: Commit hook rejects the commit
+- **WHEN** replace-change or split starts writing and a commit fails, including a failing pre-commit hook
+- **THEN** created files and folders are removed, the source is restored, HEAD is unchanged, and the command exits non-zero

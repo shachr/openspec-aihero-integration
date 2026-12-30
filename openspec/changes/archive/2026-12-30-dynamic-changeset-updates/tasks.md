@@ -30,3 +30,8 @@
 - [x] 6.1 Preserve the original change for `changeset create --replace-change` with the same two commits as split and record the origin sha in the change set README
 - [x] 6.2 Remove the stale aihero schema line that says split retains sources with other artifacts
 - [x] 6.3 Add behavioral tests for replace-change preservation and the non-git failure
+
+## 7. Git Commit Preflight and Rollback
+
+- [x] 7.1 Preflight that git can commit before replace-change or split writes, and roll back created files, the source, and commits if a later commit fails
+- [x] 7.2 Test missing identity and a failing pre-commit hook, including a successful retry

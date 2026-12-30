@@ -21,6 +21,8 @@ Active change sets evolve as individual proposals are written. `openspec-aihero 
 - Make `changeset create --replace-change` preserve the original change with the same two commits as split, and record the origin sha in the change set README.
 - Replace the stale aihero schema line that says split retains sources with other artifacts.
 
+- Before changeset create --replace-change or changeset update --split writes anything, require a git repository and successful git var GIT_AUTHOR_IDENT and git var GIT_COMMITTER_IDENT. If a later commit fails, remove every file and folder the command created, restore the source, undo commits the command made, and exit non-zero so a retry can succeed after git is fixed.
+
 ## Capabilities
 
 ### New Capabilities

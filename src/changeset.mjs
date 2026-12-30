@@ -22,6 +22,62 @@ function commitPaths(root, message, paths) {
 }
 
 
+
+function gitCanCommit(root) {
+  const inside = git(root, ["rev-parse", "--is-inside-work-tree"]);
+  if (!inside.ok || inside.stdout !== "true") return { ok: false, error: "git is unavailable or " + root + " is not a git repository." };
+  for (const which of ["GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"]) {
+    const ident = git(root, ["var", which]);
+    if (!ident.ok) return { ok: false, error: "git cannot commit because " + which + " is unavailable. " + (ident.stderr || ident.stdout) };
+  }
+  return { ok: true };
+}
+
+function snapshotPath(abs, snap) {
+  if (!fs.existsSync(abs)) {
+    snap.set(abs, null);
+    return;
+  }
+  const st = fs.lstatSync(abs);
+  if (st.isDirectory()) {
+    snap.set(abs, "dir");
+    for (const entry of fs.readdirSync(abs)) snapshotPath(path.join(abs, entry), snap);
+  } else {
+    snap.set(abs, fs.readFileSync(abs));
+  }
+}
+
+function beginGitTransaction(root, paths) {
+  const head = git(root, ["rev-parse", "HEAD"]);
+  const snap = new Map();
+  for (const rel of paths) snapshotPath(path.join(root, rel), snap);
+  return { head: head.ok ? head.stdout : "", snap, paths };
+}
+
+function restoreGitTransaction(root, tx) {
+  if (tx.head) {
+    const now = git(root, ["rev-parse", "HEAD"]);
+    if (now.ok && now.stdout !== tx.head) git(root, ["reset", "--mixed", tx.head]);
+  }
+  const parents = tx.paths.map((rel) => path.join(root, rel));
+  for (const parent of parents) {
+    if (!fs.existsSync(parent)) continue;
+    const st = fs.lstatSync(parent);
+    if (st.isDirectory() && tx.snap.get(parent) === null) fs.rmSync(parent, { recursive: true, force: true });
+  }
+  for (const [abs, value] of tx.snap) {
+    if (value === null) {
+      if (fs.existsSync(abs)) fs.rmSync(abs, { recursive: true, force: true });
+    } else if (value === "dir") {
+      fs.mkdirSync(abs, { recursive: true });
+    } else {
+      fs.mkdirSync(path.dirname(abs), { recursive: true });
+      fs.writeFileSync(abs, value);
+    }
+  }
+  if (tx.paths.length) git(root, ["reset", "-q", "--", ...tx.paths]);
+}
+
 function todayIso() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -108,11 +164,13 @@ export function createChangeSet({ repoDir, slug, title, changes, replaceChange =
   const origRel = replaceChange ? "openspec/changes/" + replaceChange : "";
   const origDir = replaceChange ? path.join(root, "openspec", "changes", replaceChange) : "";
   const preserve = Boolean(replaceChange && fs.existsSync(origDir));
+  let tx = null;
   if (preserve) {
-    const inside = git(root, ["rev-parse", "--is-inside-work-tree"]);
-    if (!inside.ok || inside.stdout !== "true") {
-      return { ok: false, error: "Cannot replace '" + replaceChange + "': git is unavailable or " + root + " is not a git repository. Replacing a change records the original in git history." };
+    const ready = gitCanCommit(root);
+    if (!ready.ok) {
+      return { ok: false, error: "Cannot replace '" + replaceChange + "': " + ready.error + " Nothing was changed." };
     }
+    tx = beginGitTransaction(root, [origRel, "openspec/changesets/" + slug, "openspec/changesets", ...changes.map((id) => "openspec/changes/" + id)]);
   }
   writeChangeSetFiles(csDir, data);
   for (const childId of changes) setChangeSetField(root, childId, slug, preset);
@@ -122,7 +180,10 @@ export function createChangeSet({ repoDir, slug, title, changes, replaceChange =
   let replaceCommit = "";
   if (preserve) {
     const preserved = commitPaths(root, "changeset(" + slug + "): preserve origin " + replaceChange, [origRel]);
-    if (!preserved.ok) return { ok: false, error: "Cannot preserve replaced change '" + replaceChange + "': " + preserved.error };
+    if (!preserved.ok) {
+      restoreGitTransaction(root, tx);
+      return { ok: false, error: "Cannot preserve replaced change '" + replaceChange + "': " + preserved.error + " Created files were removed and the source was restored." };
+    }
     fs.rmSync(origDir, { recursive: true, force: true });
     removedOriginal = true;
     data.origins = [{
@@ -135,7 +196,10 @@ export function createChangeSet({ repoDir, slug, title, changes, replaceChange =
     writeChangeSetFiles(csDir, data);
     const touched = [origRel, "openspec/changesets/" + slug, ...changes.map((id) => "openspec/changes/" + id)];
     const recorded = commitPaths(root, "changeset(" + slug + "): replace " + replaceChange + " with " + changes.join(", "), touched);
-    if (!recorded.ok) return { ok: false, error: "Replaced change was preserved at " + preserved.sha + " but the replacement commit failed: " + recorded.error };
+    if (!recorded.ok) {
+      restoreGitTransaction(root, tx);
+      return { ok: false, error: "The replacement commit failed: " + recorded.error + " Created files were removed and the source was restored." };
+    }
     originCommit = preserved.sha;
     replaceCommit = recorded.sha;
   }
@@ -324,11 +388,14 @@ export function updateChangeSet({ repoDir, slug, add = [], remove = [], reorder 
     return { ok: false, error: "Active change set not found: " + slug };
   }
 
-    if (split && split.target && fs.existsSync(path.join(root, "openspec", "changes", split.target))) {
-  const inside = git(root, ["rev-parse", "--is-inside-work-tree"]);
-  if (!inside.ok || inside.stdout !== "true") {
-    return { ok: false, error: "Cannot split '" + split.target + "': git is unavailable or " + root + " is not a git repository. Split records the source in git history." };
-  }
+  let splitTx = null;
+  if (split && split.target && fs.existsSync(path.join(root, "openspec", "changes", split.target))) {
+    const ready = gitCanCommit(root);
+    if (!ready.ok) {
+      return { ok: false, error: "Cannot split '" + split.target + "': " + ready.error + " Nothing was changed." };
+    }
+    const involved = new Set([split.target, ...(split.into || []), ...add, ...remove]);
+    splitTx = beginGitTransaction(root, ["openspec/changesets/" + slug, ...[...involved].map((id) => "openspec/changes/" + id)]);
   }
   const data = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
   let members = [...(data.changes || [])];
@@ -388,7 +455,10 @@ export function updateChangeSet({ repoDir, slug, add = [], remove = [], reorder 
         return { ok: false, error: "Cannot split '" + split.target + "': git is unavailable or " + root + " is not a git repository. Split records the source in git history." };
       }
       const preserved = commitPaths(root, "changeset(" + slug + "): preserve origin " + split.target, [rel]);
-      if (!preserved.ok) return { ok: false, error: "Cannot preserve split origin for '" + split.target + "': " + preserved.error };
+      if (!preserved.ok) {
+        if (splitTx) restoreGitTransaction(root, splitTx);
+        return { ok: false, error: "Cannot preserve split origin for '" + split.target + "': " + preserved.error + " Created files were removed and the source was restored." };
+      }
       fs.rmSync(source, { recursive: true, force: true });
       data.origins = [...(data.origins || []), {
         change: split.target,
@@ -404,7 +474,10 @@ export function updateChangeSet({ repoDir, slug, add = [], remove = [], reorder 
         ...split.into.map((id) => "openspec/changes/" + id),
       ];
       const recorded = commitPaths(root, "changeset(" + slug + "): split " + split.target + " into " + split.into.join(", "), touched);
-      if (!recorded.ok) return { ok: false, error: "Split origin was preserved at " + preserved.sha + " but the split commit failed: " + recorded.error };
+      if (!recorded.ok) {
+        if (splitTx) restoreGitTransaction(root, splitTx);
+        return { ok: false, error: "The split commit failed: " + recorded.error + " Created files were removed and the source was restored." };
+      }
       result.removedSplitSource = split.target;
       result.originCommit = preserved.sha;
       result.splitCommit = recorded.sha;
