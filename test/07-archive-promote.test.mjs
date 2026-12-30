@@ -11,12 +11,23 @@ const REPO_ROOT = path.resolve(__dirname, "..");
 const CLI_BIN = path.join(REPO_ROOT, "bin", "openspec-aihero.mjs");
 const OPENSPEC_BIN = path.join(REPO_ROOT, "node_modules", ".bin", "openspec");
 
+function installOpenSpecWorkflows(home) {
+  for (const base of [".claude/skills", ".agents/skills"]) {
+    for (const d of ["openspec-propose","openspec-explore","openspec-apply-change","openspec-update-change","openspec-sync-specs","openspec-archive-change","openspec-verify-change"]) {
+      const dir = path.join(home, base, d);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, "SKILL.md"), "# " + d + "\n");
+    }
+  }
+}
+
 test("preset delivers change.archive.before lifecycle trigger and archive-promote numbers ADRs + merges glossary", () => {
   const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-07-"));
   const home = path.join(sandbox, "home");
   const xdg = path.join(sandbox, "xdg");
   const target = path.join(sandbox, "target");
   fs.mkdirSync(home, { recursive: true });
+  installOpenSpecWorkflows(home);
   fs.mkdirSync(xdg, { recursive: true });
   fs.mkdirSync(target, { recursive: true });
   const env = { ...process.env, HOME: home, XDG_DATA_HOME: xdg };
