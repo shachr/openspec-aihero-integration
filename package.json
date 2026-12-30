@@ -24,5 +24,8 @@
   },
   "devDependencies": {
     "@fission-ai/openspec": "^2.5.0"
+  },
+  "dependencies": {
+    "yaml": "^2.9.1"
   }
 }

@@ -69,3 +69,28 @@ When setup links a local preset path, it SHALL write that repo-relative or absol
 #### Scenario: Windows preset path uses forward slashes
 - **WHEN** setup links a preset path that contains backslashes
 - **THEN** `openspec/config.yaml` stores the path with forward slashes
+
+### Requirement: Setup enables missing OpenSpec workflows
+`openspec-aihero setup` SHALL add only the missing workflows among `propose`, `explore`, `apply`, `update`, `sync`, `archive`, and `verify` to the current OpenSpec workflows, set profile `custom`, run `openspec update`, and print exactly what changed. It SHALL never remove existing workflows and SHALL invoke OpenSpec with an argument array and `shell: false`. `openspec-aihero uninstall` SHALL NOT revert workflow settings. Doctor SHALL still fail when a required workflow is missing.
+
+#### Scenario: Setup adds only missing workflows
+- **WHEN** the configured workflows are `propose`, `feedback`, and `explore` and setup runs
+- **THEN** the workflows become the previous list plus `apply`, `update`, `sync`, `archive`, and `verify`, the profile is `custom`, `openspec update` runs, and setup prints the workflows it added and that it kept `feedback`
+
+#### Scenario: Setup leaves complete workflow settings unchanged
+- **WHEN** all seven workflows are configured and the profile is `custom`
+- **THEN** setup does not change the workflow settings and prints that no workflow changes were needed
+
+### Requirement: Setup merges the preset link into existing config
+`openspec-aihero setup` SHALL merge its preset link into an existing `openspec/config.yaml`, preserving other settings and comments, and repeated runs SHALL NOT duplicate the preset link.
+
+#### Scenario: Existing config keeps its settings
+- **WHEN** `openspec/config.yaml` contains `schema: spec-driven`, a context, and a comment, and setup runs twice
+- **THEN** the schema, context, and comment remain and the preset link appears once
+
+### Requirement: Doctor tracker failure names the file and force fix
+When the repository tracker configuration is missing or invalid, `openspec-aihero doctor` SHALL name the path of `docs/agents/issue-tracker.md` and suggest `openspec-aihero setup --force`.
+
+#### Scenario: Invalid tracker configuration
+- **WHEN** `docs/agents/issue-tracker.md` exists but does not configure the local markdown tracker
+- **THEN** doctor fails, names that file path, and suggests `openspec-aihero setup --force`

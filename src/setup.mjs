@@ -1,4 +1,6 @@
 import { toPosixPath } from "./platform.mjs";
+import { parseDocument } from "yaml";
+import { enableMissingWorkflows } from "./workflows.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { PACKAGE_ROOT } from "./paths.mjs";
@@ -107,10 +109,39 @@ export function runSetup({
       "    sha: " + sha + "\n" +
       "    use: " + useList + "\n";
   }
-  fs.writeFileSync(configPath, presetBlock, "utf8");
+  if (fs.existsSync(configPath)) {
+    const doc = parseDocument(fs.readFileSync(configPath, "utf8"));
+    if (doc.errors.length) {
+      return { ok: false, errors: ["Cannot parse " + configPath + ": " + doc.errors[0].message], actions };
+    }
+    const entry = presetPath ? { path: toPosixPath(path.resolve(presetPath)) } : { repo: repoUrl, sha };
+    entry.use = [...presets];
+    const existing = doc.get("presets");
+    const items = existing && Array.isArray(existing.items) ? existing.items : null;
+    const same = (item) => {
+      const v = item && typeof item.toJSON === "function" ? item.toJSON() : item;
+      return v && ((presetPath && v.path === entry.path) || (!presetPath && v.repo === entry.repo));
+    };
+    if (!items) doc.set("presets", [entry]);
+    else {
+      const index = items.findIndex(same);
+      if (index >= 0) items[index] = doc.createNode(entry);
+      else items.push(doc.createNode(entry));
+    }
+    fs.writeFileSync(configPath, String(doc), "utf8");
+  } else {
+    fs.writeFileSync(configPath, presetBlock, "utf8");
+  }
   actions.push("Linked preset(s) " + useList + " in openspec/config.yaml");
 
-  // 5. Run doctor unless skipped
+  // 5. Enable missing OpenSpec workflows before doctor checks them
+  const workflows = enableMissingWorkflows({ repoDir: root, openspecBin });
+  for (const m of workflows.messages) actions.push(m);
+  if (!workflows.ok) {
+    return { ok: false, errors: [workflows.error], actions };
+  }
+
+  // 6. Run doctor unless skipped
   let doctor = null;
   if (!skipDoctor) {
     doctor = runDoctor({ repoDir: root, openspecBin });

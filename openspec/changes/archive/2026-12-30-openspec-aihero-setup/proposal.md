@@ -22,6 +22,10 @@ Target repositories should adopt the OpenSpec + AI Hero integration by linking a
 
 - Write preset paths in `openspec/config.yaml` with forward slashes so Windows paths stay portable.
 
+- Make setup enable missing OpenSpec workflows (propose, explore, apply, update, sync, archive, verify) by reading the current workflows, adding only the missing ones, setting profile custom, and running `openspec update`. Setup prints exactly what changed, never removes existing workflows, invokes OpenSpec without a shell, and uninstall does not revert workflow settings. Doctor still checks workflows and fails when required ones are missing.
+- Make setup merge its preset link into an existing `openspec/config.yaml` idempotently, preserving other settings and comments.
+- Make the doctor tracker failure name the tracker file path and suggest `openspec-aihero setup --force`.
+
 ## Capabilities
 
 ### New Capabilities

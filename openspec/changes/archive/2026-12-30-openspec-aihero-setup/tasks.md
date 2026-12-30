@@ -26,3 +26,10 @@
 ## 5. Windows Hardening
 
 - [x] 5.1 Write local preset paths with forward slashes
+
+## 6. Workflow Setup and Doctor Messages
+
+- [x] 6.1 Enable missing OpenSpec workflows during setup, print what changed, and keep existing workflows
+- [x] 6.2 Merge the preset link into existing openspec/config.yaml idempotently
+- [x] 6.3 Name the tracker file and suggest setup --force in the doctor tracker failure
+- [x] 6.4 Add behavioral tests and update setup documentation

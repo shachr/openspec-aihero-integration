@@ -245,3 +245,82 @@ test("setup prints doctor failures with fixes and exits non-zero", () => {
     fs.rmSync(sandbox, { recursive: true, force: true });
   }
 });
+
+function workflowEnv(t) {
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-01-wf-"));
+  t.after(() => fs.rmSync(sandbox, { recursive: true, force: true }));
+  const home = path.join(sandbox, "home");
+  const target = path.join(sandbox, "target");
+  fs.mkdirSync(home, { recursive: true });
+  fs.mkdirSync(target, { recursive: true });
+  const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, "config"), XDG_DATA_HOME: path.join(home, "data"), OPENSPEC_TELEMETRY: "0" };
+  execFileSync(OPENSPEC_BIN, ["init", "--tools", "none", "--force"], { cwd: target, env, stdio: "pipe" });
+  const osRun = (...args) => execFileSync(OPENSPEC_BIN, args, { cwd: target, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  return { sandbox, home, target, env, osRun };
+}
+
+test("setup adds only missing OpenSpec workflows, keeps user workflows, and is idempotent", (t) => {
+  const f = workflowEnv(t);
+  f.osRun("config", "set", "workflows", '["propose","feedback","explore"]');
+  f.osRun("config", "set", "profile", "custom");
+  const first = runCli(["setup", "--target", f.target, "--path", REPO_ROOT, "--skip-doctor", "--openspec-bin", OPENSPEC_BIN], f.env);
+  assert.equal(first.status, 0, first.stdout + first.stderr);
+  assert.match(first.stdout, /Added missing OpenSpec workflows: apply, update, sync, archive, verify/);
+  assert.match(first.stdout, /including user workflows feedback/);
+  assert.match(first.stdout, /Ran openspec update/);
+  const cfg = JSON.parse(f.osRun("config", "list", "--json"));
+  assert.deepEqual(cfg.workflows, ["propose", "feedback", "explore", "apply", "update", "sync", "archive", "verify"]);
+  assert.equal(cfg.profile, "custom");
+  const second = runCli(["setup", "--target", f.target, "--path", REPO_ROOT, "--skip-doctor", "--openspec-bin", OPENSPEC_BIN], f.env);
+  assert.equal(second.status, 0, second.stdout + second.stderr);
+  assert.match(second.stdout, /OpenSpec workflows unchanged/);
+  assert.deepEqual(JSON.parse(f.osRun("config", "list", "--json")).workflows, cfg.workflows);
+});
+
+test("setup enables verify on the default core profile and sets profile custom", (t) => {
+  const f = workflowEnv(t);
+  const out = runCli(["setup", "--target", f.target, "--path", REPO_ROOT, "--skip-doctor", "--openspec-bin", OPENSPEC_BIN], f.env);
+  assert.equal(out.status, 0, out.stdout + out.stderr);
+  assert.match(out.stdout, /Added missing OpenSpec workflows: verify/);
+  assert.match(out.stdout, /Set OpenSpec profile: core -> custom/);
+  const cfg = JSON.parse(f.osRun("config", "list", "--json"));
+  assert.equal(cfg.profile, "custom");
+  assert.ok(cfg.workflows.includes("verify"));
+  for (const w of ["propose", "explore", "apply", "update", "sync", "archive"]) assert.ok(cfg.workflows.includes(w), w);
+});
+
+test("setup fails clearly when OpenSpec cannot be run to read workflow settings", (t) => {
+  const f = workflowEnv(t);
+  const out = runCli(["setup", "--target", f.target, "--path", REPO_ROOT, "--skip-doctor", "--openspec-bin", path.join(f.sandbox, "missing-openspec")], f.env);
+  assert.equal(out.status, 1);
+  assert.match(out.stderr, /Could not read OpenSpec workflow settings/);
+});
+
+test("setup merges the preset link into existing config and keeps other settings", (t) => {
+  const f = workflowEnv(t);
+  const cfg = path.join(f.target, "openspec", "config.yaml");
+  fs.writeFileSync(cfg, "# comment keep\nschema: spec-driven\ncontext: |\n  Keep me\n");
+  for (let i = 0; i < 2; i++) {
+    const out = runCli(["setup", "--target", f.target, "--path", REPO_ROOT, "--skip-doctor", "--openspec-bin", OPENSPEC_BIN], f.env);
+    assert.equal(out.status, 0, out.stdout + out.stderr);
+  }
+  const text = fs.readFileSync(cfg, "utf8");
+  assert.match(text, /# comment keep/);
+  assert.match(text, /^schema: spec-driven$/m);
+  assert.match(text, /Keep me/);
+  assert.equal(text.match(/^presets:$/gm).length, 1);
+  assert.equal(text.split(REPO_ROOT).length - 1, 1);
+});
+
+test("doctor tracker failure names the tracker path and suggests setup --force", (t) => {
+  const f = workflowEnv(t);
+  assert.equal(runCli(["install"], f.env).status, 0);
+  assert.equal(runCli(["setup", "--target", f.target, "--path", REPO_ROOT, "--skip-doctor"], f.env).status, 0);
+  const tracker = path.join(f.target, "docs", "agents", "issue-tracker.md");
+  fs.writeFileSync(tracker, "# Tracker\nUse GitHub issues.\n");
+  const out = runCli(["doctor", "--repo", f.target, "--openspec-bin", OPENSPEC_BIN, "--json"], f.env);
+  const check = JSON.parse(out.stdout).checks.find((c) => c.name === "repo-issue-tracker");
+  assert.equal(check.passed, false);
+  assert.ok(check.detail.includes(tracker), check.detail);
+  assert.match(check.fix, /openspec-aihero setup --force/);
+});
