@@ -9,6 +9,7 @@ function todayIso() {
 
 export function setChangeSetField(repoDir, changeId, slug, defaultSchema = "aihero") {
   const changeDir = path.join(path.resolve(repoDir), "openspec", "changes", changeId);
+  if (!slug && !fs.existsSync(changeDir)) return null;
   fs.mkdirSync(changeDir, { recursive: true });
   const metaPath = path.join(changeDir, ".openspec.yaml");
   let raw = fs.existsSync(metaPath)
@@ -92,6 +93,62 @@ export function createChangeSet({ repoDir, slug, title, changes, replaceChange =
   return { ok: true, slug, changesetDir: csDir, changes: data.changes, removedOriginal };
 }
 
+export function updateChangeSet({ repoDir, slug, add = [], remove = [], reorder = [], split = null, schema = "aihero" }) {
+  const root = path.resolve(repoDir);
+  const archivedDir = path.join(root, "openspec", "changesets", "archive", slug);
+  const csDir = path.join(root, "openspec", "changesets", slug);
+
+  if (fs.existsSync(archivedDir) && !fs.existsSync(csDir)) {
+    return { ok: false, error: "Change set '" + slug + "' is already archived and cannot be edited" };
+  }
+  const jsonPath = path.join(csDir, "changeset.json");
+  if (!fs.existsSync(jsonPath)) {
+    return { ok: false, error: "Active change set not found: " + slug };
+  }
+
+  const data = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
+  let members = [...(data.changes || [])];
+
+  // 1. Add
+  for (const id of add) {
+    if (!members.includes(id)) members.push(id);
+    setChangeSetField(root, id, slug, schema);
+  }
+
+  // 2. Remove
+  for (const id of remove) {
+    members = members.filter((m) => m !== id);
+    setChangeSetField(root, id, null);
+  }
+
+  // 3. Split (replace target with replacements in-place)
+  if (split && split.target && Array.isArray(split.into) && split.into.length >= 2) {
+    const idx = members.indexOf(split.target);
+    if (idx === -1) {
+      return { ok: false, error: "Cannot split '" + split.target + "': not a member of change set '" + slug + "'" };
+    }
+    members.splice(idx, 1, ...split.into);
+    setChangeSetField(root, split.target, null);
+    for (const newId of split.into) {
+      setChangeSetField(root, newId, slug, schema);
+    }
+  }
+
+  // 4. Reorder
+  if (reorder.length > 0) {
+    const sortedA = [...members].sort().join(",");
+    const sortedB = [...reorder].sort().join(",");
+    if (sortedA !== sortedB) {
+      return { ok: false, error: "Reorder list must contain the exact same member changes: expected [" + members.join(", ") + "]" };
+    }
+    members = [...reorder];
+  }
+
+  data.changes = members;
+  writeChangeSetFiles(csDir, data);
+  return { ok: true, slug, changes: data.changes };
+}
+
 function isChangeArchived(root, changeId) {
   const activeDir = path.join(root, "openspec", "changes", changeId);
   if (fs.existsSync(activeDir)) return false;
@@ -138,7 +195,20 @@ export function checkAutoArchive({ repoDir }) {
 
 function parseArgs(argv) {
   const cmd = argv[0] || "";
-  const opts = { cmd, repo: process.cwd(), slug: "", title: "", changes: [], replaceChange: "", schema: "aihero", json: false };
+  const opts = {
+    cmd,
+    repo: process.cwd(),
+    slug: "",
+    title: "",
+    changes: [],
+    replaceChange: "",
+    add: [],
+    remove: [],
+    reorder: [],
+    split: null,
+    schema: "aihero",
+    json: false,
+  };
   for (let i = 1; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--repo" && argv[i + 1]) opts.repo = path.resolve(argv[++i]);
@@ -146,7 +216,13 @@ function parseArgs(argv) {
     else if (a === "--title" && argv[i + 1]) opts.title = argv[++i];
     else if (a === "--changes" && argv[i + 1]) opts.changes = argv[++i].split(",").map((s) => s.trim()).filter(Boolean);
     else if (a === "--replace-change" && argv[i + 1]) opts.replaceChange = argv[++i];
-    else if (a === "--schema" && argv[i + 1]) opts.schema = argv[++i];
+    else if (a === "--add" && argv[i + 1]) opts.add = argv[++i].split(",").map((s) => s.trim()).filter(Boolean);
+    else if (a === "--remove" && argv[i + 1]) opts.remove = argv[++i].split(",").map((s) => s.trim()).filter(Boolean);
+    else if (a === "--reorder" && argv[i + 1]) opts.reorder = argv[++i].split(",").map((s) => s.trim()).filter(Boolean);
+    else if (a === "--split" && argv[i + 1]) {
+      const [target, rest] = argv[++i].split(":");
+      opts.split = { target, into: (rest || "").split(",").map((s) => s.trim()).filter(Boolean) };
+    } else if (a === "--schema" && argv[i + 1]) opts.schema = argv[++i];
     else if (a === "--json") opts.json = true;
   }
   return opts;
@@ -164,10 +240,20 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       replaceChange: opts.replaceChange,
       schema: opts.schema,
     });
+  } else if (opts.cmd === "update") {
+    res = updateChangeSet({
+      repoDir: opts.repo,
+      slug: opts.slug,
+      add: opts.add,
+      remove: opts.remove,
+      reorder: opts.reorder,
+      split: opts.split,
+      schema: opts.schema,
+    });
   } else if (opts.cmd === "check-archive") {
     res = checkAutoArchive({ repoDir: opts.repo });
   } else {
-    console.error("Usage: changeset.mjs <create|check-archive> [options]");
+    console.error("Usage: changeset.mjs <create|update|check-archive> [options]");
     process.exit(2);
   }
   if (opts.json) console.log(JSON.stringify(res, null, 2));

@@ -37,6 +37,10 @@ artifacts:
       - Set `x-change-set: <slug>` on every smaller change created when decomposing an oversized proposal. Do NOT set it on standalone single-capability changes.
       - To create the change set, create `openspec/changesets/<slug>/`, create the smaller changes linked via `x-change-set: <slug>`, and remove/archive the original oversized change (or run `node scripts/openspec-aihero/changeset.mjs create --repo . --slug <slug> --changes c1,c2,... --replace-change <orig-id>`).
       - When all member changes of a change set have been archived, the `change.archive.completed` lifecycle trigger automatically moves `openspec/changesets/<slug>` to `openspec/changesets/archive/<slug>`.
+
+      **Dynamic change-set check (required at end of proposal stage for related changes)**:
+      - If this change belongs to an active change set (`x-change-set: <slug>` in `.openspec.yaml`), run a quick check before finishing the proposal: did writing this proposal reveal a need to add, remove, reorder, or further split any change in `openspec/changesets/<slug>`?
+      - Active change sets remain editable until archived via explicit human/agent instruction or this end-of-proposal check. Use `node scripts/openspec-aihero/changeset.mjs update --repo . --slug <slug> [--add ...] [--remove ...] [--reorder ...] [--split id:a,b]` so both the change-set index and every affected change's `x-change-set` field stay in sync.
     requires: []
 
   - id: grilling
