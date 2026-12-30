@@ -84,7 +84,6 @@ if (cmd === "update") {
   else if (res.ok) {
     console.log(`Updated openspec-aihero skills (${res.previousVersion} -> ${res.version}): ${res.added.length} added, ${res.updated.length} updated, ${res.unchanged.length} unchanged, ${res.removed.length} removed.`);
   } else {
-    for (const a of res.actions) console.log("  - " + a);
     for (const e of res.errors) console.error("ERROR: " + e);
   }
   process.exit(res.ok ? 0 : 1);
