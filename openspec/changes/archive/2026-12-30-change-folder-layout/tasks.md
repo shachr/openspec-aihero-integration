@@ -17,3 +17,8 @@
 - [x] 3.2 Audit ticket locations in check-layout
 - [x] 3.3 Replace the verify-only doctor warning with required and optional OpenSpec skill checks
 - [x] 3.4 Print setup doctor results from the shared CLI, update docs, and replace hook tests with behavioral tests
+
+## 4. AI Hero Spec Lives at design.md
+
+- [x] 4.1 Flag `specs/design.md` and a stray change-root `spec.md` in check-layout
+- [x] 4.2 Update layout tests for the design.md location

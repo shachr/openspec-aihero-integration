@@ -14,6 +14,8 @@ AI Hero skills default to writing specs/issues under `.scratch/` and domain docs
 - Keep `check-layout` as a repository audit, and also fail when ticket files live outside `openspec/changes/<id>/tickets/`.
 - Replace the verify-only doctor warning with a check that the OpenSpec skills the flow needs (propose, apply, update, archive, verify) are available to Claude Code and Cursor, failing when a required skill is missing, and also checking explore and sync. `doctor --global` checks the machine-global locations.
 
+- Make check-layout flag `specs/design.md` and a stray `spec.md` at the change root, because the AI Hero spec lives at `openspec/changes/<id>/design.md`.
+
 ## Capabilities
 
 ### New Capabilities

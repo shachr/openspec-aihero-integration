@@ -7,7 +7,7 @@ Ensures all AI Hero working outputs during an active change are confined to `ope
 ## ADDED Requirements
 
 ### Requirement: Layout audit rejects leaked or clashing outputs
-`openspec-aihero check-layout --repo <dir> --change <id>` SHALL exit non-zero when `.scratch/` exists, when `grilling-context.md` or `glossary-delta.md` exist at repo root, when `specs/spec.md` exists, or when any ADR in `adrs/` has a numeric prefix.
+`openspec-aihero check-layout --repo <dir> --change <id>` SHALL exit non-zero when `.scratch/` exists, when `grilling-context.md` or `glossary-delta.md` exist at repo root, when `specs/design.md` exists, when a stray `spec.md` exists at the change root, or when any ADR in `adrs/` has a numeric prefix.
 
 #### Scenario: Numbered ADR or scratch directory fails layout audit
 - **WHEN** `openspec/changes/<id>/adrs/0001-bad.md` or `.scratch/` exists

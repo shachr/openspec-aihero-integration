@@ -8,7 +8,7 @@ AI Hero defaults can write specs and issues under `.scratch/`. Active change art
 
 Layout is config-first. `docs/agents/issue-tracker.md` and schema instructions tell agents where to write. The PreToolUse hook was removed because neither Claude Code nor Cursor sets `OPENSPEC_CHANGE_ID`.
 
-`check-layout` remains a repository audit. It fails on a root `.scratch/`, leaked root grilling or glossary files, `specs/spec.md`, numbered ADRs in the change folder, and tickets outside `tickets/`.
+`check-layout` remains a repository audit. It fails on a root `.scratch/`, leaked root grilling or glossary files, `specs/design.md`, a stray `spec.md` at the change root, numbered ADRs in the change folder, and tickets outside `tickets/`.
 
 The preset runs check-layout as an auto `change.apply.before` action before implementation. The review gate and the archive preflight also run it.
 

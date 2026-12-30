@@ -17,8 +17,11 @@ export function auditChangeLayout(repoDir, changeId) {
       errors.push("Forbidden root artifact " + leaked + "; must live under openspec/changes/" + changeId + "/" + leaked);
     }
   }
-  if (fs.existsSync(path.join(changeDir, "specs", "spec.md"))) {
-    errors.push("Path clash: openspec/changes/" + changeId + "/specs/spec.md exists; AI Hero spec must be at openspec/changes/" + changeId + "/spec.md");
+  if (fs.existsSync(path.join(changeDir, "specs", "design.md"))) {
+    errors.push("Path clash: openspec/changes/" + changeId + "/specs/design.md exists; AI Hero spec must be at openspec/changes/" + changeId + "/design.md");
+  }
+  if (fs.existsSync(path.join(changeDir, "spec.md"))) {
+    errors.push("Stray spec.md: openspec/changes/" + changeId + "/spec.md exists; AI Hero spec must be at openspec/changes/" + changeId + "/design.md");
   }
   auditTicketLocations(changeDir, changeId, errors);
   const adrsDir = path.join(changeDir, "adrs");

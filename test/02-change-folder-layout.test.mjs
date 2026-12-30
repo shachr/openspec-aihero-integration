@@ -24,7 +24,7 @@ function runCli(args, input = undefined) {
   }
 }
 
-test("check-layout passes on clean change folder and rejects .scratch/, specs/spec.md clash, and numbered ADRs", () => {
+test("check-layout passes on clean change folder and rejects .scratch/, specs/design.md clash, stray spec.md, and numbered ADRs", () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-02-"));
   try {
     execFileSync(OPENSPEC_BIN, ["init", "--tools", "none", "--force"], { cwd: tmp, stdio: "pipe" });
@@ -34,7 +34,7 @@ test("check-layout passes on clean change folder and rejects .scratch/, specs/sp
     fs.writeFileSync(path.join(cDir, "adrs", "use-postgres.md"), "# ADR\n");
     fs.writeFileSync(path.join(cDir, "grilling-context.md"), "# Grilling\n");
     fs.writeFileSync(path.join(cDir, "glossary-delta.md"), "### Term\nDef\n");
-    fs.writeFileSync(path.join(cDir, "spec.md"), "# Spec\n");
+    fs.writeFileSync(path.join(cDir, "design.md"), "# Spec\n");
 
     assert.equal(runCli(["check-layout", "--repo", tmp, "--change", "feat-x"]).status, 0);
 
@@ -43,9 +43,15 @@ test("check-layout passes on clean change folder and rejects .scratch/, specs/sp
     fs.unlinkSync(path.join(cDir, "adrs", "0001-numbered.md"));
 
     fs.mkdirSync(path.join(cDir, "specs"), { recursive: true });
-    fs.writeFileSync(path.join(cDir, "specs", "spec.md"), "# Clash\n");
+    fs.writeFileSync(path.join(cDir, "specs", "design.md"), "# Clash\n");
     assert.equal(runCli(["check-layout", "--repo", tmp, "--change", "feat-x"]).status, 1);
-    fs.unlinkSync(path.join(cDir, "specs", "spec.md"));
+    fs.unlinkSync(path.join(cDir, "specs", "design.md"));
+
+    fs.writeFileSync(path.join(cDir, "spec.md"), "# Stray\n");
+    const stray = runCli(["check-layout", "--repo", tmp, "--change", "feat-x"]);
+    assert.equal(stray.status, 1);
+    assert.match(stray.stdout + stray.stderr, /Stray spec\.md/);
+    fs.unlinkSync(path.join(cDir, "spec.md"));
 
     fs.mkdirSync(path.join(tmp, ".scratch"), { recursive: true });
     assert.equal(runCli(["check-layout", "--repo", tmp, "--change", "feat-x"]).status, 1);
