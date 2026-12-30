@@ -4,7 +4,7 @@ Integrates **OpenSpec (2.5.0+)** with **AI Hero** (Matt Pocock's engineering ski
 
 1. **One global CLI (`openspec-aihero`)** installed once per machine from GitHub (free, no npm publishing).
 2. **One OpenSpec preset collection** (`presets/aihero.yaml`, `presets/bugfix.yaml`, `presets/docs-only.yaml`, plus `schemas/`) linked by commit SHA in each target repo's `openspec/config.yaml`.
-3. **Reusable preset configuration** — schemas and skill files stay in the integration package; setup writes only the preset link, agent guidance, and hook configuration into a target repository. Upstream AI Hero skills and OpenSpec-managed `openspec-*` skills and commands remain unmodified; workflow overrides live inside schema and preset `instruction` fields.
+3. **Reusable preset configuration** — schemas and skill files stay in the integration package; setup writes only the preset link and agent guidance into a target repository. Upstream AI Hero skills and OpenSpec-managed `openspec-*` skills and commands remain unmodified; workflow overrides live inside schema and preset `instruction` fields.
 
 ## 1. Install, Update, and Uninstall the Global CLI
 
@@ -62,14 +62,14 @@ openspec-aihero setup --target . --sha <full-40-char-commit-sha>
 openspec-aihero setup --target . --path /path/to/openspec-aihero-integration
 ```
 
-### Setup hooks, agent guidance, and diagnostics
+### Setup, agent guidance, and diagnostics
 
-`openspec-aihero setup` merges `check-layout --hook` into Claude Code's `.claude/settings.json` (PreToolUse) and Cursor's `.cursor/hooks.json` (preToolUse). Existing settings and hooks are preserved, and rerunning setup does not duplicate hooks. Use `--no-hooks` to skip this step.
+`openspec-aihero setup` does not install a PreToolUse hook. `openspec-aihero check-layout --repo . --change <id>` is a repository audit: it fails on a root `.scratch/`, leaked root `grilling-context.md` or `glossary-delta.md`, `openspec/changes/<id>/specs/spec.md`, numbered ADRs in the change folder, or tickets outside `openspec/changes/<id>/tickets/`. The preset runs it as an auto `change.apply.before` action, and the review gate and `openspec-aihero archive` preflight run it too.
 
-Setup also adds or updates a pointer to `docs/agents/issue-tracker.md` in the existing `AGENTS.md` and/or `CLAUDE.md`, creating `AGENTS.md` only if neither exists.
+Setup also adds or updates a pointer to `docs/agents/issue-tracker.md` in both `AGENTS.md` and `CLAUDE.md`, creating either file when it is missing. A `CLAUDE.md` that imports `@AGENTS.md` is left as written. Setup prints doctor failures and warnings with their `Fix:` commands and exits non-zero when doctor fails.
 
 - `openspec-aihero doctor --global` runs machine checks only.
-- In a repository, `openspec-aihero doctor` warns if OpenSpec's verify workflow is missing for Claude Code or Cursor. To enable it:
+- In a repository, `openspec-aihero doctor` fails if `propose`, `apply`, `update`, `archive`, or `verify` is missing for Claude Code or Cursor, and warns if `explore` or `sync` is missing. `doctor --global` checks the machine-global locations. To enable the workflows:
 
 ```bash
 openspec config set workflows '["propose","explore","apply","update","sync","archive","verify"]'

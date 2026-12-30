@@ -12,6 +12,10 @@ AI Hero's `/implement-spec` runs an internal `code-review` (step 7). OpenSpec ve
 
 - Make the review gate use git for ticket comparisons, including optional `--base`, and document the setup, doctor, splitting, and terminal archive commands in the complete README.
 
+- Keep `check-layout` in the review gate, including the ticket-location audit, and update the README to describe the config-first layout approach without the PreToolUse hook.
+
+- Keep bugfix and docs-only simple: they keep `tasks.md`, and bugfix uses no AI Hero main flow. The review gate checks their `tasks.md` and does not apply ticket rules.
+
 ## Capabilities
 
 ### New Capabilities

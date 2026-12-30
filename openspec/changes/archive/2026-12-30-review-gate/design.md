@@ -1,0 +1,20 @@
+# Design: review-gate
+
+## Context
+
+AI Hero's implement-spec runs an internal code review. The integration needs OpenSpec verify to remain the authority before adversarial review. Golden-path bugfix and docs-only changes keep a simple tasks.md and do not use the AI Hero ticket flow.
+
+## Decision
+
+`openspec-aihero review-gate` is the auto `change.apply.completed` action. It runs strict validation, checks completion, runs the layout audit, and for aihero changes checks grilling and spec contracts. AI Hero internal review is reported as non-binding.
+
+For bugfix and docs-only, completion comes from tasks.md. Ticket completion, ticket status consistency, and ticket update rules are not applied. Strict validation and layout still apply.
+
+## Alternatives rejected
+
+- Trusting AI Hero's internal code review as the gate: it is not OpenSpec verify and can pass while specs or tickets are incomplete.
+- Applying ticket rules to bugfix and docs-only: those schemas track tasks.md, not tickets/*.md.
+
+## Consequences
+
+Adversarial review is allowed only when the review gate passes. Golden-path changes are gated on their own checklist without ticket rules.

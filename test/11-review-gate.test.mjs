@@ -160,3 +160,127 @@ test("review-gate blocks ticket Status/checkbox mismatches and ticket-update-rul
     fs.rmSync(sandbox, { recursive: true, force: true });
   }
 });
+
+test("review gate blocks tickets stored outside openspec/changes/<id>/tickets/", () => {
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-11-layout-"));
+  const home = path.join(sandbox, "home");
+  const target = path.join(sandbox, "target");
+  fs.mkdirSync(home, { recursive: true });
+  installOpenSpecWorkflows(home);
+  fs.mkdirSync(target, { recursive: true });
+  const env = { ...process.env, HOME: home, XDG_DATA_HOME: path.join(sandbox, "xdg") };
+  try {
+    git(target, "init", "-q");
+    execFileSync(OPENSPEC_BIN, ["init", "--tools", "none", "--force"], { cwd: target, stdio: "pipe" });
+    execFileSync(process.execPath, [CLI_BIN, "install"], { env, stdio: "pipe" });
+    execFileSync(process.execPath, [CLI_BIN, "setup", "--target", target, "--path", REPO_ROOT, "--openspec-bin", OPENSPEC_BIN], { env, stdio: "pipe" });
+    const lc = execFileSync(OPENSPEC_BIN, ["lifecycle", "actions", "--at", "change.apply.before"], { cwd: target, encoding: "utf8" });
+    assert.match(lc, /apply-preflight/);
+    execFileSync(OPENSPEC_BIN, ["new", "change", "gate-layout"], { cwd: target, stdio: "pipe" });
+    const cDir = path.join(target, "openspec", "changes", "gate-layout");
+    fs.mkdirSync(path.join(cDir, "issues"), { recursive: true });
+    fs.writeFileSync(path.join(cDir, "issues", "01-first.md"), "# 01: First\n");
+    const out = runCli(["review-gate", "--repo", target, "--change", "gate-layout", "--openspec-bin", OPENSPEC_BIN, "--json"]);
+    assert.equal(out.status, 1, out.stdout + out.stderr);
+    assert.match(out.stdout + out.stderr, /Tickets outside tickets/);
+  } finally {
+    fs.rmSync(sandbox, { recursive: true, force: true });
+  }
+});
+
+function goldenFixture(schema) {
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-11-" + schema + "-"));
+  const home = path.join(sandbox, "home");
+  const target = path.join(sandbox, "target");
+  fs.mkdirSync(home, { recursive: true });
+  installOpenSpecWorkflows(home);
+  fs.mkdirSync(target, { recursive: true });
+  const env = { ...process.env, HOME: home, XDG_DATA_HOME: path.join(sandbox, "xdg"), OPENSPEC_TELEMETRY: "0" };
+  git(target, "init", "-q");
+  execFileSync(OPENSPEC_BIN, ["init", "--tools", "none", "--force"], { cwd: target, stdio: "pipe" });
+  execFileSync(process.execPath, [CLI_BIN, "install"], { env, stdio: "pipe" });
+  execFileSync(process.execPath, [CLI_BIN, "setup", "--target", target, "--path", REPO_ROOT, "--openspec-bin", OPENSPEC_BIN], { env, stdio: "pipe" });
+  const id = schema === "bugfix" ? "fix-login" : "docs-readme";
+  execFileSync(OPENSPEC_BIN, ["new", "change", id], { cwd: target, stdio: "pipe" });
+  const dir = path.join(target, "openspec", "changes", id);
+  const meta = schema === "docs-only" ? "preset: docs-only\nskip_specs: true\n" : "preset: bugfix\n";
+  fs.writeFileSync(path.join(dir, ".openspec.yaml"), meta);
+  fs.writeFileSync(path.join(dir, "proposal.md"), "# Proposal\n\n## Why\nThis change fixes a documented problem with enough detail for validation.\n\n## What Changes\n\n- Correct the existing behavior.\n\n## Capabilities\n\n### New Capabilities\n\n### Modified Capabilities\n\n- existing: corrected behavior.\n");
+  if (schema === "bugfix") {
+    fs.mkdirSync(path.join(dir, "specs", "existing"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "specs", "existing", "spec.md"), "# Spec Delta\n\n## Purpose\nCorrected login behavior.\n\n## ADDED Requirements\n\n### Requirement: Login\nThe system SHALL reject an invalid password.\n\n#### Scenario: Bad password\n- **WHEN** a user submits a bad password\n- **THEN** login fails\n");
+  }
+  return { sandbox, target, dir, id, env };
+}
+
+for (const schema of ["bugfix", "docs-only"]) {
+  test("review gate on " + schema + " uses tasks.md and does not apply ticket rules", () => {
+    const f = goldenFixture(schema);
+    try {
+      const gate = () => runCli(["review-gate", "--repo", f.target, "--change", f.id, "--openspec-bin", OPENSPEC_BIN, "--json"]);
+      fs.writeFileSync(path.join(f.dir, "tasks.md"), "- [ ] reproduce\n- [x] fix\n");
+      let out = gate();
+      assert.equal(out.status, 1, out.stdout + out.stderr);
+      let body = JSON.parse(out.stdout);
+      assert.equal(body.verdict, "BLOCKED");
+      assert.equal(body.checks.some((c) => c.name === "tasks-complete" && !c.passed), true, out.stdout);
+      assert.equal(body.checks.some((c) => c.name.startsWith("ticket")), false, out.stdout);
+
+      fs.writeFileSync(path.join(f.dir, "tasks.md"), "- [x] reproduce\n- [x] fix\n");
+      out = gate();
+      assert.equal(out.status, 0, out.stdout + out.stderr);
+      body = JSON.parse(out.stdout);
+      assert.equal(body.verdict, "PASSED");
+      assert.equal(body.checks.some((c) => c.name === "tasks-complete" && c.passed), true);
+      assert.equal(body.checks.some((c) => c.name === "ticket-update-rules" || c.name === "tickets-complete"), false);
+
+      fs.mkdirSync(path.join(f.target, ".scratch"));
+      out = gate();
+      assert.equal(out.status, 1);
+      assert.equal(JSON.parse(out.stdout).checks.some((c) => c.name === "change-folder-layout" && !c.passed), true);
+      fs.rmSync(path.join(f.target, ".scratch"), { recursive: true });
+
+      if (schema === "bugfix") fs.writeFileSync(path.join(f.dir, "specs", "existing", "spec.md"), "# Broken delta\n");
+      else fs.writeFileSync(path.join(f.dir, ".openspec.yaml"), "preset: [docs-only\n");
+      out = gate();
+      assert.equal(out.status, 1, out.stdout + out.stderr);
+      assert.equal(JSON.parse(out.stdout).checks.some((c) => c.name === "openspec-validate-strict" && !c.passed), true, out.stdout);
+    } finally {
+      fs.rmSync(f.sandbox, { recursive: true, force: true });
+    }
+  });
+
+  test(schema + " schema flow runs from proposal through tasks, apply tracking, and archive", () => {
+    const f = goldenFixture(schema);
+    try {
+      const os = (...args) => execFileSync(OPENSPEC_BIN, args, { cwd: f.target, env: f.env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+      const status = JSON.parse(os("status", "--change", f.id, "--json"));
+      assert.equal(status.schemaName, schema);
+      const ids = status.artifacts.map((a) => a.id);
+      if (schema === "bugfix") assert.deepEqual(ids, ["proposal", "specs", "tasks"]);
+      else {
+        assert.deepEqual(ids, ["proposal", "tasks"]);
+        assert.equal(fs.existsSync(path.join(f.dir, "specs")), false);
+      }
+      assert.equal(ids.includes("grilling"), false);
+      assert.equal(ids.includes("tickets"), false);
+
+      fs.writeFileSync(path.join(f.dir, "tasks.md"), "- [ ] reproduce\n- [ ] fix\n");
+      const apply = JSON.parse(os("instructions", "apply", "--change", f.id, "--json"));
+      assert.equal(apply.progress.total, 2);
+      assert.equal(apply.progress.complete, 0);
+      assert.doesNotMatch(apply.instruction || "", /implement-spec/);
+
+      fs.writeFileSync(path.join(f.dir, "tasks.md"), "- [x] reproduce\n- [x] fix\n");
+      const done = JSON.parse(os("instructions", "apply", "--change", f.id, "--json"));
+      assert.equal(done.progress.complete, 2);
+
+      os("archive", f.id, "--yes");
+      assert.equal(fs.existsSync(f.dir), false);
+      const archived = fs.readdirSync(path.join(f.target, "openspec", "changes", "archive"));
+      assert.equal(archived.some((n) => n.endsWith(f.id)), true);
+    } finally {
+      fs.rmSync(f.sandbox, { recursive: true, force: true });
+    }
+  });
+}

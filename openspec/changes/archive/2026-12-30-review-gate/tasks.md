@@ -9,3 +9,13 @@
 
 - [x] 2.1 Update review-gate to compare tickets against git HEAD or --base and test both
 - [x] 2.2 Document setup hooks, agent instruction pointers, doctor checks, split cleanup, terminal archiving, and vendored skill updates in README
+
+## 3. Layout Audit in the Review Gate
+
+- [x] 3.1 Keep check-layout, including ticket locations, in the review gate and update the README
+- [x] 3.2 Add a behavioral test that misplaced tickets block the review gate
+
+## 4. Golden-Path Review Gate
+
+- [x] 4.1 Test the review gate on bugfix and docs-only changes
+- [x] 4.2 Test the bugfix and docs-only schema flow through apply tracking and archive

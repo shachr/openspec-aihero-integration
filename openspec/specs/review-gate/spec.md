@@ -23,3 +23,21 @@ For `aihero` changes, `openspec-aihero review-gate` SHALL count acceptance check
 #### Scenario: Status and checkbox mismatch blocks review gate
 - **WHEN** every acceptance box in a ticket is ticked but its status is not `done`
 - **THEN** `openspec-aihero review-gate` exits non-zero with `verdict: "BLOCKED"`
+
+### Requirement: Review gate includes the layout audit
+`openspec-aihero review-gate` SHALL run the layout audit, including tickets stored outside `openspec/changes/<id>/tickets/`, and SHALL fail when that audit fails.
+
+#### Scenario: Tickets outside tickets directory block the review gate
+- **WHEN** a change has ticket files under `issues/`
+- **THEN** `review-gate` exits non-zero and reports the ticket location
+
+### Requirement: Golden-path review gate uses tasks.md
+For bugfix and docs-only changes, `openspec-aihero review-gate` SHALL judge completion from `tasks.md` and SHALL NOT apply ticket completion or ticket update rules. Strict validation and the layout audit SHALL still apply. Bugfix and docs-only SHALL keep `tasks.md`, and bugfix SHALL NOT use grilling, to-spec, to-tickets, or implement-spec.
+
+#### Scenario: Incomplete golden-path tasks block the review gate
+- **WHEN** a bugfix or docs-only change has an unchecked task
+- **THEN** the review gate is blocked
+
+#### Scenario: Complete golden-path tasks pass
+- **WHEN** every task in a bugfix or docs-only `tasks.md` is checked and validation and layout pass
+- **THEN** the review gate passes without ticket checks
