@@ -23,3 +23,10 @@
 
 - [x] 4.1 Scan What Changes, or the whole proposal when absent, for golden-path disqualifiers
 - [x] 4.2 Add behavioral tests for each disqualifier, fallback scanning, and legitimate proposals
+
+## 5. Agentic Classification
+
+- [x] 5.1 Remove keyword and phrase matching and keep only listing, explicit switching, reason recording, and promotion
+- [x] 5.2 Store match criteria and disqualifiers in golden-path schema descriptions
+- [x] 5.3 Update proposal, preset, and artifact instructions to agentic wording
+- [x] 5.4 Update README and replace tests with mechanical coverage

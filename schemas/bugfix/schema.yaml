@@ -1,6 +1,6 @@
 name: bugfix
 version: 1
-description: "Golden-path schema for isolated, reproducible bug fixes to existing behavior (match when: fixing a defect/regression in existing code with a clear repro, no new capabilities, and no new API, event, or DB schema contracts). Skips grilling and /to-spec."
+description: "Golden-path schema for isolated, reproducible bug fixes to existing behavior. Skips grilling and /to-spec. Match when: fixing a defect or regression in existing code with a clear reproduction. Disqualifiers: the change adds a new capability, a new API or endpoint, an event, or a DB migration or schema change, or needs non-trivial design decisions (alternatives, architecture)."
 artifacts:
   - id: proposal
     generates: proposal.md
@@ -17,8 +17,7 @@ artifacts:
     instruction: |
       Write a focused delta spec under `specs/<capability>/spec.md` capturing the regression scenario.
 
-      Disqualifiers: stop if the change adds a new capability, a new API, event, or DB migration, or needs non-trivial design decisions (alternatives, architecture). When you hit one, stop and run `openspec-aihero classify-schema --promote <id>` to switch the change back to `aihero`, then resume at grilling.
-      Before writing, run classify-schema --check-fit; if it fails, stop and run --promote.
+      Before writing or updating this artifact, re-read the proposal and any delta specs and judge them against these disqualifiers: a new capability, a new API or endpoint, an event, a DB migration or schema change, or non-trivial design decisions (alternatives, architecture). State a one-line verdict with a reason. If any disqualifier applies, stop and run openspec-aihero classify-schema --promote <id> --reason "<reason>", then resume at grilling.
     requires:
       - proposal
   - id: tasks
@@ -28,8 +27,7 @@ artifacts:
     instruction: |
       Create a concise `tasks.md` checklist: reproduce with a failing test, apply the fix, and verify tests pass.
 
-      Disqualifiers: stop if the change adds a new capability, a new API, event, or DB migration, or needs non-trivial design decisions (alternatives, architecture). When you hit one, stop and run `openspec-aihero classify-schema --promote <id>` to switch the change back to `aihero`, then resume at grilling.
-      Before writing, run classify-schema --check-fit; if it fails, stop and run --promote.
+      Before writing or updating this artifact, re-read the proposal and any delta specs and judge them against these disqualifiers: a new capability, a new API or endpoint, an event, a DB migration or schema change, or non-trivial design decisions (alternatives, architecture). State a one-line verdict with a reason. If any disqualifier applies, stop and run openspec-aihero classify-schema --promote <id> --reason "<reason>", then resume at grilling.
     requires:
       - specs
 apply:

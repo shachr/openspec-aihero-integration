@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { parse } from "yaml";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -21,7 +22,7 @@ function installOpenSpecWorkflows(home) {
   }
 }
 
-test("classify-schema switches preset in .openspec.yaml on single match and OpenSpec resolves the switched schema", () => {
+test("classify-schema --schema switches preset and OpenSpec resolves the switched schema", () => {
   const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-06-"));
   const home = path.join(sandbox, "home");
   const xdg = path.join(sandbox, "xdg");
@@ -40,7 +41,7 @@ test("classify-schema switches preset in .openspec.yaml on single match and Open
     // Docs-only -> switches to preset: docs-only (proposal -> tasks)
     execFileSync(OPENSPEC_BIN, ["new", "change", "edit-readme"], { cwd: target, stdio: "pipe" });
     fs.writeFileSync(path.join(target, "openspec", "changes", "edit-readme", "proposal.md"), "# Proposal\nUpdate README documentation and fix a typo.\n");
-    const docsOut = JSON.parse(execFileSync(process.execPath, [CLI_BIN, "classify-schema", "--repo", target, "--change", "edit-readme", "--json"], { encoding: "utf8" }));
+    const docsOut = JSON.parse(execFileSync(process.execPath, [CLI_BIN, "classify-schema", "--repo", target, "--change", "edit-readme", "--json", "--schema", "docs-only"], { encoding: "utf8" }));
     assert.equal(docsOut.switched, true);
     assert.equal(docsOut.targetSchema, "docs-only");
     const docsStatus = JSON.parse(execFileSync(OPENSPEC_BIN, ["status", "--change", "edit-readme", "--json"], { cwd: target, encoding: "utf8" }));
@@ -50,7 +51,7 @@ test("classify-schema switches preset in .openspec.yaml on single match and Open
     // Bugfix -> switches to preset: bugfix (proposal -> specs -> tasks)
     execFileSync(OPENSPEC_BIN, ["new", "change", "fix-parser"], { cwd: target, stdio: "pipe" });
     fs.writeFileSync(path.join(target, "openspec", "changes", "fix-parser", "proposal.md"), "# Proposal\nFix a regression bug where parser crashes on empty input.\n");
-    const bugOut = JSON.parse(execFileSync(process.execPath, [CLI_BIN, "classify-schema", "--repo", target, "--change", "fix-parser", "--json"], { encoding: "utf8" }));
+    const bugOut = JSON.parse(execFileSync(process.execPath, [CLI_BIN, "classify-schema", "--repo", target, "--change", "fix-parser", "--json", "--schema", "bugfix"], { encoding: "utf8" }));
     assert.equal(bugOut.switched, true);
     assert.equal(bugOut.targetSchema, "bugfix");
     const bugStatus = JSON.parse(execFileSync(OPENSPEC_BIN, ["status", "--change", "fix-parser", "--json"], { cwd: target, encoding: "utf8" }));
@@ -61,7 +62,9 @@ test("classify-schema switches preset in .openspec.yaml on single match and Open
     fs.writeFileSync(path.join(target, "openspec", "changes", "new-billing", "proposal.md"), "# Proposal\nAdd new billing API endpoint and DB migration.\n");
     const featOut = JSON.parse(execFileSync(process.execPath, [CLI_BIN, "classify-schema", "--repo", target, "--change", "new-billing", "--json"], { encoding: "utf8" }));
     assert.equal(featOut.switched, false);
-    assert.equal(featOut.targetSchema, "aihero");
+    assert.deepEqual(featOut.schemas.map((s) => s.name).sort(), ["bugfix", "docs-only"]);
+    const featMeta = fs.readFileSync(path.join(target, "openspec", "changes", "new-billing", ".openspec.yaml"), "utf8");
+    assert.doesNotMatch(featMeta, /^(?:preset|schema): (?:bugfix|docs-only)$/m);
   } finally {
     fs.rmSync(sandbox, { recursive: true, force: true });
   }
@@ -123,37 +126,7 @@ test("classify-schema --promote refuses after apply has started", () => {
   }
 });
 
-test("classify-schema --check-fit blocks strong golden-path mismatches and skips aihero", () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-06-fit-"));
-  try {
-    const dir = path.join(tmp, "openspec", "changes", "fix-login");
-    fs.mkdirSync(path.join(dir, "specs", "auth"), { recursive: true });
-    fs.writeFileSync(path.join(dir, ".openspec.yaml"), "preset: bugfix\n");
-    fs.writeFileSync(path.join(dir, "proposal.md"), "# Proposal\n\n### New Capabilities\n\n- none\n\n### Modified Capabilities\n\n- auth\n");
-    fs.writeFileSync(path.join(dir, "specs", "auth", "spec.md"), "## MODIFIED Requirements\n\n### Requirement: Login\nThe system SHALL reject bad passwords.\n");
-    assert.equal(runCli(["classify-schema", "--check-fit", "--change", "fix-login", "--repo", tmp]).status, 0);
-
-    fs.writeFileSync(path.join(dir, "proposal.md"), "# Proposal\n\n### New Capabilities\n\n- billing: invoices\n");
-    let res = runCli(["classify-schema", "--check-fit", "--change", "fix-login", "--repo", tmp]);
-    assert.equal(res.status, 1);
-    assert.match(res.stderr, /--promote fix-login/);
-
-    fs.writeFileSync(path.join(dir, "proposal.md"), "# Proposal\n\n### New Capabilities\n\n- none\n");
-    fs.writeFileSync(path.join(dir, "specs", "auth", "spec.md"), "## ADDED Requirements\n\n### Requirement: Export\nThe system SHALL add a new endpoint for export and a database migration.\n");
-    res = runCli(["classify-schema", "--check-fit", "--change", "fix-login", "--repo", tmp]);
-    assert.equal(res.status, 1);
-    assert.match(res.stderr, /migration/);
-
-    fs.writeFileSync(path.join(dir, ".openspec.yaml"), "preset: aihero\n");
-    res = runCli(["classify-schema", "--check-fit", "--change", "fix-login", "--repo", tmp, "--json"]);
-    assert.equal(res.status, 0);
-    assert.equal(JSON.parse(res.stdout).skipped, true);
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
-  }
-});
-
-test("golden-path presets run layout and fit checks before apply", (t) => {
+test("golden-path presets run layout checks and request an agent verdict before apply", (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-06-preflight-"));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   const home = path.join(tmp, "home");
@@ -172,17 +145,117 @@ test("golden-path presets run layout and fit checks before apply", (t) => {
     assert.ok(before, schema + " missing preflight: " + JSON.stringify(apply.lifecycle));
     assert.equal(before.mode, "auto");
     assert.match(before.instructions, /check-layout/);
-    assert.match(before.instructions, /classify-schema --check-fit/);
+    assert.doesNotMatch(before.instructions, /--check-fit/);
+    checkFitInstruction(before.instructions, schema);
     assert.match(before.instructions, /stop and run openspec-aihero classify-schema --promote/);
   }
-  const bugfix = fs.readFileSync(path.join(REPO_ROOT, "schemas", "bugfix", "schema.yaml"), "utf8");
-  assert.equal(bugfix.split("run classify-schema --check-fit; if it fails, stop and run --promote").length - 1, 2);
-  assert.equal(bugfix.split("needs non-trivial design decisions (alternatives, architecture)").length - 1, 2);
-  const docs = fs.readFileSync(path.join(REPO_ROOT, "schemas", "docs-only", "schema.yaml"), "utf8");
-  assert.equal(docs.split("run classify-schema --check-fit; if it fails, stop and run --promote").length - 1, 1);
   const aihero = fs.readFileSync(path.join(REPO_ROOT, "schemas", "aihero", "schema.yaml"), "utf8");
   assert.match(aihero, /x-promoted-from/);
   assert.match(aihero, /must be revisited after grilling/);
+});
+
+function checkFitInstruction(text, schema) {
+  assert.match(text, /re-read the proposal and any delta specs/i);
+  for (const phrase of ["a new capability", "a new API or endpoint", "an event", "a DB migration or schema change", "non-trivial design decisions"]) {
+    assert.ok(text.includes(phrase), "missing disqualifier: " + phrase);
+  }
+  if (schema === "docs-only") assert.match(text, /any runtime code change/);
+  assert.match(text, /one-line verdict with a reason/);
+  assert.match(text, /If any disqualifier applies, stop and run openspec-aihero classify-schema --promote/);
+}
+
+function fixture(t) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-06-mechanics-"));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const dir = path.join(tmp, "openspec", "changes", "sample");
+  fs.mkdirSync(dir, { recursive: true });
+  const meta = path.join(dir, ".openspec.yaml");
+  fs.writeFileSync(meta, "preset: aihero" + String.fromCharCode(10) + "created: 2026-12-30" + String.fromCharCode(10));
+  fs.writeFileSync(path.join(dir, "proposal.md"), "# Proposal");
+  return { tmp, dir, meta, read: () => fs.readFileSync(meta, "utf8"),
+    run: (...args) => runCli(["classify-schema", "--repo", tmp, ...args]) };
+}
+
+test("classify-schema lists golden-path criteria from bundled and project schema descriptions", (t) => {
+  const f = fixture(t);
+  const before = f.read();
+  const listed = f.run("--json");
+  assert.equal(listed.status, 0, listed.stdout + listed.stderr);
+  const schemas = JSON.parse(listed.stdout).schemas;
+  assert.deepEqual(schemas.map((x) => x.name).sort(), ["bugfix", "docs-only"]);
+  for (const item of schemas) {
+    assert.ok(item.matchWhen.length > 0);
+    assert.ok(item.disqualifiers.length > 0);
+  }
+
+  const custom = path.join(f.tmp, "openspec", "schemas", "small-refactor");
+  fs.mkdirSync(custom, { recursive: true });
+  fs.writeFileSync(path.join(custom, "schema.yaml"), 'name: small-refactor' + String.fromCharCode(10) +
+    'description: "Golden-path schema. Match when: an internal rename. Disqualifiers: public behavior changes."' + String.fromCharCode(10));
+  const out = f.run();
+  assert.equal(out.status, 0, out.stdout + out.stderr);
+  assert.match(out.stdout, /small-refactor/);
+  assert.match(out.stdout, /Match when: an internal rename/);
+  assert.match(out.stdout, /Disqualifiers: public behavior changes/);
+  assert.equal(f.read(), before);
+
+  const promoted = f.run("--schema", "small-refactor", "--change", "sample");
+  assert.equal(promoted.status, 0, promoted.stdout + promoted.stderr);
+  assert.equal(f.run("--promote", "sample").status, 0);
+});
+
+test("classify-schema records the reason for switching and promoting", (t) => {
+  const f = fixture(t);
+  const reason = 'Only docs change: "README" # no behavior';
+  let res = f.run("--change", "sample", "--schema", "docs-only", "--reason", reason, "--json");
+  assert.equal(res.status, 0, res.stdout + res.stderr);
+  let meta = parse(f.read());
+  assert.equal(meta.preset, "docs-only");
+  assert.equal(meta.skip_specs, true);
+  assert.equal(meta["x-classification-reason"], reason);
+
+  res = f.run("--promote", "sample", "--reason", "Now also changes stored data");
+  assert.equal(res.status, 0, res.stdout + res.stderr);
+  meta = parse(f.read());
+  assert.equal(meta.preset, "aihero");
+  assert.equal(meta["x-promoted-from"], "docs-only");
+  assert.equal(meta["x-classification-reason"], "Now also changes stored data");
+  assert.equal(f.read().split("x-classification-reason:").length - 1, 1);
+});
+
+test("classify-schema rejects invalid switches and removed matching options", (t) => {
+  const f = fixture(t);
+  const before = f.read();
+  const unknown = f.run("--change", "sample", "--schema", "unknown", "--json");
+  assert.equal(unknown.status, 1);
+  assert.match(JSON.parse(unknown.stdout).error, /Unknown schema/);
+  assert.equal(f.run("--change", "sample", "--schema", "bugfix", "--reason", " ").status, 1);
+  assert.equal(f.run("--change", "sample", "--reason", "no schema").status, 1);
+  assert.equal(f.run("--check-fit", "--change", "sample").status, 2);
+  assert.equal(f.run("--change", "sample", "--switch", "bugfix").status, 2);
+  assert.equal(f.read(), before);
+
+  fs.writeFileSync(f.meta, "preset: bugfix" + String.fromCharCode(10));
+  fs.mkdirSync(path.join(f.dir, "tickets"));
+  fs.writeFileSync(path.join(f.dir, "tickets", "01.md"), "- [x] Implemented");
+  const refused = f.run("--promote", "sample", "--reason", "Needs design");
+  assert.equal(refused.status, 1);
+  assert.equal(f.read(), "preset: bugfix" + String.fromCharCode(10));
+});
+
+test("schema instructions and README describe agentic classification", () => {
+  for (const [schema, artifacts] of Object.entries({ bugfix: ["specs", "tasks"], "docs-only": ["tasks"] })) {
+    const doc = parse(fs.readFileSync(path.join(REPO_ROOT, "schemas", schema, "schema.yaml"), "utf8"));
+    for (const id of artifacts) checkFitInstruction(doc.artifacts.find((a) => a.id === id).instruction, schema);
+  }
+  const aihero = parse(fs.readFileSync(path.join(REPO_ROOT, "schemas", "aihero", "schema.yaml"), "utf8"));
+  const proposal = aihero.artifacts.find((a) => a.id === "proposal").instruction;
+  assert.match(proposal, /Judge this proposal against each golden-path schema's match criteria and disqualifiers/);
+  assert.match(proposal, /state a one-line reason/);
+  assert.match(proposal, /classify-schema --repo . --change <id> --schema <name> --reason/);
+  assert.match(proposal, /When in doubt, stay on/);
+  const readme = fs.readFileSync(path.join(REPO_ROOT, "README.md"), "utf8");
+  assert.match(readme, /judgment quality is covered by future agentic evals/);
 });
 
 test("promote records the promotion and says golden-path delta specs must be revisited", (t) => {
@@ -198,95 +271,3 @@ test("promote records the promotion and says golden-path delta specs must be rev
   assert.match(fs.readFileSync(path.join(dir, ".openspec.yaml"), "utf8"), /^x-promoted-from: bugfix$/m);
 });
 
-function proposalFitFixture(t) {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-06-proposal-fit-"));
-  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-  const dir = path.join(tmp, "openspec", "changes", "sample");
-  fs.mkdirSync(dir, { recursive: true });
-  return (preset, proposal) => {
-    fs.writeFileSync(path.join(dir, ".openspec.yaml"), "preset: " + preset + "\n");
-    fs.writeFileSync(path.join(dir, "proposal.md"), proposal);
-    const out = runCli(["classify-schema", "--check-fit", "--change", "sample", "--repo", tmp, "--json"]);
-    return { status: out.status, body: JSON.parse(out.stdout) };
-  };
-}
-
-const fitProposal = (what, extra = "") =>
-  "# Proposal: sample\n\n## Why\n\nUsers need this update to the todo app.\n\n## What Changes\n\n- " + what +
-  "\n\n## Capabilities\n\n### New Capabilities\n\n- none\n\n### Modified Capabilities\n\n- todos\n\n## Impact\n\n" + extra + "\n";
-
-test("fit check rejects a docs-only proposal that adds a new API endpoint", (t) => {
-  const check = proposalFitFixture(t);
-  const res = check("docs-only", fitProposal("Add a new API endpoint"));
-  assert.equal(res.status, 1);
-  assert.match(res.body.message, /--promote sample/);
-  assert.ok(res.body.signals.some((s) => /What Changes mentions a new API or endpoint/.test(s)));
-});
-
-test("fit check detects every disqualifier in What Changes", (t) => {
-  const check = proposalFitFixture(t);
-  const cases = [
-    ["Introduce a new capability for saved views", /new capability/],
-    ["Add an authenticated REST API", /new API or endpoint/],
-    ["Create endpoints for todos", /new API or endpoint/],
-    ["Publish a todo-completed event", /an event/],
-    ["Add new events for todo changes", /an event/],
-    ["Run a DB migration", /DB migration or schema change/],
-    ["Change the database schema", /DB migration or schema change/],
-    ["Add a database column for tags", /DB migration or schema change/],
-    ["Needs non-trivial design decisions", /non-trivial design decisions/],
-    ["Evaluate alternatives for storing todos", /non-trivial design decisions/],
-    ["Change the architecture of the todo app", /non-trivial design decisions/],
-  ];
-  for (const preset of ["bugfix", "docs-only"]) {
-    for (const [text, expected] of cases) {
-      const res = check(preset, fitProposal(text));
-      assert.equal(res.status, 1, preset + ": " + text + " => " + JSON.stringify(res.body));
-      assert.ok(res.body.signals.some((s) => expected.test(s)), preset + ": " + text + " => " + JSON.stringify(res.body));
-    }
-  }
-  for (const text of ["Update runtime code for todo sorting", "Fix the implementation", "Modify src/todos.js", "Include a runtime code change"]) {
-    const docs = check("docs-only", fitProposal(text));
-    assert.equal(docs.status, 1, text + " => " + JSON.stringify(docs.body));
-    assert.ok(docs.body.signals.some((s) => /runtime code change/.test(s)), text);
-    assert.equal(check("bugfix", fitProposal(text)).status, 0, "bugfix may change runtime code: " + text);
-  }
-});
-
-test("fit check passes legitimate docs-only and bugfix proposals", (t) => {
-  const check = proposalFitFixture(t);
-  const cases = [
-    ["docs-only", "Update README documentation for the todo app."],
-    ["docs-only", "Add a README with the test command."],
-    ["docs-only", "Document the existing todo API and its endpoints."],
-    ["docs-only", "Describe the existing architecture of the todo app."],
-    ["docs-only", "Update the code examples in the todo guide."],
-    ["docs-only", "Update database documentation for todos."],
-    ["docs-only", "Clarify the README with no runtime code changes."],
-    ["bugfix", "Trim the search text and ignore whitespace-only searches for todos."],
-    ["bugfix", "Fix the todo filter to prevent duplicate items and eventually show every todo."],
-    ["bugfix", "Fix duplicate todo entries without a database migration."],
-    ["bugfix", "Correct the response of the existing todo API endpoint."],
-  ];
-  for (const [preset, text] of cases) {
-    const res = check(preset, fitProposal(text, "README.md"));
-    assert.equal(res.status, 0, preset + ": " + text + " => " + JSON.stringify(res.body));
-  }
-  const negated = check("docs-only", fitProposal("Update the todo guide.\n- No new API endpoint.\n- No DB migration.\n- Runtime code remains unchanged."));
-  assert.equal(negated.status, 0, JSON.stringify(negated.body));
-  const mixed = check("docs-only", fitProposal("No DB migration and add a new API endpoint"));
-  assert.equal(mixed.status, 1, JSON.stringify(mixed.body));
-});
-
-test("fit check limits the proposal scan to What Changes and otherwise scans the whole proposal", (t) => {
-  const check = proposalFitFixture(t);
-  const limited = check("bugfix", "# Proposal\n\n## Why\nThe previous database migration caused a bug.\n\n## What Changes\n\n### Details\n\n- Fix the todo date display.\n\n## Impact\n\n- Mentions a schema change in context.\n");
-  assert.equal(limited.status, 0, JSON.stringify(limited.body));
-
-  const fallbackBad = check("docs-only", "# Proposal\n\n## Why\nAdd a new API endpoint for todos.\n\n## Capabilities\n\n### New Capabilities\n");
-  assert.equal(fallbackBad.status, 1);
-  assert.ok(fallbackBad.body.signals.some((s) => /^proposal\.md mentions a new API or endpoint/.test(s)));
-
-  const fallbackGood = check("docs-only", "# Proposal: todo\n\n## Why\nThe todo guide has a typo.\n\n## Capabilities\n\n### New Capabilities\n\n### Modified Capabilities\n");
-  assert.equal(fallbackGood.status, 0, JSON.stringify(fallbackGood.body));
-});

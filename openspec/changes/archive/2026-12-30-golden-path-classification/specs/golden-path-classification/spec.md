@@ -2,16 +2,45 @@
 
 ## Purpose
 
-Classifies proposals against golden-path schema `description` fields and switches `.openspec.yaml` when exactly one matches.
+Gives agents the available golden-path schemas and mechanical commands to record their classification decisions in .openspec.yaml.
 
 ## ADDED Requirements
 
-### Requirement: Classifier switches preset in .openspec.yaml on single golden-path match
-`openspec-aihero classify-schema` SHALL switch `.openspec.yaml` to `docs-only` or `bugfix` when exactly one golden-path schema matches and keep `aihero` otherwise, and OpenSpec SHALL resolve the switched preset cleanly.
+### Requirement: Classifier lists golden-path schemas from their descriptions
+classify-schema SHALL list the available golden-path schemas with their "match when" criteria and disqualifiers, read from the schema description fields. Listing SHALL NOT change any files, and the CLI SHALL NOT classify proposal text by keyword or phrase matching.
 
-#### Scenario: Docs-only proposal switches to docs-only preset
-- **WHEN** a proposal only updates README documentation
-- **THEN** `openspec-aihero classify-schema` switches `.openspec.yaml` to `preset: docs-only` and `openspec status` reports `schemaName: "docs-only"`
+#### Scenario: List available golden-path schemas
+- **WHEN** the user runs openspec-aihero classify-schema
+- **THEN** it lists the golden-path schemas with their match criteria and disqualifiers and leaves changes unchanged
+
+#### Scenario: Project-local golden-path schema
+- **WHEN** a project defines its own golden-path schema with match criteria and disqualifiers in its description
+- **THEN** the listing includes that schema and those criteria
+
+### Requirement: Classifier switches to the schema chosen by the agent
+classify-schema --change <id> --schema <name> SHALL switch .openspec.yaml to the named schema, and OpenSpec SHALL resolve the switched preset cleanly. It SHALL fail without changes for an unknown schema or a missing proposal.
+
+#### Scenario: Agent switches a change
+- **WHEN** the agent runs classify-schema with --schema docs-only or --schema bugfix for a change
+- **THEN** .openspec.yaml records that preset and openspec status reports the same schema name
+
+#### Scenario: Unknown schema
+- **WHEN** the agent requests an unknown schema
+- **THEN** the command exits non-zero and leaves the change unchanged
+
+### Requirement: Classifier records the agent's decision reason
+--reason "<text>" SHALL write the reason to x-classification-reason in .openspec.yaml when switching with --schema or promoting with --promote. An empty reason SHALL be rejected without changing files.
+
+#### Scenario: Record and replace a reason
+- **WHEN** the agent switches a change with a reason and later promotes it with another reason
+- **THEN** x-classification-reason contains the latest reason, correctly quoted for YAML
+
+### Requirement: Agent classifies the proposal
+The aihero proposal instruction SHALL tell the agent to judge the proposal against each golden-path schema's match criteria and disqualifiers, pick the schema, state a one-line reason, and switch via the CLI. When in doubt, the agent SHALL stay on aihero.
+
+#### Scenario: Proposal stage classification instructions
+- **WHEN** the aihero proposal instructions are loaded
+- **THEN** they describe the agent's judgment, the one-line reason, the CLI switch, and staying on aihero when in doubt
 
 ### Requirement: Promote returns a golden-path change to aihero
 `openspec-aihero classify-schema --promote <id>` SHALL switch a bugfix or docs-only change back to `aihero`, keep proposal.md, and drop the golden-path tasks.md. It SHALL refuse without changing files if any task or ticket is ticked.
@@ -31,26 +60,26 @@ The bugfix specs and tasks instructions SHALL list disqualifiers: a new capabili
 - **WHEN** a golden-path specs or tasks step finds a disqualifier
 - **THEN** the instruction tells the agent to stop and run `openspec-aihero classify-schema --promote <id>`
 
-### Requirement: Golden-path fit check blocks strong mismatches
-`openspec-aihero classify-schema --check-fit --change <id>` SHALL exit non-zero with a message to run `--promote` when a bugfix or docs-only change lists a new capability under New Capabilities in proposal.md, or its delta specs mention a migration or a new API or endpoint. It SHALL skip changes that use `aihero`.
-
-#### Scenario: New capability on a bugfix change
-- **WHEN** a bugfix proposal lists a new capability
-- **THEN** the fit check exits non-zero and tells the agent to run `--promote`
-
 ### Requirement: Golden-path presets check fit before apply
-The bugfix and docs-only presets SHALL declare an auto change.apply.before action that runs check-layout and classify-schema --check-fit. When the fit check fails, the instructions SHALL block apply and tell the agent to run classify-schema --promote. The review gate and archive SHALL NOT run the fit check.
+The bugfix and docs-only presets SHALL declare an auto change.apply.before action that runs check-layout and tells the agent to re-read the proposal and delta specs, judge them against the disqualifiers, and state a one-line verdict with a reason. If any disqualifier applies, the agent SHALL stop and run classify-schema --promote <id>.
 
 #### Scenario: Golden-path apply preflight is configured
 - **WHEN** lifecycle actions for change.apply.before are read for a bugfix or docs-only change
-- **THEN** they list the auto golden-path preflight with check-layout and the fit check, and say to stop and run --promote when the fit check fails
+- **THEN** they list the auto golden-path preflight with check-layout, the agent judgment step, and the schema's disqualifiers
 
 ### Requirement: Golden-path artifact instructions require the fit check
-The bugfix specs and tasks artifact instructions and the docs-only tasks artifact instructions SHALL say: run classify-schema --check-fit; if it fails, stop and run --promote. The bugfix disqualifiers SHALL include needing non-trivial design decisions (alternatives, architecture).
+The bugfix specs and tasks artifact instructions and the docs-only tasks artifact instructions SHALL tell the agent to re-read the proposal and delta specs, judge them against the disqualifiers, state a one-line verdict with a reason, and stop and run classify-schema --promote <id> if any disqualifier applies.
 
 #### Scenario: Artifact instructions include the fit check
 - **WHEN** the bugfix specs or tasks instructions, or the docs-only tasks instructions, are loaded
-- **THEN** they include the fit-check instruction, and the bugfix disqualifiers mention non-trivial design decisions
+- **THEN** they include the agentic fit-check instruction
+
+### Requirement: Classification judgment is evaluated separately
+The CLI and its tests SHALL cover classification mechanics only. The README SHALL state that judgment quality is covered by future agentic evals.
+
+#### Scenario: README documents agentic classification
+- **WHEN** the README section on golden-path classification is read
+- **THEN** it describes the mechanical commands and says judgment quality is covered by future agentic evals
 
 ### Requirement: Promotion warns that golden-path delta specs must be revisited
 classify-schema --promote SHALL say in its output that existing delta specs came from the golden path and must be revisited after grilling. Promotion SHALL record that the change was promoted, and the aihero grilling instruction SHALL say the same when the change was promoted.
@@ -58,29 +87,3 @@ classify-schema --promote SHALL say in its output that existing delta specs came
 #### Scenario: Promote reports delta specs to revisit
 - **WHEN** a golden-path change is promoted to aihero
 - **THEN** the output says existing delta specs came from the golden path and must be revisited after grilling, and the change metadata records the promotion
-
-### Requirement: Fit check scans proposed changes for disqualifiers
-classify-schema --check-fit SHALL scan the proposal's What Changes section, or the whole proposal if that section is absent. It SHALL fail on a new capability, a new API or endpoint, an event, a DB migration or schema change, or non-trivial design decisions, and for docs-only changes on any runtime code change.
-
-#### Scenario: Docs-only proposal adds an API endpoint
-- **WHEN** a docs-only proposal says "Add a new API endpoint"
-- **THEN** the fit check exits non-zero and tells the agent to run --promote
-
-#### Scenario: Proposal without What Changes
-- **WHEN** a golden-path proposal has no What Changes section and mentions a disqualifier elsewhere
-- **THEN** the fit check scans the whole proposal and exits non-zero
-
-#### Scenario: Sections outside What Changes
-- **WHEN** a golden-path proposal has a What Changes section without disqualifiers and its Why section mentions one
-- **THEN** the proposal-text scan does not flag that disqualifier
-
-### Requirement: Fit check avoids false positives on matching words
-The proposal-text scan SHALL match whole words and descriptive phrases. It SHALL ignore negated statements that exclude a disqualifier, and ordinary words such as "todo" SHALL NOT cause a failure.
-
-#### Scenario: Legitimate golden-path proposals pass
-- **WHEN** a docs-only proposal updates README documentation and a bugfix proposal corrects the todo list
-- **THEN** the fit check passes for both
-
-#### Scenario: Negated disqualifier
-- **WHEN** a docs-only proposal says it makes no runtime code changes and no DB migration
-- **THEN** the fit check passes

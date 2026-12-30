@@ -1,6 +1,6 @@
 name: docs-only
 version: 1
-description: "Golden-path schema for documentation-only changes (match when: editing only README, markdown docs, guides, comments, or runbooks, with zero runtime code, API, event, or DB changes). Sets skip_specs: true and skips grilling/specs/to-spec."
+description: "Golden-path schema for documentation-only changes. Sets skip_specs: true and skips grilling/specs/to-spec. Match when: editing only README, markdown docs, guides, comments, or runbooks. Disqualifiers: the change adds a new capability, a new API or endpoint, an event, or a DB migration or schema change, or needs non-trivial design decisions (alternatives, architecture), or changes any runtime code."
 artifacts:
   - id: proposal
     generates: proposal.md
@@ -17,8 +17,7 @@ artifacts:
     instruction: |
       List each documentation edit and how to verify links or example commands.
 
-      Disqualifiers: stop if the change adds a new capability, a new API, event, or DB migration, or touches any runtime code. When you hit one, stop and run `openspec-aihero classify-schema --promote <id>` to switch the change back to `aihero`, then resume at grilling.
-      Before writing, run classify-schema --check-fit; if it fails, stop and run --promote.
+      Before writing or updating this artifact, re-read the proposal and any delta specs and judge them against these disqualifiers: a new capability, a new API or endpoint, an event, a DB migration or schema change, or non-trivial design decisions (alternatives, architecture), and any runtime code change. State a one-line verdict with a reason. If any disqualifier applies, stop and run openspec-aihero classify-schema --promote <id> --reason "<reason>", then resume at grilling.
     requires:
       - proposal
 apply:

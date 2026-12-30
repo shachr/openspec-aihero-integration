@@ -21,9 +21,10 @@ artifacts:
       Every change must declare at least one capability or set `skip_specs: true` in `.openspec.yaml`.
 
       **Golden-path classification (required at end of proposal stage)**:
-      1. Compare this proposal against available golden-path schemas' `description` fields (`bugfix`, `docs-only`).
-      2. If **exactly one** golden-path schema clearly matches, switch `.openspec.yaml` by running `openspec-aihero classify-schema --repo . --change <id>` (requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`) and inform the user of the decision.
-      3. If zero or more than one matches, keep `aihero` and inform the user.
+      1. List the available golden-path schemas with their match criteria and disqualifiers by running `openspec-aihero classify-schema --repo .` (requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`).
+      2. Judge this proposal against each golden-path schema's match criteria and disqualifiers, pick the schema, and state a one-line reason.
+      3. Switch by running `openspec-aihero classify-schema --repo . --change <id> --schema <name> --reason "<one-line reason>"` and inform the user of the decision.
+      4. When in doubt, stay on `aihero` and inform the user.
     requires: []
 
   - id: grilling
