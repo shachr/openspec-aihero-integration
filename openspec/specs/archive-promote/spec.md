@@ -50,11 +50,15 @@ The aihero preset SHALL configure an auto `change.apply.before` lifecycle action
 - **THEN** archive exits non-zero, reports the layout failure, and leaves the change folder in place
 
 ### Requirement: Archive restores promotion when archive fails
-`openspec-aihero archive` SHALL snapshot the change `adrs/` folder, `docs/adr/`, and `GLOSSARY.md` before archive-promote, and SHALL restore them if promotion fails or `openspec archive` fails or aborts.
+`openspec-aihero archive` SHALL snapshot the change `adrs/` folder, `docs/adr/`, and `GLOSSARY.md` before archive-promote, and SHALL restore them if promotion fails or `openspec archive` fails or aborts, including when either step throws an exception.
 
 #### Scenario: Failed delta merge restores promoted files
 - **WHEN** archive-promote succeeds and `openspec archive` fails while merging specs
 - **THEN** the change ADRs, `docs/adr/`, and `GLOSSARY.md` match their state before archive
+
+#### Scenario: Promotion exception restores promoted files
+- **WHEN** promotion moves an ADR and then throws while reading or writing the glossary
+- **THEN** archive exits non-zero and restores the change ADRs, promoted ADRs, and glossary
 
 ### Requirement: Preflights check spec coverage for aihero changes
 The auto `change.apply.before` action SHALL instruct the agent to run `openspec-aihero check-spec-coverage` for aihero changes. `openspec-aihero archive` SHALL run that check before promotion and SHALL stop without changing files when it fails.
@@ -62,3 +66,10 @@ The auto `change.apply.before` action SHALL instruct the agent to run `openspec-
 #### Scenario: Archive stops when coverage is incomplete
 - **WHEN** an aihero change has delta requirements that `design.md` does not cover
 - **THEN** `openspec-aihero archive` exits non-zero and leaves the change folder in place
+
+### Requirement: Archive invokes OpenSpec without a shell
+`openspec-aihero archive` SHALL invoke OpenSpec through the shared command resolver with an argument array and `shell: false`.
+
+#### Scenario: Archive runs OpenSpec on Windows
+- **WHEN** archive runs on Windows
+- **THEN** OpenSpec is resolved to its JavaScript entry when available and invoked without a shell

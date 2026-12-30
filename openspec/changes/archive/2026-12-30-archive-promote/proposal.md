@@ -19,6 +19,10 @@ Accepted unnumbered ADRs and `glossary-delta.md` inside `openspec/changes/<id>/`
 
 - Run `check-spec-coverage` in the auto `change.apply.before` preflight and in the archive preflight for aihero changes.
 
+- Run OpenSpec from the terminal archive wrapper through the shared Windows-aware command resolver with `shell: false`.
+
+- Restore promoted ADRs and glossary files when promotion or OpenSpec archive throws an exception.
+
 ## Capabilities
 
 ### New Capabilities

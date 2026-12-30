@@ -223,3 +223,19 @@ test("archive preflight refuses missing spec coverage before promoting", (t) => 
   assert.ok(fs.existsSync(f.dir));
   assert.equal(fs.existsSync(path.join(f.target, "docs", "adr")), false);
 });
+
+test('archive restores promoted ADRs when promotion throws a filesystem error', (t) => {
+  const f = archiveFixture(t);
+  const glossary = path.join(f.target, 'GLOSSARY.md');
+  fs.mkdirSync(glossary);
+  fs.writeFileSync(path.join(glossary, 'keep.txt'), 'keep');
+  const adr = path.join(f.dir, 'adrs', 'use-health.md');
+  const beforeAdr = fs.readFileSync(adr, 'utf8');
+  const out = f.cli('archive', '--repo', f.target, '--change', 'finish-me', '--yes', '--json');
+  assert.equal(out.status, 1, out.stdout + out.stderr);
+  assert.equal(JSON.parse(out.stdout).failedStep, 'change.archive.before:archive-promote');
+  assert.ok(fs.existsSync(f.dir));
+  assert.equal(fs.readFileSync(adr, 'utf8'), beforeAdr);
+  assert.equal(fs.existsSync(path.join(f.target, 'docs', 'adr')), false);
+  assert.equal(fs.readFileSync(path.join(glossary, 'keep.txt'), 'utf8'), 'keep');
+});

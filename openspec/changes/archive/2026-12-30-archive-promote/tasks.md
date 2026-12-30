@@ -26,3 +26,8 @@
 
 - [x] 5.1 Include check-spec-coverage in the apply.before preflight instructions
 - [x] 5.2 Make archive preflight fail when aihero spec coverage fails, and test it
+
+## 6. Windows Process Invocation
+
+- [x] 6.1 Move this slice's Windows process invocation into this slice and run the tests
+- [x] 6.2 Restore promotion paths when promotion or OpenSpec archive throws, and add a regression test

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { resolveCommand, spawnOptions } from "./platform.mjs";
 import { PACKAGE_ROOT } from "./paths.mjs";
 import { promoteOnArchive } from "./archive-promote.mjs";
 import { auditChangeLayout } from "./check-layout.mjs";
@@ -105,6 +106,7 @@ export function runArchive({ repo = process.cwd(), change = "", yes = false, ope
   const root = path.resolve(repo);
   const steps = [];
   let stage = "preflight";
+  let promotionSnapshot = null;
   const fail = (error, extra = {}) => ({ ok: false, change, failedStep: stage, error, steps, ...extra });
   try {
     if (!change || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(change) || change === "archive") {
@@ -115,7 +117,8 @@ export function runArchive({ repo = process.cwd(), change = "", yes = false, ope
 
     const bin = findOpenspec(root, openspecBin);
     const os = (args) => {
-      const r = spawnSync(bin, args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: process.env });
+      const resolved = resolveCommand(bin);
+      const r = spawnSync(resolved.command, [...resolved.prefixArgs, ...args], spawnOptions({ cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: process.env }));
       if (r.error) return { ok: false, stdout: "", stderr: r.error.message };
       return { ok: r.status === 0, stdout: r.stdout || "", stderr: r.stderr || "" };
     };
@@ -169,7 +172,7 @@ export function runArchive({ repo = process.cwd(), change = "", yes = false, ope
       return null;
     };
 
-    const promotionSnapshot = snapshotPromotion(root, changeDir);
+    promotionSnapshot = snapshotPromotion(root, changeDir);
     const beforeError = execute(before, "change.archive.before");
     if (beforeError) {
       restorePromotion(promotionSnapshot);
@@ -185,10 +188,19 @@ export function runArchive({ repo = process.cwd(), change = "", yes = false, ope
       return fail(((archived.stderr + archived.stdout).trim() || "OpenSpec did not archive the change.") + " Promoted ADRs and glossary changes were restored.");
     }
 
+    promotionSnapshot = null;
     const completedError = execute(completed, "change.archive.completed");
     if (completedError) return fail(completedError, { archived: true });
     return { ok: true, change, archived: true, steps };
   } catch (err) {
+    if (promotionSnapshot) {
+      try {
+        restorePromotion(promotionSnapshot);
+      } catch (restoreErr) {
+        return fail(err.message + " Restoration failed: " + restoreErr.message);
+      }
+      return fail(err.message + " Promoted ADRs and glossary changes were restored.");
+    }
     return fail(err.message);
   }
 }
