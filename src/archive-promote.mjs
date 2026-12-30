@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { mergeGlossaryDelta, checkGlossaryDelta } from "./glossary-delta.mjs";
+import { checkPurposeLength } from "./check-purpose.mjs";
 
 function getNextAdrNumber(adrRootDir) {
   if (!fs.existsSync(adrRootDir)) return 1;
@@ -24,6 +25,11 @@ export function promoteOnArchive(repoDir, changeId) {
   const changeDir = path.join(root, "openspec", "changes", changeId);
   if (!fs.existsSync(changeDir)) {
     return { ok: false, error: "Change directory not found: " + changeDir, promotedAdrs: [], skippedAdrs: [], mergedTerms: [] };
+  }
+
+  const purpose = checkPurposeLength({ repoDir: root, changeId });
+  if (!purpose.ok) {
+    return { ok: false, error: "Purpose length check failed: " + purpose.errors.join("; "), promotedAdrs: [], skippedAdrs: [], mergedTerms: [] };
   }
 
   const glossaryCheck = checkGlossaryDelta({ repoDir: root, changeId });

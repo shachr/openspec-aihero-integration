@@ -199,7 +199,7 @@ test("archive restores promoted ADRs and glossary when the delta merge fails", (
   fs.writeFileSync(path.join(f.dir, "glossary-delta.md"), "## ADDED Terms\n\n**Added**:\nNew term.\n");
   fs.writeFileSync(path.join(f.dir, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n- ### Requirement: Missing\n");
   const spec = path.join(f.dir, "specs", "health", "spec.md");
-  fs.writeFileSync(spec, "# Spec Delta\n\n## Purpose\nHealth.\n\n## MODIFIED Requirements\n\n### Requirement: Missing\nThe service SHALL change.\n\n#### Scenario: Changed\n- **WHEN** called\n- **THEN** changed\n");
+  fs.writeFileSync(spec, "# Spec Delta\n\n## Purpose\nHealth endpoint behavior for monitoring service availability in production.\n\n## MODIFIED Requirements\n\n### Requirement: Missing\nThe service SHALL change.\n\n#### Scenario: Changed\n- **WHEN** called\n- **THEN** changed\n");
   const beforeGlossary = fs.readFileSync(glossary, "utf8");
   const beforeAdr = fs.readFileSync(path.join(f.dir, "adrs", "use-health.md"), "utf8");
   const docsAdr = path.join(f.target, "docs", "adr");
@@ -243,7 +243,7 @@ test('archive restores promoted ADRs when promotion throws a filesystem error', 
 test("archive prints the rollback note on its own line after OpenSpec output", (t) => {
   const f = archiveFixture(t);
   const spec = path.join(f.dir, "specs", "health", "spec.md");
-  fs.writeFileSync(spec, "# Spec Delta\n\n## Purpose\nHealth.\n\n## MODIFIED Requirements\n\n### Requirement: Missing\nThe service SHALL change.\n\n#### Scenario: Changed\n- **WHEN** called\n- **THEN** changed\n");
+  fs.writeFileSync(spec, "# Spec Delta\n\n## Purpose\nHealth endpoint behavior for monitoring service availability in production.\n\n## MODIFIED Requirements\n\n### Requirement: Missing\nThe service SHALL change.\n\n#### Scenario: Changed\n- **WHEN** called\n- **THEN** changed\n");
   fs.writeFileSync(path.join(f.dir, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n- ### Requirement: Missing\n");
   const out = f.cli("archive", "--repo", f.target, "--change", "finish-me", "--yes", "--json");
   assert.equal(out.status, 1, out.stdout + out.stderr);
@@ -293,12 +293,12 @@ test("glossary delta merges ADDED, MODIFIED, REMOVED, and RENAMED terms in place
     "A bill for an **Order**.",
     "_Avoid_: Bill",
     "",
-    "Group: People",
+    "### People",
     "",
     "**Buyer**:",
     "Someone who buys.",
     "",
-    "Group: Shipping",
+    "### Shipping",
     "",
     "**Shipment**:",
     "Goods sent for an **Order**.",
@@ -410,4 +410,72 @@ test("archive restores a merged glossary when OpenSpec archive fails", (t) => {
   assert.equal(out.status, 1, out.stdout + out.stderr);
   assert.match(out.stdout + out.stderr, /restored/);
   assert.equal(fs.readFileSync(path.join(f.target, "GLOSSARY.md"), "utf8"), before);
+});
+
+test("glossary delta places ADDED terms by ### subheading and rejects Group lines", (t) => {
+  const f = glossaryFixture(t);
+  fs.writeFileSync(path.join(f.dir, "glossary-delta.md"), [
+    "## ADDED Terms",
+    "",
+    "**Invoice**:",
+    "A bill for an **Order**.",
+    "",
+    "### People",
+    "",
+    "**Buyer**:",
+    "Someone who buys.",
+    "",
+    "**Seller**:",
+    "Someone who sells.",
+    "",
+    "### Shipping",
+    "",
+    "**Shipment**:",
+    "Goods sent for an **Order**.",
+    "",
+  ].join("\n"));
+  const out = promote(f);
+  assert.equal(out.status, 0, out.stdout + out.stderr);
+  const got = fs.readFileSync(path.join(f.target, "GLOSSARY.md"), "utf8");
+  assert.ok(got.indexOf("**Invoice**:") < got.indexOf("### People"));
+  assert.ok(got.indexOf("**Buyer**:") > got.indexOf("### People"));
+  assert.ok(got.indexOf("**Seller**:") > got.indexOf("**Buyer**:"));
+  assert.ok(got.indexOf("**Seller**:") < got.indexOf("### Shipping"));
+  assert.ok(got.indexOf("**Shipment**:") > got.indexOf("### Shipping"));
+  assert.ok(got.includes("Sells things to people."));
+
+  const g = glossaryFixture(t);
+  fs.writeFileSync(path.join(g.dir, "glossary-delta.md"), "## ADDED Terms\n\nGroup: People\n\n**Buyer**:\nSomeone who buys.\n");
+  const before = fs.readFileSync(path.join(g.target, "GLOSSARY.md"), "utf8");
+  const bad = promote(g);
+  assert.equal(bad.status, 1, bad.stdout + bad.stderr);
+  assert.match(bad.stdout + bad.stderr, /Group: lines are not supported/);
+  assert.equal(fs.readFileSync(path.join(g.target, "GLOSSARY.md"), "utf8"), before);
+});
+
+test("archive preflight and archive-promote refuse a short Purpose on a new capability", (t) => {
+  const f = archiveFixture(t);
+  const spec = path.join(f.dir, "specs", "health", "spec.md");
+  fs.writeFileSync(spec, "# Spec Delta\n\n## Purpose\nHealth.\n\n## ADDED Requirements\n\n### Requirement: Health endpoint\nThe service SHALL return a successful health response.\n\n#### Scenario: Health requested\n- **WHEN** a client requests health\n- **THEN** the service returns 200\n");
+  const archived = f.cli("archive", "--repo", f.target, "--change", "finish-me", "--yes", "--json");
+  assert.equal(archived.status, 1, archived.stdout + archived.stderr);
+  assert.equal(JSON.parse(archived.stdout).failedStep, "preflight");
+  assert.match(archived.stdout, /specs\/health\/spec\.md/);
+  assert.match(archived.stdout, /Expand the Purpose to at least 50 characters/);
+  assert.ok(fs.existsSync(path.join(f.dir, "adrs", "use-health.md")));
+
+  const promoted = f.cli("archive-promote", "--repo", f.target, "--change", "finish-me", "--json");
+  assert.equal(promoted.status, 1, promoted.stdout + promoted.stderr);
+  assert.match(promoted.stdout + promoted.stderr, /Expand the Purpose to at least 50 characters/);
+  assert.ok(fs.existsSync(path.join(f.dir, "adrs", "use-health.md")));
+});
+
+test("archive allows a short Purpose when the capability already exists", (t) => {
+  const f = archiveFixture(t);
+  const main = path.join(f.target, "openspec", "specs", "health");
+  fs.mkdirSync(main, { recursive: true });
+  fs.writeFileSync(path.join(main, "spec.md"), "# health\n\n## Purpose\nExisting health capability used by the service for monitoring.\n\n## Requirements\n\n### Requirement: Health endpoint\nThe service SHALL return a successful health response.\n\n#### Scenario: Health requested\n- **WHEN** a client requests health\n- **THEN** the service returns 200\n");
+  fs.writeFileSync(path.join(f.dir, "specs", "health", "spec.md"), "# Spec Delta\n\n## Purpose\nHealth.\n\n## MODIFIED Requirements\n\n### Requirement: Health endpoint\nThe service SHALL return a successful health response quickly.\n\n#### Scenario: Health requested\n- **WHEN** a client requests health\n- **THEN** the service returns 200\n");
+  const out = f.cli("archive", "--repo", f.target, "--change", "finish-me", "--yes", "--json");
+  assert.doesNotMatch(out.stdout + out.stderr, /Purpose length check failed/);
 });

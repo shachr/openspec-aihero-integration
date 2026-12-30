@@ -82,7 +82,7 @@ When archive restores promoted files after a failure, the rollback note SHALL ap
 - **THEN** the error contains the rollback note on a separate line after the OpenSpec output
 
 ### Requirement: Glossary delta merges in place in the AI Hero format
-archive-promote SHALL apply glossary-delta.md to the root GLOSSARY.md in place. ADDED inserts under ## Language or the subheading named by a Group: line, creating that subheading if missing. MODIFIED replaces only that term block, REMOVED deletes it, and RENAMED changes only the term header. Every other byte SHALL stay unchanged.
+archive-promote SHALL apply glossary-delta.md to the root GLOSSARY.md in place. ADDED inserts under ## Language, before the first subheading, or under the ### subheading that contains the term in ## ADDED Terms, creating that subheading at the end of ## Language if missing. MODIFIED replaces only that term block, REMOVED deletes it, and RENAMED changes only the term header. Every other byte SHALL stay unchanged.
 
 #### Scenario: AI Hero glossary keeps its format
 - **WHEN** a glossary delta adds, modifies, and renames terms in a root GLOSSARY.md that has a description, _Avoid_ lines, and subheadings
@@ -119,3 +119,10 @@ The archive-promote lifecycle instructions SHALL tell the agent to fill the desc
 #### Scenario: Agent reads archive instructions
 - **WHEN** the archive-promote lifecycle instructions are read
 - **THEN** they mention filling a created glossary description and the agent judgments about glossary membership and cross-references
+
+### Requirement: New capability specs need a Purpose of at least 50 characters
+openspec-aihero archive preflight and archive-promote SHALL refuse when a change spec for a capability that does not yet exist under openspec/specs has a ## Purpose shorter than 50 characters. The refusal SHALL name the spec and tell the agent to expand the Purpose. The check SHALL count characters only.
+
+#### Scenario: Short Purpose on a new capability
+- **WHEN** a new capability spec has a ## Purpose shorter than 50 characters
+- **THEN** archive preflight and archive-promote exit non-zero, name the spec, and ask the agent to expand the Purpose

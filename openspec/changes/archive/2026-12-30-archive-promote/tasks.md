@@ -46,3 +46,9 @@
 - [x] 9.2 Fail all-or-nothing on glossary conflicts, unparsed content, and GLOSSARY-MAP.md, and check the delta in the archive preflight
 - [x] 9.3 Create a missing root glossary in the AI Hero shape and document the agent instructions
 - [x] 9.4 Add tests for round trips, failure modes, rollback, GLOSSARY-MAP refusal, and lazy creation
+
+## 10. Glossary Subheadings and Purpose Length
+
+- [x] 10.1 Place ADDED terms by ### subheadings under ## ADDED Terms and reject Group: lines
+- [x] 10.2 Refuse a new capability spec whose Purpose is shorter than 50 characters in archive preflight and archive-promote
+- [x] 10.3 Update tests and run the test suite and strict validation

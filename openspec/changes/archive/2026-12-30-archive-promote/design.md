@@ -21,5 +21,8 @@ A failed archive leaves promotion paths unchanged. A successful archive promotes
 
 ## Glossary delta merge
 
-glossary-delta.md uses delta-spec sections: ADDED, MODIFIED, REMOVED, and RENAMED Terms. Term blocks use the AI Hero format. The merge edits GLOSSARY.md in place and does not rewrite untouched bytes. A Group: line directly above an ADDED term names the target subheading. Only a single root GLOSSARY.md is supported; GLOSSARY-MAP.md is refused. The archive preflight runs the same structural check before promotion. Glossary membership and cross-reference updates after a rename stay with the agent.
+glossary-delta.md uses delta-spec sections: ADDED, MODIFIED, REMOVED, and RENAMED Terms. Term blocks use the AI Hero format. The merge edits GLOSSARY.md in place and does not rewrite untouched bytes. An ADDED term under a ### subheading in ## ADDED Terms goes into that subheading in GLOSSARY.md. An ungrouped ADDED term goes under ## Language, before the first subheading. Only a single root GLOSSARY.md is supported; GLOSSARY-MAP.md is refused. The archive preflight runs the same structural check before promotion. Glossary membership and cross-reference updates after a rename stay with the agent.
 
+## Purpose length
+
+Archive preflight and archive-promote refuse a new capability spec whose ## Purpose is shorter than 50 characters. The refusal names the spec and asks the agent to expand the Purpose. This is a character-count check. Whether the Purpose is good stays with the agent.

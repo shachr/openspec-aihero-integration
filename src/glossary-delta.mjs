@@ -10,7 +10,7 @@ const SECTIONS = {
 
 const TERM_LINE = /^\*\*(.+?)\*\*:[ \t]*$/;
 const HEADING = /^(#{1,6})[ \t]+(.*?)[ \t]*$/;
-const GROUP_LINE = /^Group:[ \t]*(.+?)[ \t]*$/;
+const LEGACY_GROUP = /^Group:/;
 const FROM_LINE = /^(?:[-*][ \t]+)?FROM:[ \t]*(.+?)[ \t]*$/;
 const TO_LINE = /^(?:[-*][ \t]+)?TO:[ \t]*(.+?)[ \t]*$/;
 
@@ -56,7 +56,7 @@ function commentMask(lines) {
 function blockEnd(lines, mask, from) {
   for (let i = from + 1; i < lines.length; i++) {
     if (mask[i]) continue;
-    if (TERM_LINE.test(lines[i].text) || HEADING.test(lines[i].text) || GROUP_LINE.test(lines[i].text)) return lines[i].start;
+    if (TERM_LINE.test(lines[i].text) || HEADING.test(lines[i].text)) return lines[i].start;
   }
   return lines.length ? lines[lines.length - 1].end : 0;
 }
@@ -86,6 +86,9 @@ export function parseGlossaryDelta(markdown) {
         if (!section) errors.push("Unknown glossary delta section: " + text.trim());
       } else if (heading[1].length === 1) {
         section = null;
+        pendingGroup = null;
+      } else if (heading[1].length === 3 && section === "added") {
+        pendingGroup = heading[2].trim() || null;
       }
       continue;
     }
@@ -107,10 +110,8 @@ export function parseGlossaryDelta(markdown) {
       continue;
     }
 
-    const group = text.match(GROUP_LINE);
-    if (group) {
-      if (section !== "added") errors.push("Group: lines are only allowed under ## ADDED Terms: " + text.trim());
-      pendingGroup = group[1];
+    if (LEGACY_GROUP.test(text.trim())) {
+      errors.push("Group: lines are not supported. Put an ADDED term under a ### <Subheading> in ## ADDED Terms: " + text.trim());
       continue;
     }
 
@@ -122,7 +123,6 @@ export function parseGlossaryDelta(markdown) {
       if (section === "added") ops.push({ kind: "added", term: name, block, group: pendingGroup });
       else if (section === "modified") ops.push({ kind: "modified", term: name, block });
       else ops.push({ kind: "removed", term: name });
-      pendingGroup = null;
     }
   }
   if (pendingFrom !== null) errors.push("RENAMED Terms has FROM: " + pendingFrom + " without a TO: line");
