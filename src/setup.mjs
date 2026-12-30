@@ -154,7 +154,7 @@ export function runSetup({
       "changeset-check-archive-order": {
         title: "Confirm change-set archive order",
         description: "Reports when an earlier member of the change set is still unarchived, so the agent can confirm with the user before archive continues.",
-        instructions: "Requires openspec-aihero CLI >= 0.1.0 (if missing, run openspec-aihero doctor).\nBefore archiving, run:\nopenspec-aihero changeset check-archive-order --repo . --change <change-id>\nIf it reports that an earlier member is still unarchived, confirm with the user before continuing. This is a confirmation, not a block.",
+        instructions: "Requires openspec-aihero CLI >= 0.1.0 (if missing, run openspec-aihero doctor).\nBefore archiving, run:\nopenspec-aihero changeset check-archive-order --repo . --change <change-id>\nIf it reports that an earlier member is still unarchived, confirm with the user before continuing. This is a confirmation, not a block.\nIf this command fails, stop and fix the reported error before archiving.",
       },
       "changeset-apply-order": {
         title: "Block apply until earlier change-set members are done",
@@ -167,7 +167,7 @@ export function runSetup({
       if (!actionsNode.has(id)) {
         actionsNode.set(id, doc.createNode(value));
         added = true;
-      } else if (id === "changeset-check-archive") {
+      } else if (id === "changeset-check-archive" || id === "changeset-check-archive-order") {
         const current = actionsNode.get(id);
         const text = current && typeof current.toJSON === "function" ? current.toJSON() : null;
         if (!text || text.instructions !== value.instructions) {

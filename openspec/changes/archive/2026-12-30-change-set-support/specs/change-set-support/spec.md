@@ -101,3 +101,10 @@ The aihero proposal instruction for decomposing a change SHALL tell the agent to
 #### Scenario: Agent decomposes a change
 - **WHEN** the agent reads the change-set decomposition instruction
 - **THEN** it says changeset create normally sets x-change-set and warns against adding a second copy
+
+### Requirement: Project archive check rejects duplicate metadata for every schema
+The project-level change.archive.before command, changeset check-archive-order, SHALL first check the change's .openspec.yaml for duplicate YAML keys for every schema, including bugfix and docs-only. A duplicate SHALL cause a non-zero exit naming the key and file. Setup SHALL refresh the stored instruction to tell the agent to stop when this check fails.
+
+#### Scenario: Docs-only change has duplicate metadata
+- **WHEN** the agent runs changeset check-archive-order for a bugfix or docs-only change whose .openspec.yaml has a duplicate key
+- **THEN** the command exits non-zero and names the duplicate key and the file

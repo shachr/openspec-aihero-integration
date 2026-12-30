@@ -30,3 +30,7 @@ On a TTY, the out-of-order warning is printed above the usual archive question, 
 ## Change-set metadata instruction
 
 changeset create writes x-change-set to each member. The proposal instruction therefore tells the agent to make sure the key exists rather than telling the agent to set it, and warns against a second copy.
+
+## Duplicate metadata check for every schema
+
+archive-promote runs only for aihero. Setup writes changeset-check-archive-order as a project-level change.archive.before action for every preset. changeset check-archive-order therefore runs the shared duplicate-key check first. Existing projects receive the command behavior immediately, and rerunning setup refreshes the stored instruction. Out-of-order results without duplicate keys remain non-blocking and still exit 0.

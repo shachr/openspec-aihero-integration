@@ -27,6 +27,8 @@ Oversized proposals bundling multiple independently shippable capabilities shoul
 
 - Tell agents to check for an existing x-change-set key instead of adding a second copy.
 
+- Reject duplicate change metadata in the project-level before-archive check for every schema.
+
 ## Capabilities
 
 ### New Capabilities

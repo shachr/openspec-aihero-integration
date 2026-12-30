@@ -1,3 +1,4 @@
+import { parseDocument } from "yaml";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -371,4 +372,45 @@ test("change-set proposal instruction avoids adding a second x-change-set key", 
   assert.match(line, /Make sure/);
   assert.ok(line.includes("changeset create normally sets it; don't add a second copy"));
   assert.match(line, /Do NOT set it on standalone single-capability changes/);
+});
+
+test("project before-archive check rejects duplicate metadata for bugfix and docs-only", (t) => {
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-project-duplicate-"));
+  t.after(() => fs.rmSync(sandbox, { recursive: true, force: true }));
+  const home = path.join(sandbox, "home");
+  const target = path.join(sandbox, "target");
+  fs.mkdirSync(home);
+  fs.mkdirSync(target);
+  const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, "config"), XDG_DATA_HOME: path.join(home, "data"), OPENSPEC_TELEMETRY: "0" };
+  execFileSync(OPENSPEC_BIN, ["init", "--tools", "none", "--force"], { cwd: target, env, stdio: "pipe" });
+  const setup = () => execFileSync(process.execPath, [CLI_BIN, "setup", "--target", target, "--path", REPO_ROOT, "--skip-doctor"], { env, stdio: "pipe" });
+  setup();
+  const configPath = path.join(target, "openspec", "config.yaml");
+  const config = fs.readFileSync(configPath, "utf8");
+  assert.ok(config.includes("If this command fails, stop and fix the reported error before archiving."));
+  const parsed = parseDocument(config);
+  const old = parsed.getIn(["lifecycle", "actions", "changeset-check-archive-order", "instructions"]);
+  parsed.setIn(["lifecycle", "actions", "changeset-check-archive-order", "instructions"], old.replace(/\nIf this command fails, stop and fix the reported error before archiving\./, ""));
+  fs.writeFileSync(configPath, String(parsed));
+  setup();
+  assert.ok(fs.readFileSync(configPath, "utf8").includes("If this command fails, stop and fix the reported error before archiving."));
+
+  const lifecycle = JSON.parse(execFileSync(OPENSPEC_BIN, ["lifecycle", "actions", "--json"], { cwd: target, env, encoding: "utf8" }));
+  const before = (lifecycle.hooks || []).find((h) => h.hook === "change.archive.before");
+  assert.ok(before.actions.some((a) => a.id === "changeset-check-archive-order" && a.mode === "auto"));
+  for (const name of ["bugfix", "docs-only"]) {
+    const preset = (lifecycle.presets || []).find((p) => p.name === name);
+    const hooks = preset?.hooks || [];
+    assert.ok(!hooks.some((h) => (h.actions || []).some((a) => a.id === "archive-promote")));
+    const dir = path.join(target, "openspec", "changes", name);
+    fs.mkdirSync(dir, { recursive: true });
+    const meta = path.join(dir, ".openspec.yaml");
+    fs.writeFileSync(meta, "preset: " + name + "\nskip_specs: true\nskip_specs: true\n");
+    const bad = spawnSync(process.execPath, [CLI_BIN, "changeset", "check-archive-order", "--repo", target, "--change", name], { env, encoding: "utf8" });
+    assert.equal(bad.status, 1, bad.stdout + bad.stderr);
+    assert.ok((bad.stdout + bad.stderr).includes("Duplicate key 'skip_specs' in " + meta), bad.stdout + bad.stderr);
+    fs.writeFileSync(meta, "preset: " + name + "\nskip_specs: true\n");
+    const good = spawnSync(process.execPath, [CLI_BIN, "changeset", "check-archive-order", "--repo", target, "--change", name], { env, encoding: "utf8" });
+    assert.equal(good.status, 0, good.stdout + good.stderr);
+  }
 });

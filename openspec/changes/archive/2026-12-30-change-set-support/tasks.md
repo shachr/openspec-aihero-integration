@@ -48,3 +48,8 @@
 
 - [x] R10.1 Tell agents to check for an existing x-change-set key instead of adding a second copy.
 - [x] R10.2 Add tests and run npm test and strict validation
+
+## Round 11: Duplicate metadata check for every schema
+
+- [x] R11.1 Reject duplicate change metadata in the project-level before-archive check for every schema.
+- [x] R11.2 Add tests and run npm test and strict validation

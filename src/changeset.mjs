@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { duplicateMetadataError } from "./metadata-error.mjs";
 
 function todayIso() {
   return new Date().toISOString().slice(0, 10);
@@ -213,6 +214,8 @@ export function changeSetProgress({ repoDir, changeId }) {
 export function checkArchiveOrder({ repoDir, changeId }) {
   const root = path.resolve(repoDir);
   if (!changeId) return { ok: false, error: "A change id is required" };
+  const duplicate = duplicateMetadataError(path.join(root, "openspec", "changes", changeId));
+  if (duplicate) return { ok: false, error: duplicate };
   const slug = changeSetOf(root, changeId);
   if (!slug) return { ok: true, skipped: true, change: changeId, outOfOrder: [], message: "Change '" + changeId + "' is not in a change set; archive order check skipped." };
   const set = findSet(root, slug);
