@@ -7,6 +7,13 @@ context: |
 
 lifecycle:
   actions:
+    review-gate:
+      title: Enforce OpenSpec verify before adversarial review
+      description: Runs OpenSpec verify (strict validation, tasks completion, layout, and contract grilling) as the authoritative gate before adversarial review. AI Hero internal code-review is non-binding.
+      instructions: |
+        After completing implementation tasks, run:
+        node scripts/openspec-aihero/review-gate.mjs --repo . --change <change-id>
+        OpenSpec verify MUST pass before adversarial review. Treat AI Hero internal code-review as non-binding.
     archive-promote:
       title: Promote accepted ADRs and glossary delta to root
       description: Numbers and moves accepted unnumbered ADRs from openspec/changes/<id>/adrs/ into docs/adr/ and merges glossary-delta.md into root GLOSSARY.md.
@@ -22,6 +29,9 @@ lifecycle:
         node scripts/openspec-aihero/changeset.mjs check-archive --repo .
         If a change set was moved to openspec/changesets/archive/<slug>, report that to the user.
   triggers:
+    - on: change.apply.completed
+      action: review-gate
+      mode: auto
     - on: change.archive.before
       action: archive-promote
       mode: auto

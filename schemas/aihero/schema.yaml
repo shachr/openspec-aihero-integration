@@ -147,3 +147,7 @@ apply:
     - At most, you may open a **draft** pull request (`gh pr create --draft`).
     - NEVER mark a draft PR ready for review (explicitly overrides `implement-spec` step 8; do NOT run `gh pr ready` or flip draft status to ready).
     - Keep `openspec/changes/<id>/tasks.md` checkboxes updated (`- [x]`) as each ticket is merged onto the integration branch.
+
+    **Review Gate Override (overrides `implement-spec` step 7 authority)**:
+    - OpenSpec verify (`openspec-verify-change` and `node scripts/openspec-aihero/review-gate.mjs --repo . --change <id>`) is the sole authority and MUST pass before any adversarial review.
+    - AI Hero's internal `code-review` (step 7 of `implement-spec`) is strictly advisory / **non-binding**; passing AI Hero's internal review does NOT satisfy or bypass OpenSpec verify.
