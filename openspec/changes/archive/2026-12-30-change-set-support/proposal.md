@@ -23,6 +23,8 @@ Oversized proposals bundling multiple independently shippable capabilities shoul
 - Suppress the redundant "No completed change sets to archive." archive message when change-set progress is reported.
 - List changeset check-order in the openspec-aihero help with a one-line description.
 
+- Remove the "No completed change sets to archive." line entirely. When no change set was archived, the change-set archive action prints nothing.
+
 ## Capabilities
 
 ### New Capabilities

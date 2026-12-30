@@ -27,3 +27,7 @@
 - [x] 5.1 Suppress the redundant no-completed-change-sets message when archive reports change-set progress
 - [x] 5.2 Add changeset check-order and its description to CLI help
 - [x] 5.3 Add behavioral tests for archive output and CLI help
+
+## 9. Remove Empty Change-Set Message
+
+- [x] 9.1 Stop printing "No completed change sets to archive." and update the test

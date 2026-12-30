@@ -33,16 +33,6 @@ lifecycle:
         Verify the promoted ADRs in docs/adr/ and merged terms in GLOSSARY.md.
         glossary-delta.md is merged in place into the root GLOSSARY.md. If archive created GLOSSARY.md, fill its description line.
         Judge whether each term belongs in the glossary. After a rename, check bold cross-references to the old term and update them if needed.
-    changeset-auto-archive:
-      title: Auto-archive completed change sets
-      description: Checks active change sets under openspec/changesets/<slug> and moves any change set whose member changes are all archived into openspec/changesets/archive/<slug>.
-      instructions: |
-        Requires openspec-aihero CLI >= 0.1.0 (if missing, run `openspec-aihero doctor`).
-        Humans archiving from the terminal should use `openspec-aihero archive --repo . --change <change-id>`,
-        which runs this action automatically after a successful archive.
-        If the agent archive workflow performs lifecycle actions individually, after archiving the change, run:
-        openspec-aihero changeset check-archive --repo .
-        If a change set was moved to openspec/changesets/archive/<slug>, report that to the user.
   triggers:
     - on: change.archive.before
       action: archive-promote

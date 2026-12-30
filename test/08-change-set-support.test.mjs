@@ -236,7 +236,7 @@ test("archive omits the empty change-set message when it reports progress", (t) 
 
   const standalone = f.cli("archive", "--repo", f.target, "--change", "standalone", "--yes");
   assert.equal(standalone.status, 0, standalone.stdout + standalone.stderr);
-  assert.match(standalone.stdout, /No completed change sets to archive/);
+  assert.doesNotMatch(standalone.stdout, /No completed change sets to archive/);
   assert.doesNotMatch(standalone.stdout, /change-set progress/);
 
   const two = f.cli("archive", "--repo", f.target, "--change", "two", "--yes", "--json");
