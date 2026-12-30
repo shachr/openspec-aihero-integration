@@ -1,0 +1,26 @@
+name: docs-only
+version: 1
+description: "Golden-path schema for documentation-only changes (match when: editing only README, markdown docs, guides, comments, or runbooks, with zero runtime code, API, event, or DB changes). Sets skip_specs: true and skips grilling/specs/to-spec."
+artifacts:
+  - id: proposal
+    generates: proposal.md
+    description: Brief proposal stating which docs change and why
+    template: proposal.md
+    instruction: |
+      State which documentation files are being added or updated and why.
+      Set `skip_specs: true` in `openspec/changes/<id>/.openspec.yaml` since no runtime behavior changes.
+    requires: []
+  - id: tasks
+    generates: tasks.md
+    description: Checklist of documentation edits and link/command verification
+    template: tasks.md
+    instruction: |
+      List each documentation edit and how to verify links or example commands.
+    requires:
+      - proposal
+apply:
+  requires: [tasks]
+  tracks: tasks.md
+  instruction: |
+    Apply the documentation edits, verify links and commands, and mark tasks complete in `tasks.md`.
+    Never open a regular PR; at most open a draft PR and never mark it ready for review.

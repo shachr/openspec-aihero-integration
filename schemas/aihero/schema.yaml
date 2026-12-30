@@ -19,6 +19,12 @@ artifacts:
 
       Research existing specs first with `openspec list --specs` and `openspec show "<id>" --type spec --json --no-scenarios`.
       Every change must declare at least one capability or set `skip_specs: true` in `.openspec.yaml`.
+
+      **Golden-path classification (required at end of proposal stage)**:
+      1. Inspect all available project schemas and their `description` fields (run `openspec schemas`).
+      2. Compare this proposal against each golden-path schema's match criteria in its `description` (e.g., `bugfix`, `docs-only`).
+      3. If **exactly one** golden-path schema clearly matches, switch `schema:` in `openspec/changes/<id>/.openspec.yaml` to that schema (or run `node scripts/openspec-aihero/classify-schema.mjs --repo . --change <id>`) and explicitly inform the user of the decision and why.
+      4. If zero or more than one golden-path schema matches, keep `schema: aihero` and inform the user.
     requires: []
 
   - id: grilling
