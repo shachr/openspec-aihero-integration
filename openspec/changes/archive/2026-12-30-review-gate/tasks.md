@@ -24,3 +24,7 @@
 
 - [x] 5.1 Point review-gate and README at `design.md`
 - [x] 5.2 Run spec coverage in the review gate for aihero changes and test a missing coverage section
+
+## 6. Windows Hardening
+
+- [x] 6.1 Invoke git and openspec with argument arrays and shell false, and document Windows confirmation steps

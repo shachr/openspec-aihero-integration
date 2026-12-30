@@ -20,7 +20,7 @@ openspec-aihero doctor
 - Ownership is recorded with SHA-256 hashes in a manifest under:
   - **Linux / XDG**: `$XDG_DATA_HOME/openspec-aihero/manifest.json` (default `~/.local/share/openspec-aihero/manifest.json`)
   - **macOS**: `~/Library/Application Support/openspec-aihero/manifest.json` (unless `XDG_DATA_HOME` is set)
-  - **Windows (best-effort)**: `%LOCALAPPDATA%\openspec-aihero\manifest.json`
+  - **Windows**: `%LOCALAPPDATA%\openspec-aihero\manifest.json` (not XDG). Home for `~/.claude`, `~/.cursor`, and `~/.agents` is `%USERPROFILE%`.
 - `install` refuses to clobber same-named skills it did not install unless `--force` is passed.
 
 ### Update
@@ -127,3 +127,17 @@ The agent classifies each proposal and decides whether a golden-path change stil
 - `openspec-aihero classify-schema --repo . --promote <id> --reason "<text>"` returns a golden-path change to `aihero`. It refuses once any task or ticket is ticked.
 
 When in doubt, the agent stays on `aihero`. Before implementing a bugfix or docs-only change, `check-layout` runs as a deterministic check and the agent re-judges the proposal and delta specs against the disqualifiers. Automated tests cover the CLI mechanics; judgment quality is covered by future agentic evals.
+
+## Supported platforms
+
+Linux and macOS are the primary platforms. Windows is supported in the implementation: paths are joined with Node path APIs, repo-relative paths written to config use forward slashes, the data directory is `%LOCALAPPDATA%\openspec-aihero`, integrity hashes ignore CRLF versus LF, and git/openspec are invoked with argument arrays and `shell: false`. On Windows, `openspec` is resolved to its JavaScript entry when possible so a `.cmd` shim does not need a POSIX shell. The workflow fix printed by doctor uses PowerShell-safe separators on Windows.
+
+Actual Windows execution has not been run in this Linux environment. On Windows, confirm with:
+
+```powershell
+npm i -g github:shachr/openspec-aihero-integration#<tag-or-branch>
+openspec-aihero install
+openspec-aihero setup --target . --path <integration-repo>
+openspec-aihero doctor
+openspec-aihero uninstall
+```

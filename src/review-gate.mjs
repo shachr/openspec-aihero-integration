@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { resolveCommand, spawnOptions } from "./platform.mjs";
 import { PACKAGE_ROOT } from "./paths.mjs";
 import { auditChangeLayout } from "./check-layout.mjs";
 import { checkSpecCoverage } from "./check-spec-coverage.mjs";
@@ -11,6 +12,8 @@ function resolveOpenspecBin(repoDir, explicitBin) {
   if (explicitBin) return explicitBin;
   const local = path.join(path.resolve(repoDir), "node_modules", ".bin", "openspec");
   if (fs.existsSync(local)) return local;
+  const localCmd = local + ".cmd";
+  if (fs.existsSync(localCmd)) return localCmd;
   const pkgLocal = path.join(PACKAGE_ROOT, "node_modules", ".bin", "openspec");
   if (fs.existsSync(pkgLocal)) return pkgLocal;
   return "openspec";
@@ -42,7 +45,8 @@ export function runReviewGate({ repoDir, changeId, openspecBin = "", base = "HEA
 
   const bin = resolveOpenspecBin(root, openspecBin);
   try {
-    execFileSync(bin, ["validate", changeId, "--strict"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    const resolved = resolveCommand(bin);
+    execFileSync(resolved.command, [...resolved.prefixArgs, "validate", changeId, "--strict"], spawnOptions({ cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
     checks.push({ name: "openspec-validate-strict", passed: true, detail: "openspec validate --strict passed" });
   } catch (err) {
     checks.push({ name: "openspec-validate-strict", passed: false, detail: (err.stderr || err.stdout || String(err)).trim() });
