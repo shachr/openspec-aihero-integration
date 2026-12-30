@@ -10,3 +10,9 @@
 
 - [x] R10.1 Print the missing retro.md reminder only from archive-promote
 - [x] R10.2 Add tests and run npm test and strict validation
+
+## Round 11: Retro session and format
+
+- [x] R11.1 Limit retro to the current session and add the source and finding format
+- [x] R11.2 Add the direct-read fallback for writing-for-agents
+- [x] R11.3 Add tests and run npm test and strict validation

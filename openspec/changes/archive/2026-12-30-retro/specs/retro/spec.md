@@ -7,7 +7,7 @@ Records retro proposals for aihero changes after verify and reminds archive when
 ## ADDED Requirements
 
 ### Requirement: Review instructions run retro after verify
-The aihero review-gate instructions SHALL say that once verify passes, the agent runs /retro on this change's sessions, reading retro/SKILL.md directly if model invocation is disabled. Findings SHALL be written to openspec/changes/<id>/retro.md from the schema template. Findings SHALL be proposals only, with no harness, AGENTS.md, or skill edits in the feature change. Each finding the user approves SHALL become its own OpenSpec change.
+The aihero review-gate instructions SHALL say that once verify passes, the agent runs /retro on the current session, reading retro/SKILL.md directly if model invocation is disabled. Findings SHALL be written to openspec/changes/<id>/retro.md from the schema template. Findings SHALL be proposals only, with no harness, AGENTS.md, or skill edits in the feature change. Each finding the user approves SHALL become its own OpenSpec change.
 
 #### Scenario: Agent reads the review gate instruction
 - **WHEN** the aihero review-gate instruction is read
@@ -23,3 +23,21 @@ Before archiving, archive-promote SHALL remind exactly once, without blocking, w
 #### Scenario: Wrapper prints the reminder once
 - **WHEN** the archive wrapper or the agent runs archive for an aihero change without retro.md
 - **THEN** each path prints the reminder once from archive-promote
+
+### Requirement: Retro template records sources and findings
+The aihero instructions and retro.md template SHALL say that retro.md starts with a short Sources read: line listing what the agent actually read. Each finding SHALL have a category from the retro skill, a severity, evidence from the session, and a proposed change, ordered by severity. Only applicable categories SHALL be listed. If nothing qualifies, the agent SHALL write a single "No findings: <reason>" line. These contents SHALL remain agent judgment.
+
+#### Scenario: Agent writes retro findings
+- **WHEN** the agent writes retro.md from the schema template
+- **THEN** the template directs it to record sources first and to write ordered findings or a single No findings line
+
+#### Scenario: Finding remains a proposal
+- **WHEN** the agent records a finding
+- **THEN** the instructions say findings are proposals only and each approved finding becomes its own OpenSpec change
+
+### Requirement: Retro reads writing-for-agents directly when unavailable
+The aihero review-gate instructions SHALL tell the agent to read writing-for-agents/SKILL.md directly when the writing-for-agents skill, called by step 1 of retro, cannot be invoked.
+
+#### Scenario: writing-for-agents cannot be invoked
+- **WHEN** the agent runs retro and cannot invoke writing-for-agents
+- **THEN** the instruction tells the agent to read writing-for-agents/SKILL.md directly

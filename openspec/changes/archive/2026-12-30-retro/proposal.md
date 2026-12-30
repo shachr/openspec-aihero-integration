@@ -11,6 +11,8 @@ After OpenSpec verify passes, an aihero change should run the vendored retro ski
 - archive-promote, as a before-archive lifecycle action, reminds without blocking, when an aihero change has no retro.md. bugfix and docs-only skip the reminder.
 - Add a README row for the structural reminder and the agentic retro findings.
 
+- Run retro on the current session, record the sources read, define the finding format, and read writing-for-agents directly when it cannot be invoked.
+
 ## Capabilities
 
 ### New Capabilities

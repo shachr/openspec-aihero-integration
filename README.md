@@ -144,7 +144,7 @@ Standing invariant: every judgment call must be agentic, never keyword or phrase
 | archive-promote | Deterministic | ADR filenames and Status fields; glossary-delta sections, AI Hero term blocks, and in-place merge conflicts |
 | archive | Deterministic | Change name, layout, spec coverage, explicit y/yes confirmation, and command exit status |
 | retro reminder | Deterministic | Whether an aihero change has retro.md; missing file is a reminder and does not block archive |
-| Retro findings | Agentic | The agent runs the retro skill, writes proposals to retro.md, and turns each user-approved finding into its own OpenSpec change |
+| Retro findings | Agentic | The agent runs the retro skill on the current session, records the sources read, writes proposals to retro.md, and turns each user-approved finding into its own OpenSpec change |
 | changeset create, update, check-archive, check-order, check-archive-order | Deterministic | Change-set names, membership metadata, directory state, task and ticket checkboxes, and whether an earlier member is still unarchived |
 | update-regrill | Deterministic | Committed ticket state in git, non-empty update text, and structural grilling validation with rollback |
 | check-tickets | Deterministic | Ticket filenames, numbering, status and reason fields, checkboxes, and git history |

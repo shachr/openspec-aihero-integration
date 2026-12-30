@@ -1,3 +1,4 @@
+import { parse } from "yaml";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -114,4 +115,34 @@ test("archive wrapper prints the missing retro.md reminder exactly once", (t) =>
   const lines = output.split(/\r?\n/).filter((line) => line.includes("retro.md is missing"));
   assert.ok(lines[0].startsWith("[change.archive.before:archive-promote]"), output);
   assert.equal(fs.existsSync(dir), false);
+});
+
+test("retro uses the current session, records sources, and defines proposal findings", () => {
+  const read = (...parts) => fs.readFileSync(path.join(REPO_ROOT, ...parts), "utf8");
+  const schema = parse(read("schemas", "aihero", "schema.yaml"));
+  const preset = parse(read("presets", "aihero.yaml"));
+  const schemaText = [].concat(schema.apply.instruction).join("\n");
+  const presetText = preset.lifecycle.actions["review-gate"].instructions;
+  const template = read("schemas", "aihero", "templates", "retro.md");
+  assert.ok(template.startsWith("Sources read: "));
+  for (const text of [schemaText, presetText]) {
+    const instruction = text.split("\n").find((line) => line.includes("/retro"));
+    assert.ok(instruction);
+    assert.match(instruction, /\/retro\x60?(?: \([^)]*\))? on the current session/);
+    assert.doesNotMatch(instruction, /this change's sessions/);
+    for (const phrase of ["Sources read:", "writing-for-agents/SKILL.md", "cannot be invoked", "severity", "evidence from the session", "proposed change", "only categories that apply", "No findings: <reason>", "proposals only"]) {
+      assert.ok(instruction.includes(phrase), phrase + " missing from: " + instruction);
+    }
+  }
+  for (const category of ["Navigation", "Automated checks", "Coding standards", "Global AGENTS.md", "Tool economy", "No-ops", "Information access"]) {
+    assert.ok(template.includes(category), category);
+  }
+  for (const field of ["Category", "Severity", "Evidence", "Proposed change"]) {
+    assert.ok(template.includes("**" + field + ":**"), field);
+  }
+  assert.match(template, /most to least severe/);
+  assert.match(template, /No findings: <reason>/);
+  assert.match(template, /proposals only/);
+  assert.match(read("src", "retro-reminder.mjs"), /Run \/retro on the current session/);
+
 });

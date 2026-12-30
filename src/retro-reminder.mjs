@@ -15,5 +15,5 @@ export function retroReminder({ repoDir, changeId }) {
   if (!fs.existsSync(changeDir)) return "";
   if (workflowOf(changeDir) !== "aihero") return "";
   if (fs.existsSync(path.join(changeDir, "retro.md"))) return "";
-  return "Reminder: openspec/changes/" + changeId + "/retro.md is missing. Run /retro on this change's sessions and write proposals to retro.md. Archive continues.";
+  return "Reminder: openspec/changes/" + changeId + "/retro.md is missing. Run /retro on the current session and write proposals to retro.md. Archive continues.";
 }
