@@ -51,3 +51,10 @@ The aihero `design.md` template SHALL end with an `## OpenSpec coverage` section
 #### Scenario: Template ends with coverage section
 - **WHEN** the aihero design template is read
 - **THEN** its last section is `## OpenSpec coverage`
+
+### Requirement: Grilling instruction requires confirmed contract sections
+The aihero grilling instruction SHALL tell the agent that each contract section must be explicitly confirmed with the user or marked N/A — confirmed with user: <reason>, with no unconfirmed assumptions.
+
+#### Scenario: Agent receives grilling instructions
+- **WHEN** OpenSpec returns the grilling instruction for an aihero change
+- **THEN** the instruction requires explicit user confirmation or a user-confirmed N/A for each contract section and forbids unconfirmed assumptions

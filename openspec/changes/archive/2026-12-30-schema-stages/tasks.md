@@ -19,3 +19,6 @@
 
 - [x] 4.1 Add the OpenSpec coverage section to the aihero design template and test it
 
+## 5. Confirmed Contract Decisions
+
+- [x] 5.1 Update the grilling instruction to require user confirmation of each contract section and add a test

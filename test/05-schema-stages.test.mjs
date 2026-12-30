@@ -201,3 +201,12 @@ test("aihero design template ends with the OpenSpec coverage section", () => {
   const sections = [...text.matchAll(/^## .+$/gm)].map((m) => m[0]);
   assert.equal(sections.at(-1), "## OpenSpec coverage");
 });
+
+test("grilling instruction requires each contract section to be confirmed with the user", async () => {
+  const { parse } = await import("yaml");
+  const fs = await import("node:fs");
+  const schema = parse(fs.readFileSync(new URL("../schemas/aihero/schema.yaml", import.meta.url), "utf8"));
+  const instruction = schema.artifacts.find((a) => a.id === "grilling").instruction;
+  const assert = (await import("node:assert/strict")).default;
+  assert.ok(instruction.includes('Each contract section must be explicitly confirmed with the user or marked "N/A — confirmed with user: <reason>", with no unconfirmed assumptions.'));
+});

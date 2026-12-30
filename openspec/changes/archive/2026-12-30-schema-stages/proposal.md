@@ -16,6 +16,8 @@ The `aihero` preset needs a custom OpenSpec schema (`proposal → grilling → s
 
 - Add the `## OpenSpec coverage` section to the aihero `design.md` template so generated designs end with the coverage list.
 
+- Make the grilling instruction require every contract section to be explicitly confirmed with the user or marked N/A — confirmed with user: <reason>, with no unconfirmed assumptions. The validate-grilling command checks only structure and literal template leftovers.
+
 ## Capabilities
 
 ### New Capabilities

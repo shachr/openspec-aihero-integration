@@ -45,7 +45,7 @@ artifacts:
       1. `## API Shape & SLA` — endpoints, request/response shapes, errors, auth, latency/availability SLA.
       2. `## Event Shape` — produced/consumed events, payload schemas, ordering/idempotency, versioning.
       3. `## DB Schema & Rollout/Migration` — schema changes, indexes, backfills, zero-downtime migration, rollback plan.
-      You are NOT allowed to assume answers or leave `TBD`/`TODO`/`assumed`. If a surface truly does not apply, explicitly ask the user and record `N/A — confirmed with user: <reason>`.
+      Each contract section must be explicitly confirmed with the user or marked "N/A — confirmed with user: <reason>", with no unconfirmed assumptions. validate-grilling checks only the required sections and literal template leftovers; you are responsible for judging whether every decision was confirmed with the user.
 
       Verify before completing this stage (requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`):
       `openspec-aihero validate-grilling --repo . --change <id>`
