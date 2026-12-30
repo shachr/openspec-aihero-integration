@@ -9,6 +9,7 @@ const PACKAGE_ROOT = path.resolve(__dirname, "..");
 
 export const REQUIRED_AIHERO_SKILLS = [
   "grill-with-docs",
+  "grilling",
   "to-spec",
   "to-tickets",
   "implement-spec",
@@ -22,6 +23,7 @@ function parseArgs(argv) {
     target: process.cwd(),
     link: false,
     force: false,
+    installSkills: false,
     skillsDirs: [],
     json: false,
   };
@@ -31,6 +33,7 @@ function parseArgs(argv) {
     else if (a === "--skills-dir" && argv[i + 1]) opts.skillsDirs.push(path.resolve(argv[++i]));
     else if (a === "--link") opts.link = true;
     else if (a === "--force") opts.force = true;
+    else if (a === "--install-skills") opts.installSkills = true;
     else if (a === "--json") opts.json = true;
     else if (a === "--help" || a === "-h") {
       console.log("Usage: setup.mjs [--target <dir>] [--skills-dir <dir>] [--link] [--force] [--json]");
@@ -82,6 +85,23 @@ export function runSetup(opts) {
 
   if (!fs.existsSync(target)) {
     return { ok: false, errors: ["Target directory does not exist: " + target], actions };
+  }
+
+  // 0. Optionally install unchanged vendored AI Hero skills for Claude Code & Cursor
+  if (opts.installSkills) {
+    const vendorDir = path.join(PACKAGE_ROOT, "vendor", "mattpocock-skills");
+    if (fs.existsSync(vendorDir)) {
+      for (const toolDir of [path.join(target, ".claude", "skills"), path.join(target, ".cursor", "skills")]) {
+        fs.mkdirSync(toolDir, { recursive: true });
+        for (const skill of REQUIRED_AIHERO_SKILLS) {
+          const src = path.join(vendorDir, skill);
+          if (fs.existsSync(src)) {
+            copyDirRecursive(src, path.join(toolDir, skill));
+          }
+        }
+      }
+      actions.push("Installed unchanged vendored AI Hero skills into .claude/skills and .cursor/skills");
+    }
   }
 
   // 1. Verify required AI Hero skills
