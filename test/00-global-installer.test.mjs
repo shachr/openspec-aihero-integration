@@ -313,3 +313,22 @@ test("CRLF checkout keeps integrity hashes stable", async () => {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("install, update, and uninstall include retro and writing-for-agents byte-for-byte", () => {
+  const { sandbox, home, env } = mkIsolatedEnv();
+  try {
+    assert.equal(runCli(["install"], env).status, 0);
+    for (const skill of ["retro", "writing-for-agents"]) {
+      const installed = path.join(home, ".claude", "skills", skill, "SKILL.md");
+      const vendored = path.join(REPO_ROOT, "vendor", "mattpocock-skills", skill, "SKILL.md");
+      assert.equal(fs.readFileSync(installed, "utf8"), fs.readFileSync(vendored, "utf8"));
+    }
+    assert.equal(runCli(["update"], env).status, 0);
+    assert.ok(fs.existsSync(path.join(home, ".claude", "skills", "retro", "SKILL.md")));
+    assert.equal(runCli(["uninstall"], env).status, 0);
+    assert.equal(fs.existsSync(path.join(home, ".claude", "skills", "retro")), false);
+    assert.equal(fs.existsSync(path.join(home, ".claude", "skills", "writing-for-agents")), false);
+  } finally {
+    fs.rmSync(sandbox, { recursive: true, force: true });
+  }
+});
