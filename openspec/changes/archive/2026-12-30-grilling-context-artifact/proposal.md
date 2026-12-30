@@ -10,6 +10,8 @@ Persisting `grilling-context.md` inside `openspec/changes/<id>/` makes the AI He
 - Add `src/validate-grilling.mjs` and wire `openspec-aihero validate-grilling` into the global CLI.
 - Add behavioral CLI test `test/03-grilling-context-artifact.test.mjs`.
 
+- Make validate-grilling reject only missing, empty, or whitespace-only grilling-context.md, removing the arbitrary minimum length. Add an instruction to the grilling template requiring the agent to record decisions explicitly confirmed with the user, with no unconfirmed assumptions.
+
 ## Capabilities
 
 ### New Capabilities

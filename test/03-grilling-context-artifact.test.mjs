@@ -45,3 +45,29 @@ test("validate-grilling requires grilling-context.md and --check-spec requires d
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("validate-grilling checks non-empty content and the template requires confirmed decisions", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-03-empty-"));
+  try {
+    const cDir = path.join(tmp, "openspec", "changes", "g-demo");
+    fs.mkdirSync(cDir, { recursive: true });
+    const g = path.join(cDir, "grilling-context.md");
+    const nl = String.fromCharCode(10);
+    const run = () => runCli(["validate-grilling", "--repo", tmp, "--change", "g-demo", "--json"]);
+    for (const empty of ["", "  " + nl + String.fromCharCode(9)]) {
+      fs.writeFileSync(g, empty);
+      const r = run();
+      assert.equal(r.status, 1);
+      assert.match(r.stdout, /is empty/);
+    }
+    fs.writeFileSync(g, [
+      "# G", "## API Shape & SLA", "GET", "## Event Shape", "None",
+      "## DB Schema & Rollout/Migration", "None",
+    ].join(nl));
+    assert.equal(run().status, 0);
+    const template = fs.readFileSync(path.join(REPO_ROOT, "schemas", "aihero", "templates", "grilling-context.md"), "utf8");
+    assert.match(template, /Record decisions explicitly confirmed with the user, with no unconfirmed assumptions/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

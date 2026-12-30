@@ -8,3 +8,8 @@
 ## 2. AI Hero Spec Lives at design.md
 
 - [x] 2.1 Make `validate-grilling --check-spec` read `design.md` and update the grilling template and tests
+
+## 3. Structural Validation and Confirmed Decisions
+
+- [x] 3.1 Make validate-grilling check only that grilling-context.md is non-empty
+- [x] 3.2 Add the user-confirmation instruction to the grilling template and update tests

@@ -10,8 +10,8 @@ export function validateGrillingContext(repoDir, changeId, { checkSpec = false }
     return { ok: false, errors: ["Missing required artifact: " + grillingPath] };
   }
   const content = fs.readFileSync(grillingPath, "utf8").trim();
-  if (content.length < 20) {
-    errors.push("grilling-context.md is empty or too short to serve as input to /to-spec");
+  if (content.length === 0) {
+    errors.push("grilling-context.md is empty");
   }
   if (checkSpec) {
     const specPath = path.join(changeDir, "design.md");
