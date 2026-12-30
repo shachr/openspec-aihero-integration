@@ -19,3 +19,10 @@ The `aihero` schema SHALL define a `tickets` artifact with `generates: tickets/*
 #### Scenario: Progress and archive follow the ticket files
 - **WHEN** a linked target repo has ticket files with open acceptance boxes
 - **THEN** `openspec instructions apply --json` reports progress summed across `tickets/*.md`, `openspec archive` without `--yes` refuses, and archive succeeds once every ticket box is ticked
+
+### Requirement: Apply instruction requires a passing layout audit
+The `aihero` schema apply instruction SHALL state that `openspec-aihero check-layout --repo . --change <id>` MUST pass before invoking `/implement-spec`.
+
+#### Scenario: Apply instructions mention the layout audit
+- **WHEN** `openspec instructions apply` is queried for an aihero change
+- **THEN** the instruction says check-layout must pass before `/implement-spec`

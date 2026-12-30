@@ -10,6 +10,8 @@ The `aihero` preset needs a custom OpenSpec schema (`proposal → grilling → s
 - Update `presets/aihero.yaml` to use `schema: aihero`.
 - Add behavioral test `test/05-schema-stages.test.mjs` verifying real OpenSpec 2.5.0 preset resolution, stage ordering, and enriched `grilling`/`apply` instructions.
 
+- Require `openspec-aihero check-layout` to pass before invoking `/implement-spec` in the schema's apply instruction.
+
 ## Capabilities
 
 ### New Capabilities

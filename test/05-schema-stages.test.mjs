@@ -11,12 +11,23 @@ const REPO_ROOT = path.resolve(__dirname, "..");
 const CLI_BIN = path.join(REPO_ROOT, "bin", "openspec-aihero.mjs");
 const OPENSPEC_BIN = path.join(REPO_ROOT, "node_modules", ".bin", "openspec");
 
+function installOpenSpecWorkflows(home) {
+  for (const base of [".claude/skills", ".agents/skills"]) {
+    for (const d of ["openspec-propose","openspec-explore","openspec-apply-change","openspec-update-change","openspec-sync-specs","openspec-archive-change","openspec-verify-change"]) {
+      const dir = path.join(home, base, d);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, "SKILL.md"), "# " + d + "\n");
+    }
+  }
+}
+
 test("preset aihero resolves custom schema stages (proposal->grilling->specs->to-spec->tickets) and enriched apply instructions in OpenSpec 2.5", () => {
   const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-05-"));
   const home = path.join(sandbox, "home");
   const xdg = path.join(sandbox, "xdg");
   const target = path.join(sandbox, "target");
   fs.mkdirSync(home, { recursive: true });
+  installOpenSpecWorkflows(home);
   fs.mkdirSync(xdg, { recursive: true });
   fs.mkdirSync(target, { recursive: true });
   const env = { ...process.env, HOME: home, XDG_DATA_HOME: xdg };
@@ -46,6 +57,8 @@ test("preset aihero resolves custom schema stages (proposal->grilling->specs->to
     assert.match(applyInstr.instruction, /implement-spec\/SKILL\.md/);
     assert.match(applyInstr.instruction, /NEVER open a regular/i);
     assert.match(applyInstr.instruction, /NEVER mark a draft PR ready for review/i);
+    assert.match(applyInstr.instruction, /check-layout --repo \. --change <id>/);
+    assert.match(applyInstr.instruction, /MUST pass/);
   } finally {
     fs.rmSync(sandbox, { recursive: true, force: true });
   }
@@ -63,6 +76,7 @@ test("OpenSpec tracks acceptance checkboxes across tickets/*.md in status, list,
   const xdg = path.join(sandbox, "xdg");
   const target = path.join(sandbox, "target");
   for (const d of [home, xdg, target]) fs.mkdirSync(d, { recursive: true });
+  installOpenSpecWorkflows(home);
   const env = { ...process.env, HOME: home, XDG_DATA_HOME: xdg };
 
   try {

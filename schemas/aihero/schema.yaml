@@ -110,6 +110,8 @@ apply:
   requires: [tickets]
   tracks: tickets/*.md
   instruction: |
+    Before invoking `/implement-spec`, run `openspec-aihero check-layout --repo . --change <id>` (requires openspec-aihero CLI >= 0.1.0; if missing, run `openspec-aihero doctor`). It MUST pass; if it fails, fix the reported layout violations before implementing.
+
     Implement this change by reading and following AI Hero's `implement-spec/SKILL.md` (it sets `disable-model-invocation: true`, so read its `SKILL.md` directly from your global skills directory).
 
     **Precedence rule**: The overrides below take strict precedence over conflicting steps in upstream `implement-spec/SKILL.md`. Do NOT edit upstream `implement-spec/SKILL.md`.
