@@ -12,6 +12,7 @@ import { runArchive } from "./archive.mjs";
 import { createChangeSet, updateChangeSet, checkAutoArchive, checkChangeSetOrder, checkArchiveOrder, formatCheckArchive } from "./changeset.mjs";
 import { runUpdateRegrill } from "./update-regrill.mjs";
 import { checkTickets } from "./check-tickets.mjs";
+import { runReviewGate } from "./review-gate.mjs";
 
 function printHelp() {
   console.log(`openspec-aihero v${getCliVersion()}
@@ -43,6 +44,7 @@ Repo & change commands:
   update-regrill [--repo <dir>] --change <id> (--delta <text> | --delta-file <path>) [--json]
   check-tickets [--repo <dir>] --change <id> [--base <ref>] [--json]
       Compares tickets against git <ref> (default HEAD)
+  review-gate [--repo <dir>] --change <id> [--base <ref>] [--json]
 `);
 }
 
@@ -307,6 +309,18 @@ export function main(args) {
     if (opts.json) console.log(JSON.stringify(res, null, 2));
     else if (res.ok) console.log(res.nextStep);
     else console.error("UPDATE REGRILL ERROR: " + res.error);
+    process.exit(res.ok ? 0 : 1);
+  }
+
+  if (cmd === "review-gate") {
+    if (opts.baseError) { console.error("Missing git ref for --base"); process.exit(2); }
+    if (!opts.change) { console.error("Missing --change <id>"); process.exit(2); }
+    const res = runReviewGate({ repoDir: opts.repo, changeId: opts.change, openspecBin: opts.openspecBin, base: opts.base });
+    if (opts.json) console.log(JSON.stringify(res, null, 2));
+    else {
+      console.log(`Review Gate Verdict: ${res.verdict} (authority: ${res.authority}; AI Hero internal review: ${res.aiheroInternalReview})`);
+      for (const c of res.checks) console.log(`  [${c.passed ? "PASS" : "FAIL"}] ${c.name}: ${c.detail}`);
+    }
     process.exit(res.ok ? 0 : 1);
   }
 
