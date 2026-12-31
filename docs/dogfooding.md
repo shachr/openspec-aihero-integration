@@ -46,8 +46,9 @@ Pin setup with `--sha` to the exact head commit, not `--path`. This downloads th
 
 Follow the instructions that `openspec instructions <artifact> --change <id>` prints, and read the linked skills. Use several changes when needed. The [README workflow](../README.md#3-workflow-aihero-preset) describes each stage.
 
-1. **Classification:** Write a proposal and list the golden paths with `openspec-aihero classify-schema --repo .`. Record which path fits and why.
-2. **Grilling:** Grill a full `aihero` feature, including the API, event, and database contracts. Add a glossary delta and an unnumbered ADR so archiving has something to promote.
+1. **Proposal and classification:** Before writing the `aihero` proposal, try an underspecified ask and check that the agent runs the short interview; try a clear ask and check that it skips the interview. In both cases, confirm the restated intent with an explicit yes and check `## Confirmed Intent` in `proposal.md`, including Out of scope. Check that a vague reply does not count as confirmation. Then list the golden paths with `openspec-aihero classify-schema --repo .`. Record which path fits and why. Confirm that `bugfix` and `docs-only` changes need neither the interview nor the restate.
+2. **Grilling:** Grill a full `aihero` feature, considering all five contract surfaces: API/interface, events, database, behavior, and observability. Check that existing facts are looked up rather than asked, touched surfaces are discussed in the usual rounds, and all untouched surfaces are confirmed together in one first-round question. In a separate case, correct that grouped answer and check that the corrected surface opens as a branch. Check that grilling uses the intent from `proposal.md` without asking for it again, and asks one question only if the scope changes. Add a glossary delta and an unnumbered ADR so archiving has something to promote.
+
 3. **Design and specs:** Write the delta specs and design, and check that the design covers the requirements.
 4. **Tickets:** Create tickets and validate them. On a separate feature or before applying this one, introduce a changed requirement and run `openspec-aihero update-regrill`; confirm that the design is regenerated and existing tickets are handled correctly.
 5. **Apply:** Implement the tickets in the todo app and run the app or its tests.

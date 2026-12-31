@@ -45,7 +45,7 @@ test("validate-grilling fails on missing mandatory contract section or TBD place
     // Fully answered passes
     fs.writeFileSync(
       gPath,
-      "# Grilling\n\n## API Shape & SLA\nGET /v1/x returns 200 OK, p99 < 100ms.\n\n## Event Shape\nN/A — confirmed with user: no events.\n\n## DB Schema & Rollout/Migration\nAdd nullable col; zero-downtime deploy.\n"
+      "# Grilling\n\n## API Shape & SLA\nGET /v1/x returns 200 OK, p99 < 100ms.\n\n## Event Shape\nN/A — confirmed with user: no events.\n\n## DB Schema & Rollout/Migration\nAdd nullable col; zero-downtime deploy.\n\n## Behavior Contract\nExisting health responses remain unchanged.\n\n## Observability Contract\nN/A — confirmed with user: no telemetry changes."
     );
     assert.equal(runCli(["validate-grilling", "--repo", tmp, "--change", "c-demo"]).status, 0);
   } finally {
@@ -64,6 +64,8 @@ test("validate-grilling allows the domain words todo/todos but rejects TODO and 
       "## API Shape & SLA", api, "",
       "## Event Shape", "A todo.completed event is emitted when a todo is marked done.", "",
       "## DB Schema & Rollout/Migration", "The todos table stores id, title, and completed; existing rows are migrated.", "",
+      "## Behavior Contract", "Preserves existing todos.", "",
+      "## Observability Contract", "No telemetry changes.", "",
     ].join("\n"));
     const run = () => runCli(["validate-grilling", "--repo", tmp, "--change", "todo-app", "--json"]);
 
@@ -92,6 +94,8 @@ test("validate-grilling leaves natural-language judgment to the agent", () => {
       "# Grilling", "## API Shape & SLA", api,
       "## Event Shape", "None",
       "## DB Schema & Rollout/Migration", "None",
+      "## Behavior Contract", "Preserves existing behavior.",
+      "## Observability Contract", "No telemetry changes.",
     ].join(nl));
     const run = () => runCli(["validate-grilling", "--repo", tmp, "--change", "c-demo", "--json"]);
     for (const text of ["assumed", "assuming", "to be decided", "unanswered", "left to implementation", "tbd", "GET"]) {

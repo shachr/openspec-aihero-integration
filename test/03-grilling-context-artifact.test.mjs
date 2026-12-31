@@ -31,7 +31,7 @@ test("validate-grilling requires grilling-context.md and --check-spec requires d
 
     fs.writeFileSync(
       path.join(cDir, "grilling-context.md"),
-      "# Grilling Context\n\n## API Shape & SLA\nGET /health 200 OK, p99 < 50ms.\n\n## Event Shape\nN/A — confirmed with user: none.\n\n## DB Schema & Rollout/Migration\nN/A — confirmed with user: stateless.\n"
+      "# Grilling Context\n\n## API Shape & SLA\nGET /health 200 OK, p99 < 50ms.\n\n## Event Shape\nN/A — confirmed with user: none.\n\n## DB Schema & Rollout/Migration\nN/A — confirmed with user: stateless.\n\n## Behavior Contract\nExisting health responses remain unchanged.\n\n## Observability Contract\nN/A — confirmed with user: no telemetry changes."
     );
     assert.equal(runCli(["validate-grilling", "--repo", tmp, "--change", "g-demo"]).status, 0);
     assert.equal(runCli(["validate-grilling", "--repo", tmp, "--change", "g-demo", "--check-spec"]).status, 1);
@@ -63,6 +63,8 @@ test("validate-grilling checks non-empty content and the template requires confi
     fs.writeFileSync(g, [
       "# G", "## API Shape & SLA", "GET", "## Event Shape", "None",
       "## DB Schema & Rollout/Migration", "None",
+      "## Behavior Contract", "Preserves GET.",
+      "## Observability Contract", "No telemetry changes.",
     ].join(nl));
     assert.equal(run().status, 0);
     const template = fs.readFileSync(path.join(REPO_ROOT, "schemas", "aihero", "templates", "grilling-context.md"), "utf8");
