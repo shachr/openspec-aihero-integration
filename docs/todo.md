@@ -310,6 +310,90 @@ There is only one skill pack today. Moving the instructions now would add moving
 - [src/changeset.mjs](../src/changeset.mjs), [src/archive-promote.mjs](../src/archive-promote.mjs)
 - Slice 08 [PR #8](https://github.com/shachr/openspec-aihero-integration/pull/8), slice 14 [PR #16](https://github.com/shachr/openspec-aihero-integration/pull/16)
 
+## Setup does not recognize differently cased agent instruction files
+
+### What it is
+
+Make setup detect an existing agent instruction file whose name differs only in letter case from `AGENTS.md`, such as `agents.md` or `Agents.md`, and warn the user with a suggestion to rename it.
+
+### Current behavior
+
+In `src/agent-pointers.mjs`, `prepareAgentPointers` always reads and writes the exact paths `AGENTS.md` and `CLAUDE.md`. On a case-sensitive filesystem such as Linux, a repository that already has `agents.md` gets a separate new `AGENTS.md`, leaving two instruction files. On the default case-insensitive filesystems of macOS and Windows, setup writes into the existing file and keeps its original filename case. A Linux teammate checking out that repository can then have a `CLAUDE.md` containing `@AGENTS.md`, which does not find `agents.md`.
+
+### Problem or risk
+
+Agent instructions become split across files or silently unreadable depending on the operating system. The doctor pointer check also looks for the exact filenames, so it may not explain the mismatch clearly.
+
+### Why it was deferred
+
+The owner deferred this as an edge case. Most repositories use the standard uppercase filename.
+
+### Intended approach and constraints
+
+Compare the entries in the repository's root directory listing with the expected filenames, case-insensitively. If a differently cased file exists, print a warning that names the actual filename and suggests renaming it to the standard name with a command such as `git mv agents.md AGENTS.md`. Do not rename or delete the user's file automatically. Comparing directory entries works on both case-sensitive and case-insensitive filesystems; `fs.existsSync` alone does not. Add behavioral tests for lowercase, mixed-case, and standard names. Renaming a file on a case-insensitive filesystem may require an intermediate temporary name.
+
+### References
+
+- [src/agent-pointers.mjs](../src/agent-pointers.mjs), [src/doctor-repo.mjs](../src/doctor-repo.mjs), [src/setup.mjs](../src/setup.mjs)
+- [test/01-openspec-aihero-setup.test.mjs](../test/01-openspec-aihero-setup.test.mjs)
+- [PR #17](https://github.com/shachr/openspec-aihero-integration/pull/17), which made setup preserve more existing user files
+
+## Classifier rewrites change metadata with duplicate keys
+
+### What it is
+
+Make `openspec-aihero classify-schema` refuse to switch or promote a change when its `.openspec.yaml` contains duplicate YAML keys, such as two `preset:` or `skip_specs:` entries.
+
+### Current behavior
+
+`switchChangeSchema` and `promoteToAihero` in `src/classify-schema.mjs` read `.openspec.yaml` as text and replace or remove individual lines with regular expressions, without first checking for duplicate keys. They rewrite the file even if duplicates remain. Archive checks and the review gate detect the problem later. The promotion path in `src/archive-promote.mjs` and `src/changeset.mjs` uses `duplicateMetadataError` from `src/metadata-error.mjs` to refuse before changing anything.
+
+### Problem or risk
+
+The rewrite changes only some occurrences, so the file can still have an ambiguous preset or skip-specs setting. The user sees an apparently successful classification and discovers the error only at review or archive time. Dogfood runs 12 and 13 found this behavior.
+
+### Why it was deferred
+
+It was recorded as deferred work after those dogfood runs. The later review gate and archive checks still catch duplicate keys before a change is archived.
+
+### Intended approach and constraints
+
+Before writing anything in either switching or promotion, call `duplicateMetadataError`. If it reports duplicates, return a clear error naming the file and duplicate keys and leave `.openspec.yaml` and any tasks unchanged, as the archive checks do. The user or agent decides which duplicate entry to keep; the script should not choose. Add behavioral tests for switching and promotion, and confirm that ordinary metadata files still switch and promote as before.
+
+### References
+
+- [src/classify-schema.mjs](../src/classify-schema.mjs), [src/metadata-error.mjs](../src/metadata-error.mjs)
+- [src/archive-promote.mjs](../src/archive-promote.mjs), [src/archive.mjs](../src/archive.mjs), [src/review-gate.mjs](../src/review-gate.mjs)
+- [PR #11](https://github.com/shachr/openspec-aihero-integration/pull/11) (duplicate-key messages), [PR #16](https://github.com/shachr/openspec-aihero-integration/pull/16) (classifier uses linked presets)
+
+## Change sets accept presets the repository has not enabled
+
+### What it is
+
+Make `openspec-aihero changeset create --preset <name>` and `openspec-aihero changeset update --preset <name>` refuse a preset that is not enabled by the repository's linked presets.
+
+### Current behavior
+
+A repository's `openspec/config.yaml` links preset collections, and each link's `use:` list names the enabled presets. `src/classify-schema.mjs` loads only those presets and refuses to switch a change to any other one. `createChangeSet` and `updateChangeSet` in `src/changeset.mjs` do not perform that check: `setChangeSetField` writes the given preset, or the default `aihero`, into the `.openspec.yaml` of each new child change. OpenSpec rejects an unavailable preset only when a later command resolves that child change.
+
+### Problem or risk
+
+A user can create a change set that reports success but contains changes whose workflow cannot be resolved. Creation can also commit and remove a replaced source change, so discovering the invalid preset afterwards makes recovery harder. The children may also use a workflow the repository intentionally disabled.
+
+### Why it was deferred
+
+The linked-preset fix in slice 14 was kept small and focused on the classifier, which was the only command reading the bundled schemas for repository decisions. The changeset gap was reported as a follow-up.
+
+### Intended approach and constraints
+
+Before creating or changing any files, check the preset for newly created children against the same linked presets the classifier uses, through `loadAvailableSchemas` in `src/classify-schema.mjs`. If the preset is not enabled, refuse without changes and name the available presets. If the repository has no linked presets or the collection cannot be resolved, return a clear error with a fix. Existing children keep their current metadata, so grouping only existing changes or checking an archive need not require a new preset; decide this case explicitly in the implementation. Add behavioral tests for create, update (add and split), default `aihero`, and refusal before any commit or deletion.
+
+### References
+
+- [src/changeset.mjs](../src/changeset.mjs), [src/classify-schema.mjs](../src/classify-schema.mjs)
+- [test/08-change-set-support.test.mjs](../test/08-change-set-support.test.mjs), [test/09-dynamic-changeset-updates.test.mjs](../test/09-dynamic-changeset-updates.test.mjs), [test/14-classifier-linked-presets.test.mjs](../test/14-classifier-linked-presets.test.mjs)
+- [PR #8](https://github.com/shachr/openspec-aihero-integration/pull/8), [PR #9](https://github.com/shachr/openspec-aihero-integration/pull/9), [PR #16](https://github.com/shachr/openspec-aihero-integration/pull/16)
+
 # Owner follow-ups (not code)
 
 ## Enable automatic deletion of merged head branches
