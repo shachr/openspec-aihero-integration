@@ -1,0 +1,28 @@
+name: docs-only
+version: 1
+description: "Golden-path schema for documentation-only changes. Sets skip_specs: true and skips grilling/specs/to-spec. Match when: editing only README, markdown docs, guides, comments, or runbooks. Disqualifiers: the change adds a new capability, a new API or endpoint, an event, or a DB migration or schema change, or needs non-trivial design decisions (alternatives, architecture), or changes any runtime code."
+artifacts:
+  - id: proposal
+    generates: proposal.md
+    description: Brief proposal stating which docs change and why
+    template: proposal.md
+    instruction: |
+      State which documentation files are being added or updated and why.
+      Make sure `.openspec.yaml` has `skip_specs: true` (classification normally sets it; don't add a second copy) since no runtime behavior changes.
+    requires: []
+  - id: tasks
+    generates: tasks.md
+    description: Checklist of documentation edits and link/command verification
+    template: tasks.md
+    instruction: |
+      List each documentation edit and how to verify links or example commands.
+
+      Before writing or updating this artifact, re-read the proposal and any delta specs and judge them against these disqualifiers: a new capability, a new API or endpoint, an event, a DB migration or schema change, or non-trivial design decisions (alternatives, architecture), and any runtime code change. State a one-line verdict with a reason. If any disqualifier applies, stop and run openspec-aihero classify-schema --promote <id> --reason "<reason>", then resume at grilling.
+    requires:
+      - proposal
+apply:
+  requires: [tasks]
+  tracks: tasks.md
+  instruction: |
+    Apply the documentation edits, verify links and commands, and mark tasks complete in `tasks.md`.
+    Never open a regular PR; at most open a draft PR and never mark it ready for review.

@@ -1,0 +1,39 @@
+name: bugfix
+version: 1
+description: "Golden-path schema for isolated, reproducible bug fixes to existing behavior. Skips grilling and /to-spec. Match when: fixing a defect or regression in existing code with a clear reproduction. Disqualifiers: the change adds a new capability, a new API or endpoint, an event, or a DB migration or schema change, or needs non-trivial design decisions (alternatives, architecture)."
+artifacts:
+  - id: proposal
+    generates: proposal.md
+    description: Brief bugfix proposal describing the defect, root cause, and expected behavior
+    template: proposal.md
+    instruction: |
+      Document the bug, reproduction steps, root cause, and minimal fix in `proposal.md`.
+      List the existing capability under Modified Capabilities. Alternatively, if the change needs no specs, make sure `.openspec.yaml` has `skip_specs: true` (check the existing file and edit an existing `skip_specs` entry; don't add a second copy).
+    requires: []
+  - id: specs
+    generates: "specs/**/*.md"
+    description: Delta spec capturing the corrected observable behavior
+    template: spec.md
+    instruction: |
+      Write a focused delta spec under `specs/<capability>/spec.md` capturing the regression scenario.
+      A new capability's spec needs a `## Purpose` of at least 50 characters, which OpenSpec strict validation requires.
+
+      Before writing or updating this artifact, re-read the proposal and any delta specs and judge them against these disqualifiers: a new capability, a new API or endpoint, an event, a DB migration or schema change, or non-trivial design decisions (alternatives, architecture). State a one-line verdict with a reason. If any disqualifier applies, stop and run openspec-aihero classify-schema --promote <id> --reason "<reason>", then resume at grilling.
+    requires:
+      - proposal
+  - id: tasks
+    generates: tasks.md
+    description: Minimal checklist to reproduce with a failing test, fix, and verify
+    template: tasks.md
+    instruction: |
+      Create a concise `tasks.md` checklist: reproduce with a failing test, apply the fix, and verify tests pass.
+
+      Before writing or updating this artifact, re-read the proposal and any delta specs and judge them against these disqualifiers: a new capability, a new API or endpoint, an event, a DB migration or schema change, or non-trivial design decisions (alternatives, architecture). State a one-line verdict with a reason. If any disqualifier applies, stop and run openspec-aihero classify-schema --promote <id> --reason "<reason>", then resume at grilling.
+    requires:
+      - specs
+apply:
+  requires: [tasks]
+  tracks: tasks.md
+  instruction: |
+    Write a failing test that reproduces the bug, apply the minimal fix, verify tests pass, and mark tasks complete in `tasks.md`.
+    Never open a regular PR; at most open a draft PR and never mark it ready for review.

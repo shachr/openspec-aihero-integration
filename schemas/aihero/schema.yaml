@@ -18,7 +18,13 @@ artifacts:
       - **Impact**: Affected modules, APIs, events, schemas, or systems.
 
       Research existing specs first with `openspec list --specs` and `openspec show "<id>" --type spec --json --no-scenarios`.
-      Every change must declare at least one capability or set `skip_specs: true` in `.openspec.yaml`.
+      Every change must declare at least one capability. Alternatively, if the change needs no specs, make sure `.openspec.yaml` has `skip_specs: true` (check the existing file and edit an existing `skip_specs` entry; don't add a second copy).
+
+      **Golden-path classification (required at end of proposal stage)**:
+      1. List the available golden-path schemas with their match criteria and disqualifiers by running `openspec-aihero classify-schema --repo .` (requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`).
+      2. Judge this proposal against each golden-path schema's match criteria and disqualifiers, pick the schema, and state a one-line reason.
+      3. Switch by running `openspec-aihero classify-schema --repo . --change <id> --schema <name> --reason "<one-line reason>"` and inform the user of the decision.
+      4. When in doubt, stay on `aihero` and inform the user.
     requires: []
 
   - id: grilling
@@ -27,6 +33,8 @@ artifacts:
     template: grilling-context.md
     instruction: |
       Run AI Hero grilling to sharpen the design before writing specs.
+
+      If .openspec.yaml contains x-promoted-from, this change was promoted from a golden-path schema: any existing delta specs came from the golden path and must be revisited after grilling.
 
       **Precedence rule**: These schema instructions take precedence over any conflicting path, format, or workflow step in the upstream AI Hero skills (`grill-with-docs`, `grilling`, `domain-modeling`). Do NOT modify the upstream skill files.
 

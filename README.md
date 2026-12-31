@@ -14,3 +14,13 @@ To move the vendored skills to a new upstream commit:
 2. Run `npm run vendor:check` to verify the vendored files against the pinned upstream commit. It fails if any file is missing, extra, or different.
 3. Review `git diff`, including any upstream changes that conflict with this project's overrides, then run `npm test` and `openspec validate --all --strict`.
 4. Commit the result in a pull request. Users receive the new skills after upgrading the CLI and running `openspec-aihero update`.
+
+## Golden-path classification
+
+The agent classifies each proposal and decides whether a golden-path change still fits. The CLI provides only the mechanics:
+
+- `openspec-aihero classify-schema --repo .` lists the available golden-path schemas with the match criteria and disqualifiers from their schema descriptions.
+- `openspec-aihero classify-schema --repo . --change <id> --schema <name> --reason "<text>"` switches the change and records the reason as `x-classification-reason` in `.openspec.yaml`.
+- `openspec-aihero classify-schema --repo . --promote <id> --reason "<text>"` returns a golden-path change to `aihero`. It refuses once any task or ticket is ticked.
+
+When in doubt, the agent stays on `aihero`. Before implementing a bugfix or docs-only change, `check-layout` runs as a deterministic check and the agent re-judges the proposal and delta specs against the disqualifiers. Automated tests cover the CLI mechanics; judgment quality is covered by future agentic evals.

@@ -8,7 +8,7 @@ import { runDoctor } from "./doctor.mjs";
 import { prepareAgentPointers, writeAgentPointers } from "./agent-pointers.mjs";
 
 export const DEFAULT_PRESET_REPO = "https://github.com/shachr/openspec-aihero-integration";
-export const DEFAULT_PRESETS = ["aihero"];
+export const DEFAULT_PRESETS = ["aihero", "bugfix", "docs-only"];
 
 export function runSetup({
   target = process.cwd(),

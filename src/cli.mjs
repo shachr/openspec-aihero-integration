@@ -6,6 +6,7 @@ import { runSetup, DEFAULT_PRESET_REPO, DEFAULT_PRESETS } from "./setup.mjs";
 import { auditChangeLayout } from "./check-layout.mjs";
 import { validateGrillingContext } from "./validate-grilling.mjs";
 import { checkSpecCoverage } from "./check-spec-coverage.mjs";
+import { classifyAndSwitch, promoteToAihero } from "./classify-schema.mjs";
 
 function printHelp() {
   console.log(`openspec-aihero v${getCliVersion()}
@@ -23,6 +24,10 @@ Repo & change commands:
   check-layout [--repo <dir>] --change <id> [--json]
   check-spec-coverage [--repo <dir>] --change <id> [--json]
   validate-grilling [--repo <dir>] --change <id> [--check-spec] [--json]
+  classify-schema [--repo <dir>] [--json]
+      List golden-path schemas with their match criteria and disqualifiers
+  classify-schema [--repo <dir>] --change <id> --schema <name> [--reason <text>] [--json]
+  classify-schema --promote <id> [--repo <dir>] [--reason <text>] [--json]
 `);
 }
 
@@ -31,6 +36,7 @@ function parseFlags(argv) {
     force: false,
     json: false,
     skipDoctor: false,
+    blockRootDocs: false,
     checkSpec: false,
     repo: process.cwd(),
     target: process.cwd(),
@@ -40,6 +46,9 @@ function parseFlags(argv) {
     presets: DEFAULT_PRESETS,
     openspecBin: "",
     change: "",
+    schema: "",
+    reason: undefined,
+    promote: "",
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -55,6 +64,8 @@ function parseFlags(argv) {
     else if (a === "--use" && argv[i + 1]) opts.presets = argv[++i].split(",").map((s) => s.trim()).filter(Boolean);
     else if (a === "--openspec-bin" && argv[i + 1]) opts.openspecBin = path.resolve(argv[++i]);
     else if (a === "--change" && argv[i + 1]) opts.change = argv[++i];
+    else if ((a === "--schema" || a === "--reason") && argv[i + 1] !== undefined) opts[a.slice(2)] = argv[++i];
+    else if (a === "--promote" && argv[i + 1]) opts.promote = argv[++i];
   }
   return opts;
 }
@@ -138,6 +149,30 @@ export function main(args) {
     if (opts.json) console.log(JSON.stringify(res, null, 2));
     else if (res.ok) console.log("grilling-context.md valid for " + opts.change);
     else for (const e of res.errors) console.error("GRILLING ERROR: " + e);
+    process.exit(res.ok ? 0 : 1);
+  }
+
+  if (cmd === "classify-schema") {
+    const flags = args.slice(1);
+    for (const flag of ["--check-fit", "--switch"]) {
+      if (flags.includes(flag)) {
+        console.error("CLASSIFY ERROR: " + flag + " was removed. List schemas with classify-schema, switch with --schema <name>, or use --promote <id>.");
+        process.exit(2);
+      }
+    }
+    for (const flag of ["--schema", "--reason", "--promote"]) {
+      const i = flags.indexOf(flag);
+      if (i !== -1 && (flags[i + 1] === undefined)) {
+        console.error("CLASSIFY ERROR: " + flag + " requires a value");
+        process.exit(2);
+      }
+    }
+    const res = opts.promote
+      ? promoteToAihero(opts.repo, opts.promote, { reason: opts.reason })
+      : classifyAndSwitch(opts.repo, opts.change, { schema: opts.schema, reason: opts.reason });
+    if (opts.json) console.log(JSON.stringify(res, null, 2));
+    else if (res.ok) console.log(res.message);
+    else console.error((opts.promote ? "PROMOTE ERROR: " : "CLASSIFY ERROR: ") + res.error);
     process.exit(res.ok ? 0 : 1);
   }
 
