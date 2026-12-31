@@ -1,0 +1,128 @@
+# Spec Delta
+
+## Purpose
+
+Decomposes oversized proposals into linked change sets using `x-change-set` and auto-archives them when all members are archived.
+
+## ADDED Requirements
+
+### Requirement: Change-set creation links child changes and auto-archives on final member archive
+`openspec-aihero changeset create` SHALL create `openspec/changesets/<slug>/`, set `x-change-set: <slug>` on child changes, and remove the replaced change; `openspec-aihero changeset check-archive` (wired to `change.archive.completed`) SHALL move the change set to `openspec/changesets/archive/<slug>` once all member changes are archived.
+
+#### Scenario: Change set archives only after all member changes are archived
+- **WHEN** every member change in a change set is archived via `openspec archive --yes`
+- **THEN** `openspec-aihero changeset check-archive` moves `openspec/changesets/<slug>` to `openspec/changesets/archive/<slug>`
+
+### Requirement: Change-set location is its only state
+A change set SHALL store no status or state field in its `README.md` or `changeset.json`. The change set is active while it is under `openspec/changesets/<slug>` and archived once moved to `openspec/changesets/archive/<slug>`.
+
+#### Scenario: Archiving moves the change set without changing its contents
+- **WHEN** a change set is created and later archived
+- **THEN** its directory has moved to `openspec/changesets/archive/<slug>` and its `README.md` and `changeset.json` contain no status
+
+### Requirement: Terminal archive completes change-set archiving
+After `openspec archive` succeeds, `openspec-aihero archive` SHALL run the AI Hero change's archive.completed action `changeset check-archive`. If OpenSpec archive fails, the command SHALL not run that action; if the completed action fails, the command SHALL exit non-zero.
+
+#### Scenario: Last member is archived from the terminal
+- **WHEN** the last active member of a change set is archived with `openspec-aihero archive --change <id> --yes`
+- **THEN** the change and its change set are both archived
+
+#### Scenario: OpenSpec archive fails
+- **WHEN** `openspec archive` fails inside the wrapper
+- **THEN** `changeset check-archive` does not run
+
+### Requirement: Change sets work through project lifecycle for every schema
+The aihero preset SHALL NOT declare the change-set archive trigger. Setup SHALL merge a project-level lifecycle into openspec/config.yaml idempotently, without duplicating preset action ids. That lifecycle SHALL check change-set archiving after archive, and SHALL block apply while an earlier change-set member is not done. A member is done when all its tracked tickets or tasks are ticked, or it is archived. The failure SHALL name the blocking member.
+
+#### Scenario: Setup writes the project lifecycle once
+- **WHEN** setup runs twice in a repository
+- **THEN** openspec/config.yaml contains one lifecycle block with the change-set archive check and the apply order check, and lifecycle actions resolve without duplicate action ids
+
+#### Scenario: Apply order names the blocking member
+- **WHEN** a change belongs to a change set and an earlier member is not done
+- **THEN** changeset check-order exits non-zero and names that earlier member
+
+### Requirement: Terminal archive reports change-set progress for every schema
+openspec-aihero archive SHALL, after archiving a change that belongs to a change set, report progress such as the number archived of the total and the next member, archive the set when the last member is archived, and SHALL NOT warn after archive when the member was archived before an earlier member.
+
+#### Scenario: Archive reports progress and warns on out-of-order archive
+- **WHEN** a later member of a change set is archived before an earlier member
+- **THEN** archive succeeds, reports how many members are archived and the next member, and does not warn after archive
+
+### Requirement: Archive omits redundant change-set output
+openspec-aihero archive SHALL NOT print "No completed change sets to archive.". When no change set was archived, the change-set archive action SHALL print nothing.
+
+#### Scenario: Change-set member archive
+- **WHEN** openspec-aihero archive archives a member of a change set
+- **THEN** the output reports change-set progress and does not print "No completed change sets to archive."
+
+#### Scenario: Standalone change archive
+- **WHEN** openspec-aihero archive archives a change outside any change set and no change set was archived
+- **THEN** the output does not print "No completed change sets to archive."
+
+### Requirement: CLI help lists the change-set order check
+openspec-aihero help SHALL list changeset check-order with a one-line description.
+
+#### Scenario: Show help
+- **WHEN** the user runs openspec-aihero --help
+- **THEN** the help lists changeset check-order and describes that it blocks apply until earlier change-set members are done
+
+### Requirement: Change-set check-archive prints readable progress
+openspec-aihero changeset check-archive SHALL print a readable line for each change set unless --json is passed: "<n> of <m> archived in <slug>; next: <id>", or that the set was archived. The changeset-check-archive lifecycle instruction SHALL tell the agent to relay that line to the user.
+
+#### Scenario: Human check-archive output
+- **WHEN** changeset check-archive runs without --json on an active change set
+- **THEN** it prints the archived count, the slug, and the next member, and does not print a JSON blob
+
+### Requirement: Archive confirms out-of-order change-set members before archiving
+Archive preflight SHALL warn and ask for confirmation when an earlier member is still unarchived. --yes SHALL continue. A non-interactive run without --yes SHALL abort with nothing changed. Setup SHALL add a project change.archive.before action telling the agent to run changeset check-archive-order and confirm with the user. The check SHALL NOT block.
+
+#### Scenario: Non-interactive out-of-order archive without yes
+- **WHEN** a later change-set member is archived without --yes and stdin is not a terminal, and an earlier member is still unarchived
+- **THEN** archive exits non-zero, prints the warning, and changes nothing
+
+### Requirement: Out-of-order archive uses one terminal prompt
+On a TTY, an out-of-order openspec-aihero archive SHALL print the order warning above the usual archive question and SHALL ask only once. One y SHALL continue, and n SHALL cancel with nothing changed. --yes SHALL skip the prompt. A non-interactive run without --yes SHALL abort with nothing changed.
+
+#### Scenario: One prompt on a terminal
+- **WHEN** an out-of-order archive runs on a TTY
+- **THEN** the order warning is printed above the usual archive question, and only one confirmation is asked
+
+### Requirement: Archive order check asks the agent to confirm
+When changeset check-archive-order reports an earlier unarchived member, its message SHALL end with "Confirm with the user before archiving." The command SHALL still exit 0.
+
+#### Scenario: Out-of-order check message
+- **WHEN** changeset check-archive-order finds an earlier unarchived member
+- **THEN** it exits 0 and its message ends with Confirm with the user before archiving.
+
+### Requirement: Change-set instruction avoids duplicate metadata
+The aihero proposal instruction for decomposing a change SHALL tell the agent to make sure each smaller change has x-change-set in .openspec.yaml, noting that changeset create normally sets it and that the agent must not add a second copy.
+
+#### Scenario: Agent decomposes a change
+- **WHEN** the agent reads the change-set decomposition instruction
+- **THEN** it says changeset create normally sets x-change-set and warns against adding a second copy
+
+### Requirement: Project archive check rejects duplicate metadata for every schema
+The project-level change.archive.before command, changeset check-archive-order, SHALL first check the change's .openspec.yaml for duplicate YAML keys for every schema, including bugfix and docs-only. A duplicate SHALL cause a non-zero exit naming the key and file. Setup SHALL refresh the stored instruction to tell the agent to stop when this check fails.
+
+#### Scenario: Docs-only change has duplicate metadata
+- **WHEN** the agent runs changeset check-archive-order for a bugfix or docs-only change whose .openspec.yaml has a duplicate key
+- **THEN** the command exits non-zero and names the duplicate key and the file
+
+### Requirement: Replacement requires an existing active change
+When changeset create receives --replace-change, it SHALL require that id to name an existing active change directory under openspec/changes/. Otherwise it SHALL exit non-zero before writing anything, with an error naming the missing change. Git HEAD and all files SHALL remain unchanged.
+
+#### Scenario: Missing change to replace
+- **WHEN** changeset create is run with --replace-change nope and openspec/changes/nope does not exist
+- **THEN** the command exits non-zero, names nope, and leaves Git HEAD and all files unchanged
+
+### Requirement: Setup refresh is byte-stable
+When setup refreshes an existing changeset-check-archive or changeset-check-archive-order action in openspec/config.yaml, it SHALL write the current instructions without adding a trailing blank line to that action. After setup, running setup again with the same options SHALL leave openspec/config.yaml byte-identical.
+
+#### Scenario: Refresh an older archive instruction twice
+- **WHEN** setup refreshes an older changeset-check-archive-order instruction and setup is then run again with the same options
+- **THEN** the first run writes the current instructions with no extra blank line after the action, and the second run changes no bytes
+
+#### Scenario: Rerun setup on a newly created config
+- **WHEN** setup creates openspec/config.yaml and is run again with the same options
+- **THEN** the config remains byte-identical

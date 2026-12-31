@@ -6,7 +6,7 @@ This repository is built in stacked slices, one OpenSpec change and one pull req
 
 ## Archiving a change from the terminal
 
-Run `openspec-aihero archive --repo . --change <id>` (add `--yes` to confirm without a prompt). This runs the change's archive.before actions, such as `archive-promote`, and then `openspec archive`. If a step fails, later steps do not run.
+Run `openspec-aihero archive --repo . --change <id>` (add `--yes` to confirm without a prompt). This runs the change's archive.before actions, such as `archive-promote`, and then `openspec archive`, followed by the archive.completed actions, such as `changeset check-archive`. If a step fails, later steps do not run.
 
 ## Bumping vendored AI Hero skills
 

@@ -9,6 +9,7 @@ import { checkSpecCoverage } from "./check-spec-coverage.mjs";
 import { checkGlossaryDelta } from "./glossary-delta.mjs";
 import { checkPurposeLength } from "./check-purpose.mjs";
 import { explainMetadataError } from "./metadata-error.mjs";
+import { checkAutoArchive, changeSetProgress, checkArchiveOrder } from "./changeset.mjs";
 
 
 function snapshotTree(dir, snap) {
@@ -72,6 +73,26 @@ const actions = {
   },
 };
 
+const changeSetArchiveAction = (root) => {
+  const result = checkAutoArchive({ repoDir: root });
+  if (!result.ok) return { ok: false, error: result.error || "Change-set archive check failed.", result };
+  return {
+    ok: true,
+    result,
+    message: result.archived.length
+      ? "Archived change set(s): " + result.archived.map((c) => c.slug).join(", ")
+      : "",
+  };
+};
+
+actions["changeset-auto-archive"] = changeSetArchiveAction;
+actions["changeset-check-archive"] = changeSetArchiveAction;
+actions["changeset-check-archive-order"] = (root, change) => {
+  const result = checkArchiveOrder({ repoDir: root, changeId: change });
+  if (!result.ok) return { ok: false, error: result.error, result };
+  return { ok: true, result, message: result.warning || result.message || "" };
+};
+
 export function registerArchiveAction(id, action) {
   actions[id] = action;
 }
@@ -97,7 +118,18 @@ function confirmTerminal(change) {
   fs.writeSync(2, "Archive change '" + change + "' and run its archive lifecycle actions? [y/N] ");
   let answer = "";
   const buf = Buffer.alloc(1);
-  while (fs.readSync(0, buf, 0, 1, null) === 1) {
+  while (true) {
+    let n = 0;
+    try {
+      n = fs.readSync(0, buf, 0, 1, null);
+    } catch (err) {
+      if (err.code === "EAGAIN") {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+        continue;
+      }
+      throw err;
+    }
+    if (n !== 1) break;
     const ch = buf.toString();
     if (ch === "\n") break;
     answer += ch;
@@ -159,6 +191,20 @@ export function runArchive({ repo = process.cwd(), change = "", yes = false, ope
     const purpose = checkPurposeLength({ repoDir: root, changeId: change });
     if (!purpose.ok) return fail("Purpose length check failed for '" + change + "'; nothing was changed. " + purpose.errors.join(" "));
 
+    const order = checkArchiveOrder({ repoDir: root, changeId: change });
+    if (!order.ok) return fail(order.error || "Change-set archive order check failed.");
+    let orderConfirmed = false;
+    if (order.outOfOrder && order.outOfOrder.length && !yes) {
+      const warning = "Warning: " + order.warning;
+      if (process.stdin.isTTY && process.stderr.isTTY) {
+        process.stderr.write(warning + "\n");
+        if (!confirmTerminal(change)) return fail(warning + " Archive cancelled; nothing was changed.");
+        orderConfirmed = true;
+      } else {
+        return fail(warning + " Rerun with --yes to confirm; nothing was changed.");
+      }
+    }
+
     const remaining = apply.progress?.remaining || 0;
     if (remaining > 0 && !yes) {
       return fail("Change '" + change + "' has " + remaining + " incomplete task(s); nothing was changed.");
@@ -166,7 +212,7 @@ export function runArchive({ repo = process.cwd(), change = "", yes = false, ope
     const validation = os(["validate", change, "--type", "change"]);
     if (!validation.ok) return fail((validation.stderr + validation.stdout).trim() || "Change validation failed.");
 
-    let confirmed = yes;
+    let confirmed = yes || orderConfirmed;
     if (!confirmed) {
       const specDir = path.join(changeDir, "specs");
       const hasSpecs = fs.existsSync(specDir) && fs.readdirSync(specDir).length > 0;
@@ -207,7 +253,12 @@ export function runArchive({ repo = process.cwd(), change = "", yes = false, ope
     promotionSnapshot = null;
     const completedError = execute(completed, "change.archive.completed");
     if (completedError) return fail(completedError, { archived: true });
-    return { ok: true, change, archived: true, steps };
+    stage = "change-set progress";
+    const progress = changeSetProgress({ repoDir: root, changeId: change });
+    if (progress) {
+      steps.push({ step: stage, ok: true, message: "Change set '" + progress.slug + "': " + progress.message });
+    }
+    return { ok: true, change, archived: true, steps, ...(progress ? { changeSet: progress } : {}) };
   } catch (err) {
     if (promotionSnapshot) {
       try {

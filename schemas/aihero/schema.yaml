@@ -25,6 +25,19 @@ artifacts:
       2. Judge this proposal against each golden-path schema's match criteria and disqualifiers, pick the schema, and state a one-line reason.
       3. Switch by running `openspec-aihero classify-schema --repo . --change <id> --schema <name> --reason "<one-line reason>"` and inform the user of the decision.
       4. When in doubt, stay on `aihero` and inform the user.
+
+      **Scope check & change-set decomposition (Addy Osmani Phase 0 Scope Check)**:
+      If no golden-path schema matched, check whether this proposal is too large for a single change. Decompose into a **change set** when ANY of these Phase 0 detection criteria apply:
+      - The requirement names distinct capabilities with their own consumers or data (e.g. identity, billing, notifications, reporting).
+      - Acceptance criteria cluster into groups that could ship and be verified separately.
+      - One capability could be cut or replaced without rewriting the others' requirements.
+
+      **What `x-change-set` means and when it applies**:
+      - `x-change-set: <slug>` is a custom metadata key in a child change's `.openspec.yaml` (the `x-` prefix avoids collision with core OpenSpec fields) linking that change to `openspec/changesets/<slug>/`.
+      - Make sure `.openspec.yaml` has `x-change-set: <slug>` on every smaller change created when decomposing an oversized proposal (changeset create normally sets it; don't add a second copy). Do NOT set it on standalone single-capability changes.
+      - Run (requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`):
+        `openspec-aihero changeset create --repo . --slug <slug> --changes c1,c2,... --replace-change <orig-id>`
+      - When all member changes are archived, the project lifecycle's `change.archive.completed` action, written by setup, moves `openspec/changesets/<slug>` to `openspec/changesets/archive/<slug>`. From the terminal, `openspec-aihero archive --repo . --change <id>` performs the whole archive sequence. The folder location is the only state: `openspec/changesets/<slug>` is active and `openspec/changesets/archive/<slug>` is archived. Do not record a separate change-set status.
     requires: []
 
   - id: grilling
