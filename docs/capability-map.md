@@ -1,4 +1,4 @@
-> **Note:** This is the owner's original plan for the slices, preserved verbatim below. The as-built slices differ in places; see the [README](../README.md) and the [stack and merge order](merging-the-stack.md) for what was actually built.
+> **Note:** This is the owner's original plan for the slices, preserved verbatim below. The as-built slices differ in places; see the [README](../README.md) and the [stack and merge order](todo.md#merge-the-stacked-pull-requests) for what was actually built.
 
 # OpenSpec + AIHero Integration — Capability Map
 

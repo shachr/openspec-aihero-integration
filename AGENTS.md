@@ -1,11 +1,11 @@
 # Working on openspec-aihero-integration
 
-These rules apply to every contributor to this repository, whether an agent or a human. Read the [README](README.md) for how the integration works and [docs/capability-map.md](docs/capability-map.md) for the owner's original plan. The implemented slices are listed in [docs/merging-the-stack.md](docs/merging-the-stack.md).
+These rules apply to every contributor to this repository, whether an agent or a human. Read the [README](README.md) for how the integration works and [docs/capability-map.md](docs/capability-map.md) for the owner's original plan. The implemented slices are listed in [docs/todo.md](docs/todo.md#merge-the-stacked-pull-requests).
 
 ## Owner working rules
 
 - **Use the OpenSpec flow for every change, including documentation.** Propose the change, complete the stages of its schema (choose `docs-only` for documentation-only changes), apply it, verify it, and archive it, so the intent and specifications are recorded with the result. Refresh change definitions with `npx openspec update` when OpenSpec's instruction files need refreshing.
-- **One change, one small PR.** Each slice gets one OpenSpec change and one pull request, kept small enough to review on its own. Create a new branch stacked on the previous slice and open the PR against that previous branch. Agents never merge; only the owner merges. See [merging the stack](docs/merging-the-stack.md).
+- **One change, one small PR.** Each slice gets one OpenSpec change and one pull request, kept small enough to review on its own. Create a new branch stacked on the previous slice and open the PR against that previous branch. Agents never merge; only the owner merges. See [merging the stack](docs/todo.md#merge-the-stacked-pull-requests).
 - **Never change stock skills.** Vendored AI Hero skills (`vendor/mattpocock-skills/`) and OpenSpec's own `openspec-*` skills and commands must stay identical to upstream so they can be upgraded predictably. Upgrade them only through the [vendor-bump flow](README.md#bumping-vendored-ai-hero-skills). Put overrides in schema instructions (`schemas/<name>/schema.yaml`) and preset instructions (`presets/<name>.yaml`).
 - **Judgment is agentic.** Agents decide questions that require interpretation; scripts only check structure, such as files, fields, and links. See [deterministic vs agentic checks](README.md#deterministic-vs-agentic-checks).
 - **Share reusable parts and pin managed presets.** Follow [reusable parts and managed presets](README.md#reusable-parts-and-managed-presets), including its temporary exception, so more than one skill pack can use the integration.

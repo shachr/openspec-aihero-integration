@@ -10,7 +10,7 @@ Integrates **OpenSpec (2.5.0+)** with **AI Hero** (Matt Pocock's engineering ski
 
 - [AGENTS.md](AGENTS.md): working rules for agents and humans contributing to this repository.
 - [Original capability map](docs/capability-map.md): the owner's initial plan for the slices.
-- [Merging the stack](docs/merging-the-stack.md): the implemented slices in merge order and the steps for merging them.
+- [Merging the stack](docs/todo.md#merge-the-stacked-pull-requests): the implemented slices in merge order and the owner's temporary instructions for merging them.
 
 ## 1. Install, Update, and Uninstall the Global CLI
 
