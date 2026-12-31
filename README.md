@@ -6,6 +6,12 @@ Integrates **OpenSpec (2.5.0+)** with **AI Hero** (Matt Pocock's engineering ski
 2. **One OpenSpec preset collection** (`presets/aihero.yaml`, `presets/bugfix.yaml`, `presets/docs-only.yaml`, plus `schemas/`) linked by commit SHA in each target repo's `openspec/config.yaml`.
 3. **Reusable preset configuration** — schemas and skill files stay in the integration package; setup writes only the preset link and agent guidance into a target repository. Upstream AI Hero skills and OpenSpec-managed `openspec-*` skills and commands remain unmodified; workflow overrides live inside schema and preset `instruction` fields.
 
+## Contributing and project history
+
+- [AGENTS.md](AGENTS.md): working rules for agents and humans contributing to this repository.
+- [Original capability map](docs/capability-map.md): the owner's initial plan for the slices.
+- [Merging the stack](docs/merging-the-stack.md): the implemented slices in merge order and the steps for merging them.
+
 ## 1. Install, Update, and Uninstall the Global CLI
 
 ### Install once per machine
@@ -93,17 +99,28 @@ Setup also adds or updates a pointer to `docs/agents/issue-tracker.md` in both `
 
 ## 4. Behavioral Tests & Dogfooding Guide
 
-Run the CLI + OpenSpec behavioral test suite locally:
+Run the CLI + OpenSpec behavioral test suite locally in a fresh isolated home and XDG directories. Use a subshell so these settings do not change the rest of your terminal:
 
 ```bash
-npm test
-npx openspec validate --all --strict
+(
+  T=$(mktemp -d /tmp/openspec-tests-XXXXXX)
+  mkdir -p "$T/home" "$T/config/openspec" "$T/data"
+  export HOME="$T/home" XDG_CONFIG_HOME="$T/config" XDG_DATA_HOME="$T/data" OPENSPEC_TELEMETRY=0
+  unset OPENSPEC_AIHERO_CLAUDE_SKILLS_DIR OPENSPEC_AIHERO_CURSOR_SKILLS_DIR
+  cat > "$XDG_CONFIG_HOME/openspec/config.json" <<'JSON'
+{"featureFlags":{},"profile":"custom","workflows":["propose","explore","apply","update","sync","archive","verify"]}
+JSON
+  npm test
+)
 ```
 
-**Dogfooding**:
-1. Install globally and run `openspec-aihero install && openspec-aihero doctor`.
-2. In a test repo, run `openspec-aihero setup --target . --sha <sha>` and verify `npx openspec lifecycle actions`.
-3. Start a change with `/openspec-propose` in Claude Code or Cursor; verify golden-path switching, mandatory contract grilling, draft-only PR behavior in `/openspec-apply`, and ADR/glossary promotion on `/openspec-archive`.
+OpenSpec refuses to overwrite shared `openspec-*` skills that it cannot verify or that contain edits. Several test fixtures create their own home but inherit `XDG_CONFIG_HOME`, so running with your normal environment can make setup tests fail. Do not fix this by overwriting or deleting your normal skills.
+
+The configuration above selects the custom profile with all workflows before any test starts, which avoids the initial failure seen in a completely empty environment. Without that configuration, the first run in a completely fresh environment had 140 of 143 tests pass because three tests hit the shared-skills error; a second run in the same environment passed all 143. With the configuration above, all 143 tests passed on the first run.
+
+Then run `npx openspec validate --all --strict` from this repository to validate every current specification and active change.
+
+**Dogfooding**: after each round of changes, follow the [dogfooding guide](docs/dogfooding.md). It describes how to install the exact branch in an isolated environment, run the full workflow in a fresh todo app, and report the results.
 
 ## Bumping vendored AI Hero skills
 
