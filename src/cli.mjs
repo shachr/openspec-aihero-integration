@@ -23,10 +23,12 @@ Global commands:
   install [--force] [--json]
   update [--json]
   uninstall [--json]
-  doctor [--repo <dir>] [--global] [--json]
+  doctor [--repo <dir>] [--global] [--openspec-bin <path>] [--json]
 
 Repo & change commands:
-  setup|link [--target <dir>] (--sha <40-hex> | --path <dir>) [--force] [--json]
+  setup|link [--target <dir>] (--sha <40-hex> | --path <dir>) [--repo-url <url>] [--use <a,b>] [--force] [--skip-doctor] [--openspec-bin <path>] [--json]
+      --use <a,b>: comma-separated preset list, default ${DEFAULT_PRESETS.join(",")} (omitting it keeps an existing link's presets)
+      --repo-url <url>: preset collection repository used with --sha
   check-layout [--repo <dir>] --change <id> [--json]
   check-spec-coverage [--repo <dir>] --change <id> [--json]
   validate-grilling [--repo <dir>] --change <id> [--check-spec] [--json]
@@ -35,8 +37,10 @@ Repo & change commands:
   classify-schema [--repo <dir>] --change <id> --schema <name> [--reason <text>] [--json]
   classify-schema --promote <id> [--repo <dir>] [--reason <text>] [--json]
   archive-promote [--repo <dir>] --change <id> [--json]
-  archive [--repo <dir>] --change <id> [--yes] [--json]
+  archive [--repo <dir>] --change <id> [--yes|-y] [--openspec-bin <path>] [--json]
   changeset create|update|check-archive [--repo <dir>] [--slug <slug>] [--changes a,b] [--replace-change <id>] [--json]
+  changeset create [--repo <dir>] --slug <slug> --changes <a,b> [--title <text>] [--preset <name>] [--replace-change <id>] [--json]
+  changeset update [--repo <dir>] --slug <slug> [--add <a,b>] [--remove <a,b>] [--reorder <a,b>] [--split <id:a,b>] [--preset <name>] [--json]
   changeset check-order [--repo <dir>] --change <id> [--json]
       Block apply when an earlier member of the change set is not done, naming that member.
   changeset check-archive-order [--repo <dir>] --change <id> [--json]
@@ -45,6 +49,10 @@ Repo & change commands:
   check-tickets [--repo <dir>] --change <id> [--base <ref>] [--json]
       Compares tickets against git <ref> (default HEAD)
   review-gate [--repo <dir>] --change <id> [--base <ref>] [--json]
+
+General options:
+  -h, --help       Show help
+  -v, --version    Show version
 `);
 }
 
@@ -59,7 +67,7 @@ function parseFlags(argv) {
     repoUrl: DEFAULT_PRESET_REPO,
     sha: "",
     presetPath: "",
-    presets: DEFAULT_PRESETS,
+    presets: undefined,
     openspecBin: "",
     change: "",
     schema: "",

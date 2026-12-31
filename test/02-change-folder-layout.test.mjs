@@ -176,6 +176,7 @@ test("doctor fails when a required OpenSpec workflow is missing for Claude Code 
   const enabled = JSON.parse(after.stdout).checks.find((c) => c.name === "openspec-workflows");
   assert.equal(enabled.passed, true, after.stdout);
   const optional = JSON.parse(after.stdout).checks.find((c) => c.name === "openspec-optional-workflows");
+  // The default core profile already enables the optional workflows.
   assert.equal(Boolean(optional.warning), false);
 });
 

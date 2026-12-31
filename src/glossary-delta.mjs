@@ -127,7 +127,7 @@ export function parseGlossaryDelta(markdown) {
   }
   if (pendingFrom !== null) errors.push("RENAMED Terms has FROM: " + pendingFrom + " without a TO: line");
   if (ops.length === 0 && markdown.trim() !== "" && errors.length === 0) {
-    errors.push("glossary-delta.md has content but no glossary operations. Use ## ADDED Terms, ## MODIFIED Terms, ## REMOVED Terms, or ## RENAMED Terms with AI Hero term blocks, or remove the file.");
+    errors.push("glossary-delta.md has content but no glossary operations. Use ## ADDED Terms, ## MODIFIED Terms, ## REMOVED Terms, or ## RENAMED Terms with AI Hero term blocks.");
   }
   for (const op of ops) {
     if (op.kind === "renamed" && (!op.from || !op.to)) errors.push("RENAMED Terms has an empty FROM: or TO: name");

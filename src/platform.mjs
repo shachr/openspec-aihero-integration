@@ -45,8 +45,8 @@ export function spawnOptions(extra = {}) {
   return { ...extra, shell: false };
 }
 
-export function workflowsFixCommand(platform = process.platform) {
-  const json = '["propose","explore","apply","update","sync","archive","verify"]';
+export function workflowsFixCommand(platform = process.platform, workflows = []) {
+  const json = JSON.stringify(workflows);
   if (platform === "win32") {
     return "openspec config set workflows '" + json + "'; openspec config set profile custom; openspec update";
   }

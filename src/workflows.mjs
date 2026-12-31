@@ -16,6 +16,10 @@ function findOpenspec(root, explicit) {
   return "openspec";
 }
 
+function safeSetupError(message) {
+  return message.replace(/,?\s*or reset it with .*?config reset --all.*?(\.(?=\s|$)|$)/gim, ".");
+}
+
 export function enableMissingWorkflows({ repoDir, openspecBin = "" } = {}) {
   const root = path.resolve(repoDir);
   const bin = findOpenspec(root, openspecBin);
@@ -29,6 +33,10 @@ export function enableMissingWorkflows({ repoDir, openspecBin = "" } = {}) {
   if (!listed.ok) return { ok: false, changed: [], messages: [], error: "Could not read OpenSpec workflow settings: " + (listed.stderr + listed.stdout).trim() };
   let config;
   try { config = JSON.parse(listed.stdout); } catch { return { ok: false, changed: [], messages: [], error: "Could not parse OpenSpec workflow settings." }; }
+  if (!config || typeof config !== "object" || Array.isArray(config) ||
+      (config.workflows !== undefined && (!Array.isArray(config.workflows) || !config.workflows.every((w) => typeof w === "string")))) {
+    return { ok: false, changed: [], messages: [], error: "Could not read OpenSpec workflow settings: workflows must be a list of names. Edit the OpenSpec configuration and rerun openspec-aihero setup." };
+  }
   const profile = config.profile || "core";
   const current = Array.isArray(config.workflows) ? config.workflows.map(String) : profile === "custom" ? [] : [...CORE_WORKFLOWS];
   const missing = SETUP_WORKFLOWS.filter((w) => !current.includes(w));
@@ -39,14 +47,14 @@ export function enableMissingWorkflows({ repoDir, openspecBin = "" } = {}) {
   }
   if (missing.length) {
     const set = os(["config", "set", "workflows", JSON.stringify(next)]);
-    if (!set.ok) return { ok: false, changed: [], messages, error: "Could not set OpenSpec workflows: " + (set.stderr + set.stdout).trim() };
+    if (!set.ok) return { ok: false, changed: [], messages, error: "Could not set OpenSpec workflows: " + safeSetupError((set.stderr + set.stdout).trim()) };
     messages.push("Added missing OpenSpec workflows: " + missing.join(", "));
   }
   const kept = current.filter((w) => !SETUP_WORKFLOWS.includes(w));
   messages.push("Kept existing OpenSpec workflows: " + current.join(", ") + (kept.length ? " (including user workflows " + kept.join(", ") + ")" : ""));
   if (profile !== "custom") {
     const set = os(["config", "set", "profile", "custom"]);
-    if (!set.ok) return { ok: false, changed: missing, messages, error: "Could not set OpenSpec profile: " + (set.stderr + set.stdout).trim() };
+    if (!set.ok) return { ok: false, changed: missing, messages, error: "Could not set OpenSpec profile: " + safeSetupError((set.stderr + set.stdout).trim()) };
     messages.push("Set OpenSpec profile: " + profile + " -> custom");
   }
   const updated = os(["update"]);

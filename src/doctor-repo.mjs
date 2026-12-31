@@ -20,7 +20,9 @@ export function checkTrackerConfig(root) {
     if (!/openspec\/changes\/<[^>]+>\/tickets\//.test(text)) problems.push("does not name openspec/changes/<id>/tickets/");
   }
   if (problems.length) {
-    return { name: "repo-issue-tracker", passed: false, detail: file + ": " + problems.join("; "), fix: "Run 'openspec-aihero setup --force' to rewrite " + file + ", or fix the file by hand. Setup: openspec-aihero setup --target . --force --sha <40-char-commit-sha> (or --path <dir>)" };
+    return { name: "repo-issue-tracker", passed: false, detail: file + ": " + problems.join("; "), fix: text === null
+        ? SETUP_FIX
+        : "Edit " + file + " to add the missing local markdown paths (openspec/changes/<id>/, openspec/changes/<id>/design.md, openspec/changes/<id>/tickets/), keeping its existing content, then rerun 'openspec-aihero setup' for this repository or run 'openspec-aihero doctor'." };
   }
   return { name: "repo-issue-tracker", passed: true, detail: "docs/agents/issue-tracker.md names the local markdown paths under openspec/changes/<id>/. The agent must read the file to judge whether its instructions direct all work there." };
 }

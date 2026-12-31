@@ -15,7 +15,7 @@ This skill is installed globally by `openspec-aihero install`. Run it inside any
 
 Before running setup, read the existing tracker configuration:
 
-   If `docs/agents/issue-tracker.md` exists, read it and judge whether it directs all work to the local markdown tracker under `openspec/changes/<id>/`, or to GitHub, GitLab, `.scratch/`, or another external tracker. Setup checks only that the file names `openspec/changes/` and then writes the standard tracker configuration. If the existing file is incompatible or contains custom instructions that would be lost, explain this to the user and ask whether to replace it before running setup. Do not use `--force` without the user's agreement.
+   If `docs/agents/issue-tracker.md` exists, read it and judge whether it directs all work to the local markdown tracker under `openspec/changes/<id>/`, or to GitHub, GitLab, `.scratch/`, or another external tracker. Setup checks only that the file names `openspec/changes/` and keeps a compatible existing tracker configuration and any existing `docs/agents/domain.md`. If the existing tracker file is incompatible, explain this to the user and ask whether to replace it before running setup. Do not use `--force` without the user's agreement.
 
 1. Link the pinned preset and enforce the local markdown issue tracker:
 
@@ -23,12 +23,12 @@ Before running setup, read the existing tracker configuration:
    openspec-aihero setup --target . --sha <pinned-40-char-commit-sha>
    ```
 
-   (For local testing before pushing, use `--path <local-path-to-preset-collection>`. Use `--force` only if intentionally overwriting an existing incompatible tracker or schema.)
+   (For local testing before pushing, use `--path <local-path-to-preset-collection>`. Use `--force` only if intentionally overwriting existing agent documents or schema.)
 
    Setup prints every doctor failure and warning with its `Fix:` command, and exits non-zero when doctor fails.
 
 2. If `openspec-aihero setup` exits non-zero, read the reported error(s):
-   - **Overridden required setting**: reconcile `docs/agents/issue-tracker.md` or `openspec/config.yaml`, or re-run with `--force`.
+   - **Overridden required setting**: reconcile `docs/agents/issue-tracker.md` or `openspec/config.yaml`, or back it up and re-run with `--force` if the user agrees.
    - **Doctor failure**: follow the printed `Fix:` instructions (e.g. run `openspec-aihero install` or upgrade OpenSpec >= 2.5.0).
 
    Setup enables any missing OpenSpec workflows (`propose`, `explore`, `apply`, `update`, `sync`, `archive`, `verify`), keeps workflows the user already enabled, sets profile `custom`, runs `openspec update`, and prints exactly what changed. If doctor still prints `[FAIL] openspec-workflows` or `[WARN] openspec-optional-workflows`, follow the printed `Fix:` commands.

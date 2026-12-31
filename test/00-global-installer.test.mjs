@@ -273,7 +273,7 @@ test("Windows home and data directories prefer USERPROFILE and LOCALAPPDATA", as
   assert.equal(toPosixPath("openspec\\changes\\demo"), "openspec/changes/demo");
   assert.equal(resolveCommand("git", "win32").command, "git");
   assert.equal(resolveCommand("openspec", "linux").command, "openspec");
-  const fix = workflowsFixCommand("win32");
+  const fix = workflowsFixCommand("win32", ["propose", "new", "verify"]);
   assert.match(fix, /openspec config set workflows '\["propose"/);
   assert.doesNotMatch(fix, /&&/);
   assert.match(fix, /;/);
