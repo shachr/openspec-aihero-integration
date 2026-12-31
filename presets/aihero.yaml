@@ -4,3 +4,39 @@ context: |
   This repository uses the OpenSpec + AI Hero integration (requires openspec-aihero CLI >= 0.1.0; if missing, run `openspec-aihero doctor`).
   Keep all AI Hero working artifacts inside openspec/changes/<id>/.
   Never edit OpenSpec-managed openspec-* skills directly (openspec update reverts them).
+
+lifecycle:
+  actions:
+    apply-preflight:
+      title: Check layout and spec coverage before implementation
+      description: Runs the layout audit and spec coverage check before implementation starts.
+      instructions: |
+        Requires openspec-aihero CLI >= 0.1.0 (if missing, run `openspec-aihero doctor`).
+        Before implementing, run:
+        openspec-aihero check-layout --repo . --change <change-id>
+        If it fails, fix the reported layout violations and rerun it. Do not start implementation until it passes.
+        For an aihero change, also run:
+        openspec-aihero check-spec-coverage --repo . --change <change-id>
+        If it fails, update the ## OpenSpec coverage section in design.md and rerun it before implementing.
+    archive-promote:
+      title: Promote accepted ADRs and glossary delta to root
+      description: Numbers and moves accepted unnumbered ADRs from openspec/changes/<id>/adrs/ into docs/adr/ and merges glossary-delta.md into root GLOSSARY.md.
+      instructions: |
+        Requires openspec-aihero CLI >= 0.1.0 (if missing, run `openspec-aihero doctor`).
+        For a human archiving from the terminal, use the single command:
+        openspec-aihero archive --repo . --change <change-id>
+        Add --yes to confirm without an interactive prompt. This command runs the before action,
+        archives the change with OpenSpec, and then runs completed actions.
+        If the agent archive workflow performs lifecycle actions individually, run before archiving:
+        openspec-aihero archive-promote --repo . --change <change-id>
+        If archive-promote fails, stop and do not run openspec archive until the reported error is fixed.
+        Verify the promoted ADRs in docs/adr/ and merged terms in GLOSSARY.md.
+        glossary-delta.md is merged in place into the root GLOSSARY.md. If archive created GLOSSARY.md, fill its description line.
+        Judge whether each term belongs in the glossary. After a rename, check bold cross-references to the old term and update them if needed.
+  triggers:
+    - on: change.archive.before
+      action: archive-promote
+      mode: auto
+    - on: change.apply.before
+      action: apply-preflight
+      mode: auto

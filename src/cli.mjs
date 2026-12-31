@@ -7,6 +7,8 @@ import { auditChangeLayout } from "./check-layout.mjs";
 import { validateGrillingContext } from "./validate-grilling.mjs";
 import { checkSpecCoverage } from "./check-spec-coverage.mjs";
 import { classifyAndSwitch, promoteToAihero } from "./classify-schema.mjs";
+import { promoteOnArchive } from "./archive-promote.mjs";
+import { runArchive } from "./archive.mjs";
 
 function printHelp() {
   console.log(`openspec-aihero v${getCliVersion()}
@@ -28,6 +30,8 @@ Repo & change commands:
       List golden-path schemas with their match criteria and disqualifiers
   classify-schema [--repo <dir>] --change <id> --schema <name> [--reason <text>] [--json]
   classify-schema --promote <id> [--repo <dir>] [--reason <text>] [--json]
+  archive-promote [--repo <dir>] --change <id> [--json]
+  archive [--repo <dir>] --change <id> [--yes] [--json]
 `);
 }
 
@@ -36,7 +40,6 @@ function parseFlags(argv) {
     force: false,
     json: false,
     skipDoctor: false,
-    blockRootDocs: false,
     checkSpec: false,
     repo: process.cwd(),
     target: process.cwd(),
@@ -54,6 +57,7 @@ function parseFlags(argv) {
     const a = argv[i];
     if (a === "--force") opts.force = true;
     else if (a === "--json") opts.json = true; else if (a === "--global") opts.global = true;
+    else if (a === "--yes" || a === "-y") opts.yes = true;
     else if (a === "--skip-doctor") opts.skipDoctor = true;
     else if (a === "--check-spec") opts.checkSpec = true;
     else if (a === "--repo" && argv[i + 1]) opts.repo = path.resolve(argv[++i]);
@@ -173,6 +177,26 @@ export function main(args) {
     if (opts.json) console.log(JSON.stringify(res, null, 2));
     else if (res.ok) console.log(res.message);
     else console.error((opts.promote ? "PROMOTE ERROR: " : "CLASSIFY ERROR: ") + res.error);
+    process.exit(res.ok ? 0 : 1);
+  }
+
+  if (cmd === "archive-promote") {
+    if (!opts.change) { console.error("Missing --change <id>"); process.exit(2); }
+    const res = promoteOnArchive(opts.repo, opts.change);
+    if (opts.json) console.log(JSON.stringify(res, null, 2));
+    else if (res.ok) console.log(`Promoted ${res.promotedAdrs.length} ADR(s), skipped ${res.skippedAdrs.length}, merged ${res.mergedTerms.length} term(s).`);
+    else console.error("ARCHIVE PROMOTE ERROR: " + res.error);
+    process.exit(res.ok ? 0 : 1);
+  }
+
+  if (cmd === "archive") {
+    const res = runArchive({ repo: opts.repo, change: opts.change, yes: Boolean(opts.yes), openspecBin: opts.openspecBin });
+    if (opts.json) console.log(JSON.stringify(res, null, 2));
+    else {
+      for (const step of res.steps) if (step.message) console.log("[" + step.step + "] " + step.message);
+      if (res.ok) console.log("Archived change " + opts.change);
+      else console.error("ARCHIVE ERROR (" + res.failedStep + "): " + res.error);
+    }
     process.exit(res.ok ? 0 : 1);
   }
 
