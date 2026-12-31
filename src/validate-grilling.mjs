@@ -1,10 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
+import { checkProposalIntent } from "./check-proposal-intent.mjs";
 
+// Changes already in flight may still use the legacy "## API Shape & SLA" heading.
 export const MANDATORY_CONTRACT_SECTIONS = [
-  { id: "api-shape-sla", label: "API Shape & SLA", headingRegex: /^##\s+.*api\s+shape.*(?:sla)?/im },
+  { id: "api-shape-sla", label: "API / Interface Shape & SLA", headingRegex: /^##\s+.*api\s+(?:\/\s*interface\s+)?shape.*(?:sla)?/im },
   { id: "event-shape", label: "Event Shape", headingRegex: /^##\s+.*event\s+shape/im },
   { id: "db-schema-rollout", label: "DB Schema & Rollout/Migration", headingRegex: /^##\s+.*db\s+schema.*(?:rollout|migration)/im },
+  { id: "behavior-contract", label: "Behavior Contract", headingRegex: /^##[ \t]+Behavior Contract[ \t]*\r?$/im },
+  { id: "observability-contract", label: "Observability Contract", headingRegex: /^##[ \t]+Observability Contract[ \t]*\r?$/im },
 ];
 
 const FORBIDDEN_PLACEHOLDERS = [
@@ -40,7 +44,8 @@ export function validateGrillingContext(repoDir, changeId, { checkSpec = false, 
     for (const sec of MANDATORY_CONTRACT_SECTIONS) {
       const body = extractSectionBody(content, sec.headingRegex);
       if (body === null) {
-        errors.push("Missing mandatory contract section: ## " + sec.label);
+        const legacy = sec.id === "api-shape-sla" ? " (legacy heading ## API Shape & SLA is also accepted)" : "";
+        errors.push("Missing mandatory contract section: ## " + sec.label + legacy);
         continue;
       }
       if (body.length === 0) {
@@ -50,12 +55,16 @@ export function validateGrillingContext(repoDir, changeId, { checkSpec = false, 
       for (const pat of FORBIDDEN_PLACEHOLDERS) {
         if (pat.test(body)) {
           errors.push(
-            "Mandatory contract section ## " + sec.label + " contains literal template placeholder (" + pat.source + "); agent must ask explicitly and record an answer"
+            "Mandatory contract section ## " + sec.label + " contains literal template placeholder (" + pat.source + "); agent must record an answer or a looked-up fact"
           );
           break;
         }
       }
     }
+  }
+
+  if (requireContracts) {
+    errors.push(...checkProposalIntent(repoDir, changeId, { grillingContent: content }));
   }
 
   if (checkSpec) {

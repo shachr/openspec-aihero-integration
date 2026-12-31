@@ -23,7 +23,7 @@ function installOpenSpecWorkflows(home) {
 
 const git = (cwd, ...args) => execFileSync("git", ["-C", cwd, "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
-const GRILLING = "# Grilling\n\n## API Shape & SLA\nGET /health 200 OK, p99 < 50ms.\n\n## Event Shape\nN/A — confirmed with user: none.\n\n## DB Schema & Rollout/Migration\nN/A — confirmed with user: stateless.\n";
+const GRILLING = "# Grilling\n\n## API Shape & SLA\nGET /health 200 OK, p99 < 50ms.\n\n## Event Shape\nN/A — confirmed with user: none.\n\n## DB Schema & Rollout/Migration\nN/A — confirmed with user: stateless.\n" + "\n## Behavior Contract\nExisting health responses remain unchanged.\n\n## Observability Contract\nN/A — confirmed with user: no telemetry changes.";
 const DELTA = "# Spec Delta\n\n## Purpose\nHealth endpoint behavior for monitoring service availability in production.\n\n## ADDED Requirements\n\n### Requirement: Health\nThe system SHALL return 200.\n\n#### Scenario: Ok\n- **WHEN** called\n- **THEN** 200\n";
 
 function runCli(args) {
@@ -83,6 +83,15 @@ test("preset delivers all 3 auto lifecycle triggers and review-gate blocks until
     const passed = runCli(["review-gate", "--repo", target, "--change", "gate-x", "--openspec-bin", OPENSPEC_BIN, "--json"]);
     assert.equal(passed.status, 0, passed.stdout + passed.stderr);
     assert.equal(JSON.parse(passed.stdout).verdict, "PASSED");
+
+    // The same gate blocks a new-format change whose proposal lacks confirmed intent.
+    fs.writeFileSync(path.join(cDir, "grilling-context.md"), GRILLING.replace("## API Shape & SLA", "## API / Interface Shape & SLA"));
+    const noIntent = runCli(["review-gate", "--repo", target, "--change", "gate-x", "--openspec-bin", OPENSPEC_BIN, "--json"]);
+    assert.equal(noIntent.status, 1, noIntent.stdout + noIntent.stderr);
+    assert.match(noIntent.stdout, /Confirmed Intent/);
+    fs.writeFileSync(path.join(cDir, "proposal.md"), "# Proposal\n\n## Confirmed Intent\n- **Outcome**: Health endpoint.\n- **Out of scope**: Other endpoints.\n- **User confirmation**: Yes.\n");
+    const withIntent = runCli(["review-gate", "--repo", target, "--change", "gate-x", "--openspec-bin", OPENSPEC_BIN, "--json"]);
+    assert.equal(withIntent.status, 0, withIntent.stdout + withIntent.stderr);
   } finally {
     fs.rmSync(sandbox, { recursive: true, force: true });
   }

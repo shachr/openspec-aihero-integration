@@ -9,7 +9,15 @@ artifacts:
     instruction: |
       Create `proposal.md` establishing WHY this change is needed and WHAT changes.
 
+      **Confirm intent before writing the proposal**:
+      - If the ask is clearly a bugfix or a documentation-only change that fits the `bugfix` or `docs-only` golden path, write the proposal and proceed to golden-path classification. Those schemas need neither this interview nor the restate. If unsure, follow the aihero steps below.
+      - Before writing `proposal.md`, research existing specs and code, then judge whether the ask is underspecified: it is missing who it is for, why now, what success looks like, or the binding constraint. This judgment is yours as the agent. Use facts you can look up; do not ask the user for them.
+      - Only if the ask is underspecified, run a short interview based on Addy Osmani's interview-me method. Start with a one-line hypothesis about what the user wants and give your confidence as a number (for example, 60%). Ask a few questions, attaching your own guess to each one, and stop as soon as you can predict the user's next answers. If the ask is clear, skip the interview.
+      - Whether or not you interviewed the user, end this step with one short restatement covering **Outcome**, **User**, **Why now**, **Success**, **Constraint**, and **Out of scope**. Out of scope is mandatory. Ask the user to confirm it. Require an explicit yes; "Sounds good" or "whatever you think" is not a yes. If the reply is not an explicit yes, ask what to refine and restate only the revised intent.
+      - Record the confirmed restatement and the user's explicit confirmation in `proposal.md` under `## Confirmed Intent`, then write the rest of the proposal. Complete and record this before golden-path classification and the scope check, and use the confirmed intent, including its out-of-scope list, for both.
+
       Sections:
+      - **Confirmed Intent**: The user's explicitly confirmed restatement of Outcome, User, Why now, Success, Constraint, and Out of scope (mandatory).
       - **Why**: 1-2 sentences on the problem or opportunity.
       - **What Changes**: Specific bullet list of additions, modifications, or removals (mark breaking changes with **BREAKING**).
       - **Capabilities**:
@@ -69,11 +77,29 @@ artifacts:
       - Do NOT write to `.scratch/` or outside `openspec/changes/<id>/`.
 
       **Mandatory contract coverage (never assume)**:
-      You MUST explicitly ask the user and record answered sections in `grilling-context.md` for all three contract surfaces:
-      1. `## API Shape & SLA` — endpoints, request/response shapes, errors, auth, latency/availability SLA.
+      The authoring experience should be efficient: asking many unrelated questions tires the human. The following only adds to the stock `grilling` skill. Keep its design tree and its rounds: ask the whole frontier as numbered questions, each with a recommended answer worded so that "yes" accepts it; look up facts with sub-agents and never ask the user for them; finish the rounds when the frontier is empty.
+
+      Consider these five contract surfaces and record each one in `grilling-context.md`:
+      1. `## API / Interface Shape & SLA` — HTTP/RPC endpoints, request/response shapes, errors, auth, and latency/availability SLA; also a library's public functions, CLI flags, config and file formats, and permissions.
       2. `## Event Shape` — produced/consumed events, payload schemas, ordering/idempotency, versioning.
       3. `## DB Schema & Rollout/Migration` — schema changes, indexes, backfills, zero-downtime migration, rollback plan.
-      Each contract section must be explicitly confirmed with the user or marked "N/A — confirmed with user: <reason>", with no unconfirmed assumptions. validate-grilling checks only the required sections and literal template leftovers; you are responsible for judging whether every decision was confirmed with the user.
+      4. `## Behavior Contract` — observable behavior that callers and users rely on; which existing behavior is preserved and which is deliberately changed (especially in legacy code with no recorded intent); how the behavior is verified; and the feature-flag and rollout plan for merging small changes behind flags.
+      5. `## Observability Contract` — spans, metrics, and log fields added or changed, described in vendor-neutral OpenTelemetry terms: names following OpenTelemetry semantic conventions, units, attributes and their cardinality. Include existing signals that must not be renamed or broken because dashboards and monitors depend on them, and how the team will know the change works after release (monitor, SLO, or dashboard, and watching the feature-flag rollout). Vendor-specific requirements belong in the repository's own `openspec/config.yaml` `rules`.
+
+      The legacy heading `## API Shape & SLA` is still accepted as equivalent to `## API / Interface Shape & SLA` for changes already in flight. Use the new heading for new work.
+
+      **Look before asking**: As in the stock skill, finding facts is your job. Before asking, check the code, specs, glossary, and ADRs. State answers that already exist there as facts in `grilling-context.md`, with their sources; do not ask the user for them. Ask only for decisions the user needs to make.
+
+      **Relevance first**: From the proposal and the code, judge which of the five surfaces this change touches.
+      - Each touched surface becomes a normal branch of the design tree. Ask its decisions in the usual rounds, alongside the other questions, and cover only the aspects that matter to this change.
+      - Put all clearly untouched surfaces into the first round as one numbered question with a "yes" default, for example: `Q1 – Contracts not affected: API/Interface, Events, DB, Observability are N/A because <reason>. ➡️ Yes, N/A.` Give a separate short reason for each surface when the reasons differ. If the user says yes, record each listed surface as `N/A — confirmed with user: <reason>`. If the user corrects one, that surface becomes a normal branch of the design tree.
+      - Never ask about a surface separately just to confirm that it is N/A. If every surface is touched, omit the grouped question.
+
+      Each contract section must be explicitly confirmed with the user or marked "N/A — confirmed with user: <reason>", with no unconfirmed assumptions. The grouped confirmation counts as explicit confirmation for each surface it covers.
+
+      **Confirmed intent**: Read `## Confirmed Intent` in `openspec/changes/<id>/proposal.md` and use it to keep grilling within scope. Do not ask the user to restate or confirm that intent again. Only if design decisions change the scope or the out-of-scope list, confirm just that difference in one question, requiring an explicit yes, and record the confirmed difference in `grilling-context.md`. If the change was promoted from a golden-path schema and its proposal has no Confirmed Intent, include one short restatement of intent (Outcome, User, Why now, Success, Constraint, and the mandatory Out of scope) in the first grilling round, get an explicit yes, and record it in `proposal.md`. For a change already in flight that retains the legacy `## API Shape & SLA` heading, work from its existing proposal without requiring a new restatement unless the scope changes.
+
+      validate-grilling checks only structure: the required contract sections, literal template leftovers, and the proposal's Confirmed Intent section. You are responsible for judging which surfaces are relevant, whether every decision was confirmed with the user, and whether the proposal's restatement of intent received an explicit yes.
 
       Verify before completing this stage (requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`):
       `openspec-aihero validate-grilling --repo . --change <id>`
@@ -175,6 +201,6 @@ apply:
 
     **Review Gate Override (overrides `implement-spec` step 7 authority)**:
     - OpenSpec verify (`openspec-verify-change` and `openspec-aihero review-gate --repo . --change <id>`, requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`) is the sole authority and MUST pass before any adversarial review.
-    - Judge each contract section in openspec/changes/<change-id>/grilling-context.md (API Shape & SLA, Event Shape, and DB Schema & Rollout/Migration, including later update rounds) for unconfirmed assumptions. Each section must be explicitly confirmed with the user or marked N/A — confirmed with user: <reason>. If any unconfirmed assumption is found, block adversarial review and resolve it with the user. The review-gate command itself checks only structure.
+    - Judge each contract section in openspec/changes/<change-id>/grilling-context.md (API / Interface Shape & SLA, Event Shape, DB Schema & Rollout/Migration, Behavior Contract, and Observability Contract, including later update rounds) for unconfirmed assumptions. Accept the legacy heading API Shape & SLA as equivalent to API / Interface Shape & SLA. Each section must be explicitly confirmed with the user or marked N/A — confirmed with user: <reason>; one grouped confirmation can cover several N/A sections. Also judge Confirmed Intent in proposal.md, including its mandatory Out of scope, together with any scope changes recorded during grilling, and check that the user explicitly confirmed the intent and that the implementation matches it. A change in flight that retains the legacy API heading may use its existing proposal without Confirmed Intent. If any unconfirmed assumption is found, block adversarial review and resolve it with the user. The review-gate command itself checks only structure.
     - AI Hero's internal `code-review` (step 7 of `implement-spec`) is strictly advisory / **non-binding**; passing AI Hero's internal review does NOT satisfy or bypass OpenSpec verify.
     - Once OpenSpec verify passes, run `/retro` on the current session. `retro` sets `disable-model-invocation: true`, so read `retro/SKILL.md` directly. If `writing-for-agents`, which step 1 of retro calls, cannot be invoked, read `writing-for-agents/SKILL.md` directly. Write findings to `openspec/changes/<id>/retro.md` from the schema template `retro.md`. Start `retro.md` with a short `Sources read:` line listing what you actually read, for example the current session, the git history of the change folder and touched code, and the verify report. Give each finding a category from the retro skill, a severity, evidence from the session, and the proposed change; order findings by severity as the retro skill's step 4 says, and list only categories that apply. If nothing qualifies, write a single `No findings: <reason>` line. Findings are proposals only: do not edit the harness, AGENTS.md, or skills in this feature change. Each finding the user approves becomes its own OpenSpec change.
