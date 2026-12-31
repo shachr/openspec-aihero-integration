@@ -69,7 +69,7 @@ const actions = {
   "archive-promote": (root, change) => {
     const result = promoteOnArchive(root, change);
     if (!result.ok) return { ok: false, error: result.error, result };
-    return { ok: true, result, message: "Promoted " + result.promotedAdrs.length + " ADR(s), skipped " + result.skippedAdrs.length + ", merged " + result.mergedTerms.length + " term(s)." };
+    return { ok: true, result, message: "Promoted " + result.promotedAdrs.length + " ADR(s), skipped " + result.skippedAdrs.length + ", merged " + result.mergedTerms.length + " term(s)." + (result.reminder ? " " + result.reminder : "") };
   },
 };
 

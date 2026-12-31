@@ -1,0 +1,353 @@
+# Deferred work
+
+This document records features deferred from the OpenSpec + AI Hero integration and follow-ups for the repository owner. Each section is self-contained. Remove or update an item when it is picked up.
+
+Three invariants apply throughout this repository:
+
+- Every judgment call is agentic: an agent decides it by following instructions. Scripts perform only structural checks.
+- Stock skills are never edited. Vendored AI Hero skills and OpenSpec-managed skills stay unchanged; overrides live in this integration's schemas, presets, CLI, or own skills.
+- Every change goes through the OpenSpec flow in the owning slice's change.
+
+# Deferred features
+
+## Agentic evals
+
+### What it is
+
+Evaluations that run an agent on realistic fixtures and assess the quality of its judgment. Six areas need coverage: schema classification and golden-path fit, contract assumptions during grilling, contract assumptions at the review gate, the Phase 0 split into change sets, retro quality, and glossary membership and cross-references.
+
+### Current behavior
+
+`npm test` runs the behavioral tests in `test/`, which check CLI behavior, files, and the presence of instructions. Those tests do not run an agent to judge whether its decisions are good. Classification is in slice 06 ([PR #6](https://github.com/shachr/openspec-aihero-integration/pull/6), [src/classify-schema.mjs](../src/classify-schema.mjs)); grilling is in slices 03–04 ([src/validate-grilling.mjs](../src/validate-grilling.mjs)); splitting is in slices 08–09 ([src/changeset.mjs](../src/changeset.mjs)); the `review-gate` lifecycle action on `change.apply.completed` is in slices 11 and 13; glossary merging is in slice 07.
+
+### Problem or risk
+
+An instruction can still be present and pass every existing test while agents make worse decisions. For example, an agent could classify a new API feature as a bugfix, let an unconfirmed API assumption through the review gate, or keep the old term in another glossary definition after renaming **Tag Filter** to **Todo Filter**.
+
+### Why it was deferred
+
+Closed [PR #12](https://github.com/shachr/openspec-aihero-integration/pull/12) originally contained a separate deterministic eval suite. Those behavioral tests were moved into the individual slices, and PR #12 was reserved for a future iteration of agentic evals.
+
+### Intended approach and constraints
+
+Use PR #12 for fixture scenarios with clear and ambiguous cases for each of the six areas. Have a reviewing agent score the resulting decisions and transcripts against a written rubric, and use scripts only for setup and structural checks. Use free, open-source tools; do not require paid accounts or API keys. Judgment calls belong to the agent, and scripts perform only structural checks. Never edit stock skills. Make the change through the OpenSpec flow.
+
+### References
+
+- [PR #12](https://github.com/shachr/openspec-aihero-integration/pull/12) (branch `slice/12-integration-evals`)
+- [presets/aihero.yaml](../presets/aihero.yaml), [presets/bugfix.yaml](../presets/bugfix.yaml), [presets/docs-only.yaml](../presets/docs-only.yaml)
+- [schemas/aihero/schema.yaml](../schemas/aihero/schema.yaml) (`proposal` and `grilling`), [glossary delta template](../schemas/aihero/templates/glossary-delta.md), [retro template](../schemas/aihero/templates/retro.md)
+
+## Continuous integration
+
+### What it is
+
+A GitHub Actions workflow that automatically runs the repository's checks on pushes and pull requests, including stacked pull requests whose base is another slice branch.
+
+### Current behavior
+
+The integration has no `.github/workflows/` directory and no pushed CI workflow. Checks are run locally with `npm test`, `npx openspec validate --all --strict`, and `npm run vendor:check`. The closed [PR #12](https://github.com/shachr/openspec-aihero-integration/pull/12) branch contains an earlier `templates/ci-evals.yml`, which runs on pull requests for any base branch and on pushes to `main`.
+
+### Problem or risk
+
+A regression can be pushed unnoticed unless someone runs the checks locally. Because the slices are stacked, a rebase conflict resolved incorrectly in one slice can affect every slice above it. Code review on pull requests in CI is also part of the team's normal development process.
+
+### Why it was deferred
+
+The GitHub CLI token used to push these branches does not have the `workflow` scope, which GitHub requires to push workflow files.
+
+### Intended approach and constraints
+
+The owner or an authorized maintainer pushes the workflow with a token that has the `workflow` scope. Adapt the earlier template to run `npm ci`, `npm test`, strict validation, and the vendor check; consider a matrix for Linux, macOS, and Windows. Make sure the workflow applies to pull requests based on other slice branches. Any automated judgment, such as evaluating agent output, belongs to an agent; scripts perform only structural checks. Never edit stock skills. Make the change through the OpenSpec flow.
+
+### References
+
+- [package.json](../package.json), [scripts/vendor-bump.mjs](../scripts/vendor-bump.mjs)
+- Earlier template: [templates/ci-evals.yml](https://github.com/shachr/openspec-aihero-integration/blob/slice/12-integration-evals/templates/ci-evals.yml)
+- [README testing guide](../README.md#4-behavioral-tests--dogfooding-guide)
+
+## Requirement drift check
+
+### What it is
+
+An archive preflight that blocks archiving when a requirement that the change modifies (`MODIFIED`), removes (`REMOVED`), or renames (`RENAMED`) has changed in the main specs after the change wrote its delta.
+
+### Current behavior
+
+Changes write delta specs to `openspec/changes/<id>/specs/<capability>/spec.md`. `openspec-aihero archive --repo . --change <id>` checks layout, spec coverage, glossary, Purpose length, change-set order, and validation, then runs the `change.archive.before` actions (`changeset-check-archive-order` for every schema, and `archive-promote` for `aihero`) before calling `openspec archive`. This integration stores no baseline of the requirements when a delta is written and does not compare them at archive. This affects every schema that writes specs.
+
+### Problem or risk
+
+Take one requirement, **Login**. Change A and change B both contain `MODIFIED` versions of **Login**, based on the same original text. A changes the requirement's wording and is archived first. B changes only a scenario and is archived second. OpenSpec replaces the whole requirement block, so B can silently restore the old wording and lose A's change. Removing or renaming a requirement that another change just updated can likewise discard that update. [OpenSpec issue #1246](https://github.com/Fission-AI/OpenSpec/issues/1246) was closed after OpenSpec added a check that aborts when a `MODIFIED` block omits scenarios currently in the main spec; that check does not record a baseline for every kind of requirement change.
+
+### Why it was deferred
+
+Deferred as an edge case. OpenSpec may ship a general drift check natively, which would make a separate integration check unnecessary.
+
+### Intended approach and constraints
+
+First check whether the installed OpenSpec version now detects this drift for all three operations. If not, record a structural baseline, such as a hash or a copy, of each modified, removed, or renamed requirement when the delta is written. Before any promotion or archive, compare that baseline with `openspec/specs/<capability>/spec.md`, and block if it differs, naming the requirement. The agent then reads both versions and decides with the user how to reconcile them. Cover both the terminal wrapper and the agent archive path. Keep scripts to structural comparison and leave reconciliation to the agent. Never edit stock skills. Make the change through the OpenSpec flow.
+
+### References
+
+- [OpenSpec issue #1246](https://github.com/Fission-AI/OpenSpec/issues/1246), [OpenSpec PR #1391](https://github.com/Fission-AI/OpenSpec/pull/1391)
+- [src/archive.mjs](../src/archive.mjs), [src/archive-promote.mjs](../src/archive-promote.mjs), [src/update-regrill.mjs](../src/update-regrill.mjs)
+- [schemas/aihero/schema.yaml](../schemas/aihero/schema.yaml) (`specs`)
+- Slice 07 [PR #7](https://github.com/shachr/openspec-aihero-integration/pull/7), slice 08 [PR #8](https://github.com/shachr/openspec-aihero-integration/pull/8), slice 10 [PR #10](https://github.com/shachr/openspec-aihero-integration/pull/10)
+
+## Glossary stale cross-references
+
+### What it is
+
+A check, when archiving a change that renames or removes a glossary term, that finds other active changes whose glossary deltas still refer to that term and asks for those deltas to be fixed first.
+
+### Current behavior
+
+Slice 07's `archive-promote` action (`change.archive.before`, `aihero` only) merges `openspec/changes/<id>/glossary-delta.md` into the root `GLOSSARY.md`. The delta has `ADDED`, `MODIFIED`, `REMOVED`, and `RENAMED Terms`. The merge validates only the delta being archived against the current glossary. Its instruction tells the agent to check bold cross-references after a rename, but nothing inspects other active changes.
+
+### Problem or risk
+
+In the todo dogfood project, `todo-reminders` renamed **Tag Filter** to **Todo Filter** and updated **Tag** to refer to **Todo Filter**. Another active change, `todo-due-dates`, had its own `MODIFIED` entry for **Tag**, whose definition still said **Tag Filter**. `todo-reminders` was archived first. When `todo-due-dates` was archived later, its merge succeeded and wrote the old **Tag Filter** reference back into `GLOSSARY.md`.
+
+### Why it was deferred
+
+Shachar deferred this on 2026-12-30 as an edge case involving out-of-order archives.
+
+### Intended approach and constraints
+
+Before promoting anything, read the current delta's `RENAMED` and `REMOVED` terms and have the agent inspect the glossary deltas of other active changes under `openspec/changes/`, excluding `openspec/changes/archive/`. A script can list those files. The agent judges whether another delta actually refers to the old term, names the affected changes, and asks for them to be fixed before continuing. Do not automatically rewrite other changes. Apply the same check in the terminal wrapper and the agent path. Never edit stock skills. Make the change through the OpenSpec flow.
+
+### References
+
+- Slice 07 [PR #7](https://github.com/shachr/openspec-aihero-integration/pull/7), slice 10 [PR #10](https://github.com/shachr/openspec-aihero-integration/pull/10)
+- [src/glossary-delta.mjs](../src/glossary-delta.mjs), [src/archive-promote.mjs](../src/archive-promote.mjs), [src/archive.mjs](../src/archive.mjs)
+- `archive-promote` in [presets/aihero.yaml](../presets/aihero.yaml), [glossary delta template](../schemas/aihero/templates/glossary-delta.md)
+
+## Multi-context glossary (GLOSSARY-MAP.md)
+
+### What it is
+
+Support for repositories with several domain contexts, each with its own glossary. In AI Hero, a root `GLOSSARY-MAP.md` lists the contexts, where each glossary lives, and how the contexts relate, for example `src/ordering/GLOSSARY.md` and `src/billing/GLOSSARY.md`.
+
+### Current behavior
+
+Slice 07 supports only a single root `GLOSSARY.md`. If the repository root contains `GLOSSARY-MAP.md` and the change has a `glossary-delta.md`, `checkGlossaryDelta` fails with `GLOSSARY-MAP.md exists: multi-context glossaries not supported yet`. This stops `openspec-aihero archive`, `openspec-aihero archive-promote`, and slice 11's `openspec-aihero review-gate`. A change without a glossary delta skips this check.
+
+### Problem or risk
+
+A project that already uses multiple contexts cannot archive glossary changes through this integration. Promoting such a delta into the root glossary would put context-specific terms in the wrong place, and the same word can mean different things in different contexts.
+
+### Why it was deferred
+
+The initial implementation was limited to the single-glossary layout that most repositories use. The refusal makes unsupported multi-context repositories fail instead of merging terms into the wrong glossary. The limitation is recorded in the [slice 07 design](../openspec/changes/archive/2026-12-30-archive-promote/design.md).
+
+### Intended approach and constraints
+
+Extend `glossary-delta.md` so a change can identify the target context or contexts. Read `GLOSSARY-MAP.md` to locate the glossaries, merge each delta into its target while preserving untouched bytes, and include every touched glossary in the archive rollback snapshot. The agent decides with the user which context a term belongs to; scripts check paths and structure. Keep the existing single-glossary behavior. Never edit stock skills. Make the change through the OpenSpec flow.
+
+### References
+
+- Slice 07 [PR #7](https://github.com/shachr/openspec-aihero-integration/pull/7), slice 11 [PR #11](https://github.com/shachr/openspec-aihero-integration/pull/11)
+- [AI Hero glossary format](../vendor/mattpocock-skills/domain-modeling/GLOSSARY-FORMAT.md), [domain-modeling skill](../vendor/mattpocock-skills/domain-modeling/SKILL.md)
+- [src/glossary-delta.mjs](../src/glossary-delta.mjs), [src/archive.mjs](../src/archive.mjs), [src/review-gate.mjs](../src/review-gate.mjs)
+- `grilling` in [schemas/aihero/schema.yaml](../schemas/aihero/schema.yaml), [templates/domain.md](../templates/domain.md)
+
+## Multi-session retro sources
+
+### What it is
+
+A way for a retrospective to find and read every agent session that contributed to a change, for example by having each workflow stage record its session id in the change folder.
+
+### Current behavior
+
+Slice 12 ([PR #14](https://github.com/shachr/openspec-aihero-integration/pull/14)) vendored AI Hero's `retro` skill, and slice 13 ([PR #15](https://github.com/shachr/openspec-aihero-integration/pull/15)) added retro to the workflow. The `review-gate` instruction in `presets/aihero.yaml` and the apply override in `schemas/aihero/schema.yaml` tell the agent to run `/retro` on the current session after verify passes. The agent writes `openspec/changes/<id>/retro.md`, starting with a `Sources read:` line that lists only what it actually read.
+
+### Problem or risk
+
+Proposal, grilling, implementation, and review can happen in different sessions or after a handoff. If one session grills the change and another archives it, the retro sees only the later session and can miss repeated problems from earlier stages. The agent can still read git history and the change folder, but those do not contain the full earlier conversations.
+
+### Why it was deferred
+
+The first retro implementation assumed, for simplicity, that the whole change happens in a single session. The decision is recorded in the [slice 13 design](../openspec/changes/archive/2026-12-30-retro/design.md).
+
+### Intended approach and constraints
+
+Find a way to reference session sources across Claude Code and Cursor. One suggested approach is for each stage to record its session id, and the tool that owns it, in `openspec/changes/<id>/`. Retro would then read the recorded sessions that are still available and list them under `Sources read:`. The exact format has not been decided. Store references rather than copying full transcripts into the repository, and keep retro findings as proposals only. Recording and listing session references is structural; the agent judges what the sessions show. Never edit stock skills. Make the change through the OpenSpec flow.
+
+### References
+
+- [PR #14](https://github.com/shachr/openspec-aihero-integration/pull/14), [PR #15](https://github.com/shachr/openspec-aihero-integration/pull/15)
+- [retro skill](../vendor/mattpocock-skills/retro/SKILL.md), [retro template](../schemas/aihero/templates/retro.md)
+- [presets/aihero.yaml](../presets/aihero.yaml), [schemas/aihero/schema.yaml](../schemas/aihero/schema.yaml)
+- [src/check-layout.mjs](../src/check-layout.mjs): any new file in the change folder must be compatible with its layout rules
+
+## Promotion at sync
+
+### What it is
+
+Promote accepted architecture decision records (ADRs) and merge glossary changes when a change syncs its specs to the main specs, rather than only when the change is archived.
+
+### Current behavior
+
+Slice 07 runs `archive-promote` only on `change.archive.before` for the `aihero` preset. It moves accepted files from `openspec/changes/<id>/adrs/` to numbered `docs/adr/NNNN-<slug>.md` and merges `glossary-delta.md` into root `GLOSSARY.md`. OpenSpec's separate sync workflow merges delta specs without archiving, and it does not trigger this promotion. OpenSpec 2.5.0 has lifecycle hooks for create, apply, progress, and archive, but no sync hook and no sync CLI command.
+
+### Problem or risk
+
+After a user syncs a change and leaves it open, `openspec/specs/` contains the new requirements while `docs/adr/` and `GLOSSARY.md` still lack the corresponding decisions and terms. Another change can then start from an incomplete glossary or miss a recorded decision.
+
+### Why it was deferred
+
+OpenSpec 2.5 has no sync event or sync CLI to attach the promotion to. Revisit this if OpenSpec adds one.
+
+### Intended approach and constraints
+
+When OpenSpec adds a sync lifecycle event or CLI, attach promotion to it through the preset. Make promotion safe to run again at archive so it does not create duplicate ADRs or fail because the glossary delta was already merged, and preserve the existing rollback when a later step fails. Moving files and merging deltas remain structural; glossary membership remains an agent judgment. Never edit stock skills. Make the change through the OpenSpec flow.
+
+### References
+
+- Slice 07 [PR #7](https://github.com/shachr/openspec-aihero-integration/pull/7)
+- `archive-promote` in [presets/aihero.yaml](../presets/aihero.yaml)
+- [src/archive-promote.mjs](../src/archive-promote.mjs), [src/archive.mjs](../src/archive.mjs), [src/glossary-delta.mjs](../src/glossary-delta.mjs)
+- Run `openspec lifecycle actions` to inspect the hooks available in a project.
+
+## Retro enforcement
+
+### What it is
+
+Decide whether an `aihero` change without a retrospective should be prevented from archiving.
+
+### Current behavior
+
+In slice 13, `archive-promote` runs the retro reminder check. If an `aihero` change has no `openspec/changes/<id>/retro.md`, it prints a reminder that `retro.md` is missing and that archive continues, exactly once. Both `openspec-aihero archive` and the agent path that runs `openspec-aihero archive-promote` use this reminder. The script checks only whether the file exists. `bugfix` and `docs-only` changes get no reminder.
+
+### Problem or risk
+
+An agent or user can ignore the reminder and archive the change without recording lessons from it. Making retro mandatory too early, however, would block archives when a retro is unnecessary or impractical.
+
+### Why it was deferred
+
+Retro is new to this integration. Shachar chose a non-blocking reminder for the initial version and decided to revisit enforcement once retro has been used on real changes.
+
+### Intended approach and constraints
+
+Review actual changes to see how often retro is skipped and whether the written retros are useful. Then decide with the user whether to keep the reminder or make a missing `retro.md` block archive before promotion. If it becomes blocking, update both archive paths and the instructions. Whatever is decided, the script should check only existence; the agent judges the content of the retro. Never edit stock skills. Make the change through the OpenSpec flow.
+
+### References
+
+- Slice 13 [PR #15](https://github.com/shachr/openspec-aihero-integration/pull/15)
+- [src/retro-reminder.mjs](../src/retro-reminder.mjs), [src/archive-promote.mjs](../src/archive-promote.mjs), [presets/aihero.yaml](../presets/aihero.yaml)
+- [Slice 13 design](../openspec/changes/archive/2026-12-30-retro/design.md), [test/13-retro.test.mjs](../test/13-retro.test.mjs)
+
+## Plain openspec archive duplicate-key message
+
+### What it is
+
+Improve the error message shown when someone runs OpenSpec's own archive command on a change whose `.openspec.yaml` contains a duplicate YAML key, without first running the integration's before-archive actions.
+
+### Current behavior
+
+The integration translates duplicate-key errors into a message such as `Duplicate key 'skip_specs' in <file>. Remove the duplicate and keep one entry.` This happens in `openspec-aihero archive`, `openspec-aihero review-gate`, and the `change.archive.before` actions `changeset-check-archive-order` (all schemas) and `archive-promote` (`aihero`). If the agent skips those actions, or a person runs plain `openspec archive <id>`, OpenSpec still refuses, but prints its own generic message beginning `Can't tell which preset the change…`.
+
+### Problem or risk
+
+For example, if a change's `.openspec.yaml` contains `skip_specs: true` twice and the agent runs `openspec archive <id> --yes` directly, the generic error points at the preset rather than naming the duplicate key. The user may look for a problem in the preset configuration. The change is still not archived.
+
+### Why it was deferred
+
+The integration already gives a clear error on its supported terminal and agent paths. Plain `openspec archive` is OpenSpec's own command, and the integration does not modify OpenSpec itself.
+
+### Intended approach and constraints
+
+Check whether a newer OpenSpec release names duplicate keys itself; if not, report or track an upstream improvement. Within this integration, keep steering agents toward the lifecycle actions or `openspec-aihero archive`. Keep the same failure behavior and do not repair the metadata automatically. Detecting a duplicate YAML key is a structural check; any judgment about which duplicate value to keep belongs to the agent and user. Never edit stock skills. Make the change through the OpenSpec flow.
+
+### References
+
+- Slice 07 [PR #7](https://github.com/shachr/openspec-aihero-integration/pull/7), slice 08 [PR #8](https://github.com/shachr/openspec-aihero-integration/pull/8), slice 11 [PR #11](https://github.com/shachr/openspec-aihero-integration/pull/11)
+- [src/metadata-error.mjs](../src/metadata-error.mjs), [src/archive.mjs](../src/archive.mjs), [src/archive-promote.mjs](../src/archive-promote.mjs), [src/review-gate.mjs](../src/review-gate.mjs)
+- [src/changeset.mjs](../src/changeset.mjs) (`checkArchiveOrder`), [src/setup.mjs](../src/setup.mjs) (`changeset-check-archive-order`)
+
+# Owner follow-ups (not code)
+
+## Enable automatic deletion of merged head branches
+
+### What it is
+
+A repository owner enables GitHub's **Automatically delete head branches** setting for `shachr/openspec-aihero-integration`.
+
+### Current behavior
+
+The integration is delivered as stacked pull requests: slice 00 is [PR #13](https://github.com/shachr/openspec-aihero-integration/pull/13), slices 01–11 are PRs #1–#11, slice 12 is [PR #14](https://github.com/shachr/openspec-aihero-integration/pull/14), and slice 13 is [PR #15](https://github.com/shachr/openspec-aihero-integration/pull/15). Each pull request after the first targets the branch of the slice below it.
+
+### Problem or risk
+
+When a lower pull request is merged, the next pull request must become based on `main`. If its base remains the previous slice's branch, the next pull request will not merge directly into `main`, and the owner has to retarget each pull request manually.
+
+### Why it was deferred
+
+This is a GitHub repository setting, not a code change, and is left to the repository owner.
+
+### Intended approach and constraints
+
+Before merging the stack, open the repository's **Settings → General → Pull Requests** and enable **Automatically delete head branches**. Merge the stack from the bottom up and confirm after each merge that the next pull request targets `main`. This setting applies to all merged branches in the repository. No code change is needed. If a code change results, follow the OpenSpec flow, keep judgment calls agentic, and leave stock skills unedited.
+
+### References
+
+- [Repository settings](https://github.com/shachr/openspec-aihero-integration/settings)
+- [Pull requests](https://github.com/shachr/openspec-aihero-integration/pulls)
+
+## Verify installation on Windows and macOS
+
+### What it is
+
+Have a Windows teammate run the full install, setup, doctor, and uninstall check, and run the same check on macOS.
+
+### Current behavior
+
+Slice 00 ([PR #13](https://github.com/shachr/openspec-aihero-integration/pull/13)) implements platform-specific installation paths, and slice 01 ([PR #1](https://github.com/shachr/openspec-aihero-integration/pull/1)) implements setup and doctor. The installation manifest is stored under `%LOCALAPPDATA%\openspec-aihero` on Windows and `~/Library/Application Support/openspec-aihero` on macOS. Development and test runs have taken place on Linux. The README lists Linux and macOS as the primary platforms.
+
+### Problem or risk
+
+Platform differences in paths, shells, executable lookup, and line endings may not appear in Linux tests. For example, Windows launches some commands through `.cmd` shims, and a faulty uninstall could delete the wrong skill files or leave installed files behind.
+
+### Why it was deferred
+
+This requires access to Windows and macOS machines and a person to confirm the behavior there; it is not a code change.
+
+### Intended approach and constraints
+
+On each platform, in a disposable test repository, run `npm i -g github:shachr/openspec-aihero-integration#<tag-or-branch>`, `openspec-aihero install`, `openspec-aihero setup --target . --sha <full-40-char-commit-sha>` (or `--path <integration-repo>`), `openspec-aihero doctor`, and `openspec-aihero uninstall`. Run setup twice and confirm that `openspec/config.yaml` stays unchanged. Confirm that uninstall removes only files owned by the integration. Record the operating system, versions, and output. Fix any failure through the OpenSpec flow, keeping judgment calls agentic and scripts structural, and never edit stock skills.
+
+### References
+
+- [README](../README.md#supported-platforms)
+- [PR #13](https://github.com/shachr/openspec-aihero-integration/pull/13), [PR #1](https://github.com/shachr/openspec-aihero-integration/pull/1)
+- [src/installer.mjs](../src/installer.mjs), [src/setup.mjs](../src/setup.mjs), [src/doctor.mjs](../src/doctor.mjs), [src/platform.mjs](../src/platform.mjs)
+- [Slice 00 design](../openspec/changes/archive/2026-12-30-global-installer/design.md)
+
+## Tag a release and pin the merged preset
+
+### What it is
+
+After the stacked pull requests are merged, create a release tag, install the CLI from that tag, and pin target repositories to the resulting commit on `main`.
+
+### Current behavior
+
+Users install the CLI with `npm i -g github:shachr/openspec-aihero-integration#<tag>`. Each target repository separately pins the preset in `openspec/config.yaml` through `openspec-aihero setup --target . --sha <full-40-char-commit-sha>`. During development, dogfood projects were linked to local paths or to individual slice commits.
+
+### Problem or risk
+
+Installing from a moving branch does not give users a stable version. A preset pinned to a slice branch commit can stop resolving if that branch is deleted after merging, especially because merging or squashing can change commit hashes.
+
+### Why it was deferred
+
+A release can only be tagged after the stack is merged into `main`, and publishing a release is an owner action.
+
+### Intended approach and constraints
+
+Once all slices are merged, take the full commit SHA of `main`, create and push a release tag for it, and install with `npm i -g github:shachr/openspec-aihero-integration#<tag>`. Run `openspec-aihero install` (or `openspec-aihero update` on an existing installation), then run `openspec-aihero setup --target . --sha <merged-main-sha>` in each target repository and `openspec-aihero doctor`. Commit the target repository's updated `openspec/config.yaml`. No code change is needed. Any later fix goes through the OpenSpec flow, keeps judgment calls agentic, and leaves stock skills unedited.
+
+### References
+
+- [README](../README.md)
+- [Releases](https://github.com/shachr/openspec-aihero-integration/releases)
+- [src/setup.mjs](../src/setup.mjs), [src/installer.mjs](../src/installer.mjs), [setup skill](../skills/openspec-aihero-setup/SKILL.md)

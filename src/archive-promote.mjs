@@ -3,6 +3,7 @@ import path from "node:path";
 import { mergeGlossaryDelta, checkGlossaryDelta } from "./glossary-delta.mjs";
 import { checkPurposeLength } from "./check-purpose.mjs";
 import { duplicateMetadataError } from "./metadata-error.mjs";
+import { retroReminder } from "./retro-reminder.mjs";
 
 function getNextAdrNumber(adrRootDir) {
   if (!fs.existsSync(adrRootDir)) return 1;
@@ -79,5 +80,6 @@ export function promoteOnArchive(repoDir, changeId) {
   }
   mergedTerms.push(...merged.mergedTerms);
 
-  return { ok: true, promotedAdrs, skippedAdrs, mergedTerms };
+  const reminder = retroReminder({ repoDir: root, changeId });
+  return { ok: true, promotedAdrs, skippedAdrs, mergedTerms, ...(reminder ? { reminder } : {}) };
 }
