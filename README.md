@@ -130,6 +130,12 @@ The classifier does not fall back to the schemas bundled with the installed CLI.
 
 When in doubt, the agent stays on `aihero`. Before implementing a bugfix or docs-only change, `check-layout` runs as a deterministic check and the agent re-judges the proposal and delta specs against the disqualifiers. Automated tests cover the CLI mechanics; judgment quality is covered by future agentic evals.
 
+## Reusable parts and managed presets
+
+Reusable, pack-agnostic parts must be installed by the installer, in whatever way is needed (globally, or written into the code repo by setup). Managed presets must be fetched from the central presets repo, pinned by sha. A code repo may add its own local presets with `path:`.
+
+Exception until a second skill pack is adopted: the pack-agnostic scope check and change-split instructions stay in the managed aihero preset (see [docs/todo.md](docs/todo.md#shared-scope-check-and-change-splitting-across-skill-packs)).
+
 ## Deterministic vs agentic checks
 
 Standing invariant: every judgment call must be agentic, never keyword or phrase matching. Deterministic code performs only structural checks, such as paths, names, git state, checkboxes, required headings, metadata fields, and literal template placeholders. Automated tests cover these mechanics and the presence of agent instructions; judgment quality is covered by future agentic evals.

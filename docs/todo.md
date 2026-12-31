@@ -266,6 +266,50 @@ Check whether a newer OpenSpec release names duplicate keys itself; if not, repo
 - [src/metadata-error.mjs](../src/metadata-error.mjs), [src/archive.mjs](../src/archive.mjs), [src/archive-promote.mjs](../src/archive-promote.mjs), [src/review-gate.mjs](../src/review-gate.mjs)
 - [src/changeset.mjs](../src/changeset.mjs) (`checkArchiveOrder`), [src/setup.mjs](../src/setup.mjs) (`changeset-check-archive-order`)
 
+## Shared scope check and change splitting across skill packs
+
+### What it is
+
+When a second skill pack is adopted, for example [obra/superpowers](https://github.com/obra/superpowers), move Addy Osmani's Phase 0 scope check and the change-split guidance out of the proposal stage in `schemas/aihero/schema.yaml`. Every skill pack should receive this guidance, regardless of which managed preset or schema its changes use.
+
+The project invariant is in the [README](../README.md#reusable-parts-and-managed-presets): reusable, pack-agnostic parts are installed by the installer, either globally or written into the code repository by setup. Managed presets are fetched from the central presets repository, pinned by commit sha. A code repository may add its own local presets with `path:`.
+
+### Current behavior
+
+The integration currently supports one skill pack, AI Hero. Its full workflow is `aihero`, with `bugfix` and `docs-only` as simpler golden-path presets. Only the `proposal` instructions in `schemas/aihero/schema.yaml`, under "Scope check & change-set decomposition (Addy Osmani Phase 0 Scope Check)", tell the agent to consider splitting a large proposal. A proposal should be split when it names distinct capabilities with their own consumers or data, has groups of acceptance criteria that can ship separately, or contains a capability that can change independently. The same section explains `x-change-set` and how to create and update change sets. The agent judges whether a split is needed.
+
+Until a second pack is adopted, this guidance stays where it is as a recorded exception to the invariant.
+
+### Problem or risk
+
+A second skill pack would use its own schemas and presets. Large proposals written with that pack would miss the scope check and could become oversized changes. Copying the same instructions into each pack would let the copies drift.
+
+OpenSpec 2.5 has no include or extends mechanism, and a preset cannot use a schema from another collection. OpenSpec also reads only one `openspec/config.yaml` for the project, so putting every shared instruction directly into that file would make it hard to maintain.
+
+### Why it was deferred
+
+There is only one skill pack today. Moving the instructions now would add moving parts without a second consumer.
+
+### Intended approach and constraints
+
+- **Delivery:** The project's `openspec/config.yaml` supports `rules.<artifact-id>`, a list of additional instructions applied to every schema that has an artifact with that id. Every schema has a `proposal` stage. Have the installer provide the split text, either as a global skill or as a file written by setup, such as `openspec/rules/change-split.md`. Have setup write a one-line `rules.proposal` pointer to that skill or file. Keep detailed instructions in separate files rather than expanding the single project config.
+- **Golden paths:** The rule must tell the agent to skip golden-path schemas, such as `bugfix` and `docs-only`, which define simpler workflows.
+- **Setup and doctor:** Make setup add the pointer without duplicating it or removing existing user rules, and keep repeated runs byte-stable. Add a doctor check that reports if the file or skill targeted by the pointer does not exist. Doctor performs only this structural check; the agent still decides whether to split a change.
+- **Required scope:** Only the scope check and its change-split guidance are required. Remove the moved guidance from the `aihero` proposal stage once the shared delivery works, so it is not duplicated.
+- **Keep AI Hero-only:** ADR promotion and glossary merging at archive remain specific to AI Hero. Superpowers supports neither.
+- **Optional follow-ups:** Decide only when needed whether to share other pack-agnostic text: the golden-path classification step, verify-first instructions, contract coverage, the retro instruction, and the golden-path preflight duplicated across `bugfix` and `docs-only`.
+- **Local development links:** `setup --path` links the managed collection from a local folder. Keep this option for development and testing only, and mark it as such in the CLI help and README. Consider a doctor warning when the managed collection is not linked by `repo` plus `sha`. Do not treat a code repository's own additional local presets, linked with `path:`, as a violation of the invariant.
+- Make the change through the OpenSpec flow. Never edit vendored AI Hero skills or OpenSpec-managed skills.
+
+### References
+
+- [README: reusable parts and managed presets](../README.md#reusable-parts-and-managed-presets)
+- [schemas/aihero/schema.yaml](../schemas/aihero/schema.yaml) (proposal stage), [schemas/bugfix/schema.yaml](../schemas/bugfix/schema.yaml), [schemas/docs-only/schema.yaml](../schemas/docs-only/schema.yaml)
+- [presets/aihero.yaml](../presets/aihero.yaml), [presets/bugfix.yaml](../presets/bugfix.yaml), [presets/docs-only.yaml](../presets/docs-only.yaml)
+- [src/setup.mjs](../src/setup.mjs), [src/installer.mjs](../src/installer.mjs), [src/doctor.mjs](../src/doctor.mjs), [src/cli.mjs](../src/cli.mjs)
+- [src/changeset.mjs](../src/changeset.mjs), [src/archive-promote.mjs](../src/archive-promote.mjs)
+- Slice 08 [PR #8](https://github.com/shachr/openspec-aihero-integration/pull/8), slice 14 [PR #16](https://github.com/shachr/openspec-aihero-integration/pull/16)
+
 # Owner follow-ups (not code)
 
 ## Enable automatic deletion of merged head branches
