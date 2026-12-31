@@ -62,22 +62,18 @@ openspec-aihero setup --target . --sha <full-40-char-commit-sha>
 openspec-aihero setup --target . --path /path/to/openspec-aihero-integration
 ```
 
-The `use:` list selects which presets from that collection the repository enables. A relative `path:` in `openspec/config.yaml` is resolved from the `openspec/` folder. OpenSpec downloads pinned commits into its global data directory; `openspec-aihero classify-schema` reads the same resolved collection.
+The `use:` list selects which presets from that collection the repository enables. Set it with `openspec-aihero setup --use aihero,bugfix` (a comma-separated list). A new link defaults to `aihero,bugfix,docs-only`; rerunning setup without `--use` keeps the existing selection and adds `aihero` if it is missing. A relative `path:` in `openspec/config.yaml` is resolved from the `openspec/` folder. OpenSpec downloads pinned commits into its global data directory; `openspec-aihero classify-schema` reads the same resolved collection.
 
 ### Setup, agent guidance, and diagnostics
 
 `openspec-aihero setup` does not install a PreToolUse hook. `openspec-aihero check-layout --repo . --change <id>` is a repository audit: it fails on a root `.scratch/`, leaked root `grilling-context.md` or `glossary-delta.md`, `openspec/changes/<id>/specs/design.md`, a stray `spec.md` at the change root, numbered ADRs in the change folder, or tickets outside `openspec/changes/<id>/tickets/`. The preset runs it as an auto `change.apply.before` action, and the review gate and `openspec-aihero archive` preflight run it too.
 
+Setup creates `docs/agents/issue-tracker.md` and `docs/agents/domain.md` when they are missing. It leaves an existing `domain.md` and an existing compatible `issue-tracker.md` unchanged unless `--force` is passed. An incompatible `issue-tracker.md` stops setup unless `--force` is passed.
+
 Setup also adds or updates a pointer to `docs/agents/issue-tracker.md` in both `AGENTS.md` and `CLAUDE.md`, creating either file when it is missing. A `CLAUDE.md` that imports `@AGENTS.md` is left as written. Setup prints doctor failures and warnings with their `Fix:` commands and exits non-zero when doctor fails.
 
 - `openspec-aihero doctor --global` runs machine checks only.
-- In a repository, `openspec-aihero doctor` fails if `propose`, `apply`, `update`, `archive`, or `verify` is missing for Claude Code or Cursor, and warns if `explore` or `sync` is missing. `doctor --global` checks the machine-global locations. Setup enables any missing workflows, keeps workflows already enabled, sets profile `custom`, and runs `openspec update`. If a workflow is still missing, enable it with:
-
-```bash
-openspec config set workflows '["propose","explore","apply","update","sync","archive","verify"]'
-openspec config set profile custom
-openspec update
-```
+- In a repository, `openspec-aihero doctor` fails if `propose`, `apply`, `update`, `archive`, or `verify` is missing for Claude Code or Cursor, and warns if `explore` or `sync` is missing. `doctor --global` checks the machine-global locations. Setup enables any missing workflows, keeps workflows already enabled, sets profile `custom`, and runs `openspec update`. If a workflow is still missing, run `openspec-aihero doctor` (or `openspec-aihero doctor --global`) and use its `Fix:` command. The command keeps the currently enabled workflows in their existing order and appends only the missing required workflows. On Windows it uses PowerShell-safe quoting. If doctor cannot read the current workflows, it says so and points to `openspec-aihero setup`.
 
 **Change-management model**:
 - **Repo owners** upgrade their workflow by bumping `sha:` in `openspec/config.yaml` in a normal pull request (or running `openspec preset update`).

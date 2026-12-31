@@ -110,7 +110,11 @@ export function runDoctor({ repoDir = process.cwd(), openspecBin = "", global = 
       name: "global-skills-integrity",
       passed: false,
       detail: driftIssues.slice(0, 5).join("; ") + (driftIssues.length > 5 ? ` (+${driftIssues.length - 5} more)` : ""),
-      fix: manifest ? "Run 'openspec-aihero update' (or 'openspec-aihero install --force') to restore pinned upstream skills" : "Run 'openspec-aihero install' to install pinned AI Hero skills globally",
+      fix: manifest
+        ? (driftIssues.some((issue) => issue.startsWith("Skill drift"))
+          ? "Back up any local edits to the changed skill files, then run 'openspec-aihero update' to restore pinned upstream skills"
+          : "Run 'openspec-aihero update' to restore missing pinned upstream skills")
+        : "Run 'openspec-aihero install' to install pinned AI Hero skills globally",
     });
   } else {
     checks.push({
@@ -166,9 +170,9 @@ export function runDoctor({ repoDir = process.cwd(), openspecBin = "", global = 
   }
 
   if (global) {
-    checks.push(...checkOpenSpecWorkflows(resolvedRepo, { global: true }));
+    checks.push(...checkOpenSpecWorkflows(resolvedRepo, { global: true, openspecBin }));
   } else if (fs.existsSync(path.join(resolvedRepo, "openspec")) || fs.existsSync(path.join(resolvedRepo, ".git"))) {
-    checks.push(...checkOpenSpecWorkflows(resolvedRepo));
+    checks.push(...checkOpenSpecWorkflows(resolvedRepo, { openspecBin }));
   }
 
   const ok = checks.every((c) => c.passed);

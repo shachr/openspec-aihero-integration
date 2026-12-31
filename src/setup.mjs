@@ -55,7 +55,7 @@ export function runSetup({
   repoUrl = DEFAULT_PRESET_REPO,
   sha = "",
   presetPath = "",
-  presets = DEFAULT_PRESETS,
+  presets,
   force = false,
   skipDoctor = false,
   openspecBin = "",
@@ -87,7 +87,7 @@ export function runSetup({
       errors.push(
         "Required setting overridden: " +
           trackerPath +
-          " does not enforce the local markdown tracker under openspec/changes/<id>/. Re-run with --force to overwrite."
+          " does not enforce the local markdown tracker under openspec/changes/<id>/. Edit the file to add the local markdown tracker and rerun setup, or back it up before rerunning with --force."
       );
     }
   }
@@ -103,7 +103,7 @@ export function runSetup({
           configPath +
           " pins schema: " +
           schemaMatch[1] +
-          ". Re-run with --force to link the aihero preset."
+          ". Review and edit the schema in that file to keep your settings, or back it up before rerunning with --force."
       );
     }
   }
@@ -118,19 +118,42 @@ export function runSetup({
   // 3. Write docs/agents/issue-tracker.md and docs/agents/domain.md
   const trackerTpl = fs.readFileSync(path.join(PACKAGE_ROOT, "templates", "issue-tracker.md"), "utf8");
   fs.mkdirSync(path.dirname(trackerPath), { recursive: true });
-  fs.writeFileSync(trackerPath, trackerTpl, "utf8");
-  actions.push("Wrote docs/agents/issue-tracker.md (local markdown under openspec/changes/<id>/)");
+  if (fs.existsSync(trackerPath) && !force) {
+    actions.push("Kept existing docs/agents/issue-tracker.md");
+  } else {
+    fs.writeFileSync(trackerPath, trackerTpl, "utf8");
+    actions.push("Wrote docs/agents/issue-tracker.md (local markdown under openspec/changes/<id>/)");
+  }
 
   const domainPath = path.join(root, "docs", "agents", "domain.md");
-  const domainTpl = fs.readFileSync(path.join(PACKAGE_ROOT, "templates", "domain.md"), "utf8");
-  fs.writeFileSync(domainPath, domainTpl, "utf8");
-  actions.push("Wrote docs/agents/domain.md");
+  if (fs.existsSync(domainPath) && !force) {
+    actions.push("Kept existing docs/agents/domain.md");
+  } else {
+    const domainTpl = fs.readFileSync(path.join(PACKAGE_ROOT, "templates", "domain.md"), "utf8");
+    fs.writeFileSync(domainPath, domainTpl, "utf8");
+    actions.push("Wrote docs/agents/domain.md");
+  }
 
   writeAgentPointers(agentPointers.writes, actions);
 
   // 4. Write/pin preset link in openspec/config.yaml (no files copied into target repo!)
   fs.mkdirSync(path.dirname(configPath), { recursive: true });
-  const useList = "[" + presets.join(", ") + "]";
+  let selectedPresets = presets || DEFAULT_PRESETS;
+  if (presets === undefined && fs.existsSync(configPath)) {
+    const existingDoc = parseDocument(fs.readFileSync(configPath, "utf8"));
+    const existingLinks = existingDoc.get("presets");
+    if (existingLinks && Array.isArray(existingLinks.items)) {
+      for (const item of existingLinks.items) {
+        const link = item && typeof item.toJSON === "function" ? item.toJSON() : item;
+        const matches = link && (presetPath ? link.path === toPosixPath(path.resolve(presetPath)) : link.repo === repoUrl);
+        if (matches && Array.isArray(link.use)) {
+          selectedPresets = link.use.includes("aihero") ? [...link.use] : [...link.use, "aihero"];
+          break;
+        }
+      }
+    }
+  }
+  const useList = "[" + selectedPresets.join(", ") + "]";
   let presetBlock;
   if (presetPath) {
     const resolvedPreset = path.resolve(presetPath);
@@ -153,7 +176,7 @@ export function runSetup({
       return { ok: false, errors: ["Cannot parse " + configPath + ": " + doc.errors[0].message], actions };
     }
     const entry = presetPath ? { path: toPosixPath(path.resolve(presetPath)) } : { repo: repoUrl, sha };
-    entry.use = [...presets];
+    entry.use = [...selectedPresets];
     const existing = doc.get("presets");
     const items = existing && Array.isArray(existing.items) ? existing.items : null;
     const same = (item) => {
@@ -161,6 +184,9 @@ export function runSetup({
       return v && ((presetPath && v.path === entry.path) || (!presetPath && v.repo === entry.repo));
     };
     let preserved = false;
+    if (!items && existing !== undefined && existing !== null && !(existing && typeof existing.toJSON === "function" && existing.toJSON() === null)) {
+      return { ok: false, errors: ["Cannot merge presets in " + configPath + ": presets is not a list. Edit the file to make presets a list and rerun openspec-aihero setup."], actions };
+    }
     if (!items) doc.set("presets", [entry]);
     else {
       const index = items.findIndex(same);

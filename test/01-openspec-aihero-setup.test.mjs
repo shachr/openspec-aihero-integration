@@ -323,7 +323,7 @@ test("setup merges the preset link into existing config and keeps other settings
   assert.equal(text.split(REPO_ROOT).length - 1, 1);
 });
 
-test("doctor tracker failure names the tracker path and suggests setup --force", (t) => {
+test("doctor tracker failure names the tracker path and suggests a safe fix", (t) => {
   const f = workflowEnv(t);
   assert.equal(runCli(["install"], f.env).status, 0);
   assert.equal(runCli(["setup", "--target", f.target, "--path", REPO_ROOT, "--skip-doctor"], f.env).status, 0);
@@ -333,7 +333,9 @@ test("doctor tracker failure names the tracker path and suggests setup --force",
   const check = JSON.parse(out.stdout).checks.find((c) => c.name === "repo-issue-tracker");
   assert.equal(check.passed, false);
   assert.ok(check.detail.includes(tracker), check.detail);
-  assert.match(check.fix, /openspec-aihero setup --force/);
+  assert.ok(check.fix.includes(tracker), check.fix);
+  assert.match(check.fix, /^Edit /);
+  assert.doesNotMatch(check.fix, /--force/);
 });
 
 test("tracker checks are structural and the setup skill assigns tracker judgment to the agent", async () => {

@@ -90,7 +90,7 @@ export function runInstall({ force = false } = {}) {
     return {
       ok: false,
       errors: [
-        "Refusing to clobber existing unowned skill(s). Re-run with --force to overwrite:",
+        "Refusing to clobber existing unowned skill(s). Back up or move the listed skills, then run openspec-aihero install again:",
         ...conflicts,
       ],
     };
