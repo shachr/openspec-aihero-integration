@@ -1,0 +1,6 @@
+schema: spec-driven
+
+context: |
+  This repository uses the OpenSpec + AI Hero integration (requires openspec-aihero CLI >= 0.1.0; if missing, run `openspec-aihero doctor`).
+  Keep all AI Hero working artifacts inside openspec/changes/<id>/.
+  Never edit OpenSpec-managed openspec-* skills directly (openspec update reverts them).
