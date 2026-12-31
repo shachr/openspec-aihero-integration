@@ -17,3 +17,7 @@
 ## Out of Scope
 
 ## Further Notes
+
+## OpenSpec coverage
+
+- ### Requirement: <exact requirement name from the delta specs>
