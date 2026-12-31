@@ -116,6 +116,23 @@ artifacts:
       `openspec-aihero check-spec-coverage --repo . --change <id>`
       It fails if a delta-spec requirement is missing from that section or if the section names an unknown requirement.
 
+      **Update path (`openspec-update-change`)**:
+      - Whenever requirements change mid-flight via `openspec-update-change`, do NOT hand-patch `design.md`.
+      - Augment `grilling-context.md` and delete stale `design.md` by running (requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`):
+        `openspec-aihero update-regrill --repo . --change <id> --delta "..."`
+      - Then re-run `/to-spec` so a fresh `design.md` is synthesized solely from the updated `grilling-context.md`.
+      - Also update the delta specs under `openspec/changes/<id>/specs/` so they match the changed requirements. Do not only regenerate `design.md` and the tickets.
+      - Git is the record of the tickets before the update. Before running `update-regrill`, make sure `openspec/changes/<id>/tickets/` has no uncommitted changes; `update-regrill` refuses otherwise, and refuses if the project is not a git repository. Record the current commit (`git rev-parse HEAD`) if the update may be committed before it is checked.
+      - After re-running `/to-spec`, re-run `/to-tickets` against the fresh `design.md` and update `openspec/changes/<id>/tickets/NN-<slug>.md` under these ticket update rules (these instructions take precedence over `to-tickets/SKILL.md`, which has no rerun mode):
+        - **Done tickets are frozen.** A ticket with `Status: done` or with all acceptance boxes ticked is never edited, deleted, or renumbered. If the update invalidates done work, add a new rework ticket that references the old ticket (for example "Rework of 02").
+        - **Not-started tickets may be rewritten.** An obsolete not-started ticket is NOT deleted: set `**Status:** superseded`, add a one-line `**Reason:** <why>`, and convert its `- [ ]` checkboxes to plain `- ` bullets so they do not block archive.
+        - **New tickets** are numbered after the highest existing NN, and may list done tickets as blockers.
+        - **In-progress tickets** (`Status: in-progress`, or some boxes ticked): STOP and ask the user before changing them.
+      - Then verify the ticket update rules (requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`):
+        `openspec-aihero check-tickets --repo . --change <id>`
+        By default it compares the current ticket files against git `HEAD`. Run it before committing the ticket update. If the update was already committed, pass the commit recorded before the update: `openspec-aihero check-tickets --repo . --change <id> --base <ref>`.
+        It fails if a done ticket changed, was deleted, or was renumbered, if any ticket was deleted, if a superseded ticket still has open checkboxes or no reason, or if numbering was reused or a new ticket was not numbered after the highest existing number.
+
       Verify before completing this stage (requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`):
       `openspec-aihero validate-grilling --repo . --change <id> --check-spec`
     requires:
