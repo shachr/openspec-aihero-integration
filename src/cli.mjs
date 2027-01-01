@@ -133,7 +133,7 @@ function parseFlags(argv) {
     else if (a === "--delta-file" && argv[i + 1]) opts.deltaFile = path.resolve(argv[++i]);
     else if (a === "--split" && argv[i + 1]) {
       const [target, rest] = argv[++i].split(":");
-      opts.split = { target, into: (rest || "").split(",").map((s) => s.trim()).filter(Boolean) };
+      opts.split = { target, into: (rest || "").split(",").map((s) => s.trim()) };
     }
     else if (a === "--purpose" && argv[i + 1] !== undefined) opts.purpose = argv[++i];
     else if (a === "--out-of-scope" && argv[i + 1] !== undefined) opts.outOfScope = argv[++i];

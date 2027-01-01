@@ -120,6 +120,97 @@ function responsibilityError(missing) {
   return "Missing responsibility for split child" + (missing.length > 1 ? "ren" : "") + " " + missing.map((id) => "'" + id + "'").join(", ") + ". Pass --plan <json> whose \"children\" list gives a non-empty \"responsibility\" for every child of the split. Nothing was changed.";
 }
 
+// Merge plan children into stored children by change id. A stored child the plan
+// omits keeps its metadata; a listed child keeps its stored value for omitted fields.
+function mergeChildren(existing, planChildren) {
+  const merged = new Map();
+  for (const c of Array.isArray(existing) ? existing : []) {
+    if (c && typeof c.change === "string") merged.set(c.change, { change: c.change, responsibility: c.responsibility || "", dependsOn: Array.isArray(c.dependsOn) ? [...c.dependsOn] : [] });
+  }
+  for (const c of Array.isArray(planChildren) ? planChildren : []) {
+    const prev = merged.get(c.change) || { change: c.change, responsibility: "", dependsOn: [] };
+    merged.set(c.change, {
+      change: c.change,
+      responsibility: c.responsibility !== undefined ? c.responsibility : prev.responsibility,
+      dependsOn: c.dependsOn !== undefined ? (Array.isArray(c.dependsOn) ? [...c.dependsOn] : []) : prev.dependsOn,
+    });
+  }
+  return [...merged.values()];
+}
+
+
+// Replace dependencies on a split change with all of its new children, unless the
+// plan gave that dependent child its own dependsOn.
+function remapSplitDependencies(children, target, into, planChildren) {
+  const explicit = new Set((Array.isArray(planChildren) ? planChildren : []).filter((c) => c && c.dependsOn !== undefined).map((c) => c.change));
+  return children.map((c) => {
+    if (!Array.isArray(c.dependsOn) || !c.dependsOn.includes(target) || explicit.has(c.change) || into.includes(c.change)) return c;
+    const next = [];
+    for (const d of c.dependsOn) {
+      if (d === target) { for (const n of into) if (!next.includes(n)) next.push(n); }
+      else if (!next.includes(d)) next.push(d);
+    }
+    return { ...c, dependsOn: next };
+  });
+}
+
+function planChildrenError(planChildren, members) {
+  if (planChildren === undefined || !Array.isArray(planChildren)) return "";
+  for (const c of planChildren) {
+    if (!c || typeof c !== "object" || typeof c.change !== "string") continue;
+    if (!members.includes(c.change)) return "Plan names unknown child '" + c.change + "', which is not created or kept by this update. Nothing was changed.";
+  }
+  return "";
+}
+
+function changeExists(root, id) {
+  if (fs.existsSync(path.join(root, "openspec", "changes", id))) return true;
+  const arch = path.join(root, "openspec", "changes", "archive");
+  if (!fs.existsSync(arch)) return false;
+  return fs.readdirSync(arch).some((n) => n === id || n.slice(11) === id && /^\d{4}-\d{2}-\d{2}-$/.test(n.slice(0, 11)));
+}
+
+// A recorded child that was itself split later and no longer exists is replaced by its current descendants.
+function expandSplitDescendants(root, children) {
+  const rows = [];
+  for (const cs of listChangeSetData(root)) for (const row of normalizeSplitHistory(cs.data)) rows.push(row);
+  const expand = (id, seen) => {
+    if (seen.has(id) || changeExists(root, id)) return [id];
+    seen.add(id);
+    const row = [...rows].reverse().find((r) => r && r.change === id && Array.isArray(r.children) && r.children.length);
+    if (!row) return [id];
+    return row.children.flatMap((c) => expand(c, seen));
+  };
+  const out = [];
+  for (const id of children || []) for (const d of expand(id, new Set())) if (!out.includes(d)) out.push(d);
+  return out;
+}
+
+// Keep parallel build steps on reorder: members that shared a step stay together,
+// ordered as the reorder lists them; steps follow the earliest reorder position of their members.
+function regroupBuildOrder(members, buildOrder) {
+  const steps = Array.isArray(buildOrder) ? buildOrder.map((s) => (Array.isArray(s) ? s : [s])) : [];
+  const groupOf = new Map();
+  steps.forEach((step, i) => step.forEach((id) => { if (!groupOf.has(id)) groupOf.set(id, "s" + i); }));
+  const groups = new Map();
+  for (const id of members) {
+    const g = groupOf.has(id) ? groupOf.get(id) : "n:" + id;
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(id);
+  }
+  return [...groups.values()];
+}
+
+function splitSteps(buildOrder, target, into) {
+  if (!Array.isArray(buildOrder)) return buildOrder;
+  return buildOrder.map((step) => {
+    const list = Array.isArray(step) ? step : [step];
+    const next = [];
+    for (const id of list) { if (id === target) next.push(...into); else next.push(id); }
+    return next;
+  });
+}
+
 function normalizeChildren(changes, existingChildren = []) {
   const byId = new Map((existingChildren || []).map((c) => [c.change, c]));
   return changes.map((id) => {
@@ -561,11 +652,36 @@ export function updateChangeSet({
   const data = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
   let members = [...(data.changes || [])];
 
+  if (split && split.target && Array.isArray(split.into)) {
+    const into = split.into;
+    const bad = into.filter((id) => typeof id !== "string" || id === "" || /[\/\\:\s]/.test(id));
+    const repeated = into.filter((id, i) => id !== "" && into.indexOf(id) !== i);
+    if (into.includes(split.target) && !repeated.includes(split.target)) repeated.push(split.target);
+    if (bad.length || repeated.length) {
+      const named = [...bad.map((id) => "'" + id + "'"), ...repeated.map((id) => "'" + id + "' (repeated)")];
+      return { ok: false, error: "Cannot split '" + split.target + "': invalid or repeated change id " + named.join(", ") + ". Change ids must not be empty, contain a separator such as '/', or repeat. Nothing was changed." };
+    }
+  }
+
   if (split && split.target && Array.isArray(split.into) && split.into.length >= 2) {
     const missingResp = missingResponsibilities(split.into, children !== undefined ? children : data.children);
     if (missingResp.length) return { ok: false, error: responsibilityError(missingResp) };
   }
 
+
+  {
+    let after = [...members];
+    for (const id of add) if (!after.includes(id)) after.push(id);
+    for (const id of remove) after = after.filter((m) => m !== id);
+    if (split && split.target && Array.isArray(split.into) && split.into.length >= 2 && after.includes(split.target)) after.splice(after.indexOf(split.target), 1, ...split.into);
+    const planErr = planChildrenError(children, after);
+    if (planErr) return { ok: false, error: planErr };
+  }
+
+  if (split && split.target && Array.isArray(split.into) && members.includes(split.target)) {
+    const clash = split.into.filter((id) => id !== split.target && members.includes(id) && !remove.includes(id));
+    if (clash.length) return { ok: false, error: "Cannot split '" + split.target + "': new child " + clash.map((id) => "'" + id + "'").join(", ") + " is already a member of '" + slug + "'. Nothing was changed." };
+  }
 
   let planned = [...members];
   for (const id of add) {
@@ -611,12 +727,19 @@ export function updateChangeSet({
   data.changes = members;
   if (purpose !== undefined) data.purpose = purpose;
   if (outOfScope !== undefined) data.outOfScope = outOfScope;
-  if (children !== undefined) data.children = normalizeChildren(members, children);
-  else data.children = normalizeChildren(members, data.children);
+  {
+    let merged = children !== undefined ? mergeChildren(data.children, children) : (data.children || []);
+    if (split && split.target && Array.isArray(split.into) && split.into.length >= 2) {
+      merged = remapSplitDependencies(merged.map((c) => ({ ...c, dependsOn: Array.isArray(c.dependsOn) ? [...c.dependsOn] : [] })), split.target, split.into, children);
+    }
+    data.children = normalizeChildren(members, merged);
+  }
   if (buildOrder !== undefined) {
     data.buildOrder = normalizeBuildOrder(members, buildOrder);
   } else if (reorder.length > 0) {
-    data.buildOrder = members.map((id) => [id]);
+    let steps = data.buildOrder;
+    if (split && split.target && Array.isArray(split.into) && split.into.length >= 2) steps = splitSteps(steps, split.target, split.into);
+    data.buildOrder = regroupBuildOrder(members, steps);
   } else if (split && split.target && Array.isArray(data.buildOrder)) {
     const updatedSteps = [];
     for (const step of data.buildOrder) {
@@ -757,6 +880,7 @@ export function checkSplitAllocation({ repoDir, original, children = [], commit 
     return { ok: false, errors: ["Original change not found: " + (resolvedCommit ? resolvedCommit + ":" : "") + "openspec/changes/" + original + (resolvedCommit ? "" : " (it is not in the working tree and no Split history entry records its pre-split commit; pass --commit <sha>)")] };
   }
 
+  children = expandSplitDescendants(root, children);
   const childAdrs = new Map();
   const childTerms = new Map();
   let childrenWithGrilling = 0;
@@ -844,7 +968,7 @@ export function finalizeSplit({ repoDir, original, children = [] }) {
   const root = path.resolve(repoDir);
   if (!original) return { ok: false, error: "Missing --original <id>" };
   const entry = findSplitHistoryEntry(root, original);
-  const kids = Array.isArray(children) && children.length ? children : (entry ? entry.children : []);
+  const kids = expandSplitDescendants(root, Array.isArray(children) && children.length ? children : (entry ? entry.children : []));
   const origDir = path.join(root, "openspec", "changes", original);
   if (!fs.existsSync(origDir)) {
     return { ok: true, original, removedOriginal: false, message: "Original '" + original + "' is already gone; nothing to delete." };
