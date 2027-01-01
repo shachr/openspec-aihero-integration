@@ -241,14 +241,27 @@ function findSplitCycle(into, children) {
   return null;
 }
 
-// Refuse cycles and reorders that put a new child before a new child it depends on.
-function splitOrderError(target, into, children, reorder = []) {
+// Refuse cycles, and orders that put a new child before a new child it depends on.
+function splitOrderError(target, into, children, reorder = [], buildSteps = null) {
   const cycle = findSplitCycle(into, children);
   if (cycle) {
     if (cycle.length === 2 && cycle[0] === cycle[1]) {
       return "Cannot split '" + target + "': dependency cycle " + cycle.join(" -> ") + " ('" + cycle[0] + "' depends on itself). Edit the --plan file and remove '" + cycle[0] + "' from its own dependsOn. Nothing was changed.";
     }
     return "Cannot split '" + target + "': dependency cycle " + cycle.join(" -> ") + " (the new children depend on each other in a loop). Edit the --plan file and remove '" + cycle[1] + "' from the dependsOn of '" + cycle[0] + "', or remove another dependency in that cycle. Nothing was changed.";
+  }
+  if (buildSteps) {
+    const stepOf = new Map();
+    buildSteps.forEach((step, i) => step.forEach((id) => stepOf.set(id, i)));
+    const deps = childDependencies(children);
+    for (const id of into) {
+      for (const d of deps.get(id) || []) {
+        if (!into.includes(d) || !stepOf.has(id) || !stepOf.has(d)) continue;
+        if (stepOf.get(id) < stepOf.get(d)) {
+          return "Cannot split '" + target + "': buildOrder puts '" + id + "' (step " + (stepOf.get(id) + 1) + ") before '" + d + "' (step " + (stepOf.get(d) + 1) + "), but '" + id + "' depends on '" + d + "'. Reorder buildOrder in the --plan file to put '" + d + "' before '" + id + "', omit buildOrder to order the new children automatically, or remove '" + d + "' from the dependsOn of '" + id + "'. Nothing was changed.";
+        }
+      }
+    }
   }
   if (reorder.length) {
     const deps = childDependencies(children);
@@ -461,7 +474,8 @@ export function createChangeSet({
 
   const normalizedChildren = normalizeChildren(changes, children);
   if (replaceChange) {
-    const orderErr = splitOrderError(replaceChange, changes, normalizedChildren);
+    const explicitSteps = Array.isArray(buildOrder) && buildOrder.length ? normalizeBuildOrder(changes, buildOrder) : null;
+    const orderErr = splitOrderError(replaceChange, changes, normalizedChildren, [], explicitSteps);
     if (orderErr) return { ok: false, error: orderErr };
   }
   const automaticOrder = replaceChange && (!Array.isArray(buildOrder) || !buildOrder.length)
@@ -809,7 +823,8 @@ export function updateChangeSet({
 
   if (split && split.target && Array.isArray(split.into) && split.into.length >= 2) {
     const mergedForOrder = children !== undefined ? mergeChildren(data.children, children) : (data.children || []);
-    const orderErr = splitOrderError(split.target, split.into, normalizeChildren(planned, mergedForOrder), buildOrder === undefined ? reorder : []);
+    const explicitSteps = Array.isArray(buildOrder) ? normalizeBuildOrder(planned, buildOrder) : null;
+    const orderErr = splitOrderError(split.target, split.into, normalizeChildren(planned, mergedForOrder), buildOrder === undefined ? reorder : [], explicitSteps);
     if (orderErr) return { ok: false, error: orderErr };
   }
 

@@ -1,23 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { runCli, git, plan, setup, readSet, child, snapshot } from "./helpers/changeset.mjs";
+import { runCli, git, plan, setup, readSet, child, snapshot, BASE, ORDER, k, split, diskState, freshRepo, create } from "./helpers/changeset.mjs";
 
 
-const BASE = [
-  { change: "base", responsibility: "Base", dependsOn: [] },
-  { change: "reports", responsibility: "Reports", dependsOn: ["base"] },
-  { change: "final", responsibility: "Final", dependsOn: ["reports"] },
-];
-const ORDER = [["base"], ["reports"], ["final"]];
-const k = (change, dependsOn) => dependsOn === undefined ? { change, responsibility: change } : { change, responsibility: change, dependsOn };
-
-function split(tmp, target, kids, extra = [], planExtra = {}) {
-  const file = "plan-" + Math.random().toString(36).slice(2) + ".json";
-  return runCli(["changeset", "update", "--repo", tmp, "--slug", "set", "--split", target + ":" + kids.map((c) => c.change).join(","), "--plan", plan(tmp, file, { children: kids, ...planExtra }), ...extra, "--json"]);
-}
 
 test("splitting a non-member reports not a member before plan errors", (t) => {
   const tmp = setup(t, BASE, ORDER);
@@ -131,39 +118,6 @@ test("removing the other member of a parallel step lets the split order its chil
   assert.equal(res.status, 0, res.stdout + res.stderr);
   assert.deepEqual(readSet(tmp).json.buildOrder, [["base"], ["summary"], ["markdown"], ["final"]]);
 });
-
-function diskState(tmp) {
-  const out = { head: git(tmp, "rev-parse", "HEAD").trim(), files: {} };
-  const walk = (dir) => {
-    if (!fs.existsSync(dir)) return;
-    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-      const f = path.join(dir, e.name);
-      if (e.isDirectory()) walk(f);
-      else out.files[path.relative(tmp, f)] = fs.readFileSync(f, "utf8");
-    }
-  };
-  walk(path.join(tmp, "openspec"));
-  return out;
-}
-
-function freshRepo(t) {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-22-"));
-  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-  git(tmp, "init", "-q");
-  git(tmp, "config", "user.name", "Test");
-  git(tmp, "config", "user.email", "test@example.com");
-  const orig = path.join(tmp, "openspec", "changes", "big");
-  fs.mkdirSync(orig, { recursive: true });
-  fs.writeFileSync(path.join(orig, ".openspec.yaml"), "preset: aihero\n");
-  fs.writeFileSync(path.join(orig, "proposal.md"), "# Proposal\n");
-  git(tmp, "add", "-A");
-  git(tmp, "commit", "-q", "-m", "init");
-  return tmp;
-}
-
-function create(tmp, kids, extra = {}) {
-  return runCli(["changeset", "create", "--repo", tmp, "--slug", "set", "--changes", kids.map((c) => c.change).join(","), "--replace-change", "big", "--plan", plan(tmp, "create.json", { children: kids, ...extra }), "--json"]);
-}
 
 test("cycles among new children are refused and name only the cycle", (t) => {
   const cases = [
