@@ -10,7 +10,7 @@ Integrates **OpenSpec (2.5.0+)** with **AI Hero** (Matt Pocock's engineering ski
 
 - [AGENTS.md](AGENTS.md): working rules for agents and humans contributing to this repository.
 - [Original capability map](docs/capability-map.md): the owner's initial plan for the slices.
-- [Merging the stack](docs/todo.md#merge-the-stacked-pull-requests): the implemented slices in merge order and the owner's temporary instructions for merging them.
+- [Merging the stack](https://github.com/shachr/openspec-aihero-integration/issues/39): the implemented slices in merge order and the owner's temporary instructions for merging them.
 
 ## 1. Install, Update, and Uninstall the Global CLI
 
@@ -157,7 +157,7 @@ When in doubt, the agent stays on `aihero`. Before implementing a bugfix or docs
 
 Reusable, pack-agnostic parts must be installed by the installer, in whatever way is needed (globally, or written into the code repo by setup). Managed presets must be fetched from the central presets repo, pinned by sha. A code repo may add its own local presets with `path:`.
 
-Exception until a second skill pack is adopted: the pack-agnostic scope check and change-split instructions stay in the managed aihero preset (see [docs/todo.md](docs/todo.md#shared-scope-check-and-change-splitting-across-skill-packs)).
+Exception until a second skill pack is adopted: the pack-agnostic scope check and change-split instructions stay in the managed aihero preset (see [shared scope check and change splitting across skill packs](https://github.com/shachr/openspec-aihero-integration/issues/34)).
 
 ## Deterministic vs agentic checks
 
@@ -203,4 +203,4 @@ openspec-aihero uninstall
 
 ## Deferred Work
 
-See [docs/todo.md](docs/todo.md) for deferred features and owner follow-ups.
+Deferred features and owner follow-ups are tracked in [GitHub Issues labeled backlog](https://github.com/shachr/openspec-aihero-integration/issues?q=label%3Abacklog). To record deferred work, open a GitHub issue labeled `backlog`; see [docs/todo.md](docs/todo.md) for labels and issue-writing guidance.
