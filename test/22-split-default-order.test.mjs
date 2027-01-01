@@ -94,8 +94,15 @@ test("independent, chained, and diamond children are grouped by dependency level
 
 test("explicit build order is used as given for dependent new children", (t) => {
   const tmp = setup(t, BASE, ORDER);
-  const given = [["base"], ["markdown", "summary"], ["final"]];
-  const res = split(tmp, "reports", [k("markdown", ["summary"]), k("summary")], [], { buildOrder: given });
+  const kids = [k("markdown", ["summary"]), k("summary")];
+  const before = diskState(tmp);
+  const refused = split(tmp, "reports", kids, [], { buildOrder: [["base"], ["markdown", "summary"], ["final"]] });
+  assert.equal(refused.status, 1, refused.stdout + refused.stderr);
+  assert.match(JSON.parse(refused.stdout).error, /same parallel step/);
+  assert.deepEqual(diskState(tmp), before);
+
+  const given = [["base"], ["final"], ["summary"], ["markdown"]];
+  const res = split(tmp, "reports", kids, [], { buildOrder: given });
   assert.equal(res.status, 0, res.stdout + res.stderr);
   assert.deepEqual(readSet(tmp).json.buildOrder, given);
 });
@@ -201,8 +208,15 @@ test("initial split orders dependent children unless a build order is given", (t
   assert.deepEqual(readSet(independent).json.buildOrder, [["a"], ["b"]]);
 
   const explicit = freshRepo(t);
-  const given = [["markdown", "summary"]];
-  assert.equal(create(explicit, [k("markdown", ["summary"]), k("summary")], { buildOrder: given }).status, 0);
+  const kids = [k("markdown", ["summary", "export"]), k("summary"), k("export")];
+  const before = diskState(explicit);
+  const refused = create(explicit, kids, { buildOrder: [["markdown", "summary"], ["export"]] });
+  assert.equal(refused.status, 1, refused.stdout + refused.stderr);
+  assert.match(JSON.parse(refused.stdout).error, /same parallel step/);
+  assert.deepEqual(diskState(explicit), before);
+
+  const given = [["export"], ["summary"], ["markdown"]];
+  assert.equal(create(explicit, kids, { buildOrder: given }).status, 0);
   assert.deepEqual(readSet(explicit).json.buildOrder, given);
 });
 

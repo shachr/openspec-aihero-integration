@@ -242,7 +242,7 @@ function findSplitCycle(into, children) {
 }
 
 // Refuse cycles, and orders that put a new child before a new child it depends on.
-function splitOrderError(target, into, children, reorder = [], buildSteps = null) {
+function splitOrderError(target, into, children, reorder = [], buildSteps = null, reorderedSteps = null) {
   const cycle = findSplitCycle(into, children);
   if (cycle) {
     if (cycle.length === 2 && cycle[0] === cycle[1]) {
@@ -250,15 +250,24 @@ function splitOrderError(target, into, children, reorder = [], buildSteps = null
     }
     return "Cannot split '" + target + "': dependency cycle " + cycle.join(" -> ") + " (the new children depend on each other in a loop). Edit the --plan file and remove '" + cycle[1] + "' from the dependsOn of '" + cycle[0] + "', or remove another dependency in that cycle. Nothing was changed.";
   }
-  if (buildSteps) {
+  const steps = buildSteps || reorderedSteps;
+  if (steps) {
     const stepOf = new Map();
-    buildSteps.forEach((step, i) => step.forEach((id) => stepOf.set(id, i)));
+    steps.forEach((step, i) => step.forEach((id) => stepOf.set(id, i)));
     const deps = childDependencies(children);
     for (const id of into) {
       for (const d of deps.get(id) || []) {
         if (!into.includes(d) || !stepOf.has(id) || !stepOf.has(d)) continue;
-        if (stepOf.get(id) < stepOf.get(d)) {
-          return "Cannot split '" + target + "': buildOrder puts '" + id + "' (step " + (stepOf.get(id) + 1) + ") before '" + d + "' (step " + (stepOf.get(d) + 1) + "), but '" + id + "' depends on '" + d + "'. Reorder buildOrder in the --plan file to put '" + d + "' before '" + id + "', omit buildOrder to order the new children automatically, or remove '" + d + "' from the dependsOn of '" + id + "'. Nothing was changed.";
+        const is = stepOf.get(id), ds = stepOf.get(d);
+        if (is < ds && buildSteps) {
+          return "Cannot split '" + target + "': buildOrder puts '" + id + "' (step " + (is + 1) + ") before '" + d + "' (step " + (ds + 1) + "), but '" + id + "' depends on '" + d + "'. Reorder buildOrder in the --plan file to put '" + d + "' before '" + id + "', omit buildOrder to order the new children automatically, or remove '" + d + "' from the dependsOn of '" + id + "'. Nothing was changed.";
+        }
+        if (is === ds) {
+          const same = "puts '" + id + "' and '" + d + "' in the same parallel step (step " + (is + 1) + "), but '" + id + "' depends on '" + d + "'. ";
+          return "Cannot split '" + target + "': " + (buildSteps
+            ? "buildOrder " + same + "Edit buildOrder in the --plan file to move '" + id + "' to a later step than '" + d + "', omit buildOrder to order the new children automatically, or remove '" + d + "' from the dependsOn of '" + id + "'."
+            : "--reorder would " + same.replace(/^puts/, "put") + "Omit --reorder to order the new children automatically, give a buildOrder in the --plan file that puts '" + id + "' in a later step than '" + d + "', or remove '" + d + "' from the dependsOn of '" + id + "'.")
+            + " Nothing was changed.";
         }
       }
     }
@@ -824,7 +833,10 @@ export function updateChangeSet({
   if (split && split.target && Array.isArray(split.into) && split.into.length >= 2) {
     const mergedForOrder = children !== undefined ? mergeChildren(data.children, children) : (data.children || []);
     const explicitSteps = Array.isArray(buildOrder) ? normalizeBuildOrder(planned, buildOrder) : null;
-    const orderErr = splitOrderError(split.target, split.into, normalizeChildren(planned, mergedForOrder), buildOrder === undefined ? reorder : [], explicitSteps);
+    const normalizedForOrder = normalizeChildren(planned, mergedForOrder);
+    const reorderedSteps = buildOrder === undefined && reorder.length
+      ? regroupBuildOrder(planned, splitSteps(data.buildOrder, split.target, split.into, normalizedForOrder)) : null;
+    const orderErr = splitOrderError(split.target, split.into, normalizedForOrder, buildOrder === undefined ? reorder : [], explicitSteps, reorderedSteps);
     if (orderErr) return { ok: false, error: orderErr };
   }
 
