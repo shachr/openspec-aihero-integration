@@ -421,6 +421,34 @@ Before creating or changing any files, check the preset for newly created childr
 - [test/08-change-set-support.test.mjs](../test/08-change-set-support.test.mjs), [test/09-dynamic-changeset-updates.test.mjs](../test/09-dynamic-changeset-updates.test.mjs), [test/14-classifier-linked-presets.test.mjs](../test/14-classifier-linked-presets.test.mjs)
 - [PR #8](https://github.com/shachr/openspec-aihero-integration/pull/8), [PR #9](https://github.com/shachr/openspec-aihero-integration/pull/9), [PR #16](https://github.com/shachr/openspec-aihero-integration/pull/16)
 
+## Setup fails after the global-skills warning when a required skill is still missing
+
+### What it is
+
+Decide how `openspec-aihero setup` and `openspec-aihero doctor` behave when OpenSpec refuses to refresh shared global skills and that refusal also leaves a required OpenSpec skill uninstalled.
+
+### Current behavior
+
+When `openspec update` refuses because global `openspec-*` skills could not be verified or contain edits, setup finishes the repository setup and prints a warning (slice 21). `openspec init --tools claude,cursor` does not install `openspec-verify-change`; only `openspec update` does. If the refusal blocks that update, setup prints the warning, then doctor reports `[FAIL] openspec-workflows: Required OpenSpec skills or commands are missing: verify (claude, cursor)` and setup exits 1. The warning's "This repository is set up" then contradicts the failure.
+
+### Problem or risk
+
+The user sees a success-sounding warning followed by a failure, and the doctor failure does not point back to the refused update as the cause.
+
+### Why it was deferred
+
+The owner chose to keep doctor unchanged for slice 21 and track this separately.
+
+### Intended approach and constraints
+
+Options considered: keep the failure but reword the warning when a required skill is missing; downgrade a doctor failure caused only by missing OpenSpec workflow skills to a warning after the refusal; or have doctor itself detect and report unverifiable global skills with the same fix advice. Decide with the owner before building. Never pass `--force` to `openspec update` on the user's behalf.
+
+### References
+
+- [src/setup.mjs](../src/setup.mjs), [src/workflows.mjs](../src/workflows.mjs)
+- [test/24-setup-global-skills-warning.test.mjs](../test/24-setup-global-skills-warning.test.mjs)
+- [PR #23](https://github.com/shachr/openspec-aihero-integration/pull/23)
+
 # Owner follow-ups (not code)
 
 ## Merge the stacked pull requests
