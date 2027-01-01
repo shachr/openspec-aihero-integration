@@ -126,3 +126,89 @@ When setup refreshes an existing changeset-check-archive or changeset-check-arch
 #### Scenario: Rerun setup on a newly created config
 - **WHEN** setup creates openspec/config.yaml and is run again with the same options
 - **THEN** the config remains byte-identical
+
+### Requirement: Change-set README and JSON capture purpose, scope, children, parallel build order, and split history
+`openspec-aihero changeset create` and `changeset update` SHALL write `openspec/changesets/<slug>/README.md` with `## Purpose`, `## Out of scope`, `## Children` (table of Change, Responsibility, Depends on), `## Build order` (supporting parallel steps), and `## Split history` (table of Date, Split change, Commit before split, Children), with no shared-decisions section, and SHALL keep `changeset.json` in sync.
+
+#### Scenario: Creating a change set with a plan file writes all sections and parallel build order
+- **WHEN** `openspec-aihero changeset create --slug platform --changes auth,billing,notify --replace-change mega --purpose "Deliver auth, billing, and notifications" --out-of-scope "Admin portal" --plan plan.json` runs where `buildOrder` is `[["auth"], ["billing", "notify"]]`
+- **THEN** `README.md` contains `## Purpose`, `## Out of scope`, `## Children`, `## Build order` listing `billing` and `notify` in parallel on step 2, and `## Split history` naming `mega` and its origin commit SHA, and `changeset.json` matches
+
+### Requirement: Order checks respect parallel steps in buildOrder
+`changeset check-order` and `changeset check-archive-order` SHALL treat members in earlier `buildOrder` steps as prerequisites for later steps, while allowing siblings in the same parallel step to proceed independently.
+
+#### Scenario: Parallel siblings do not block each other after earlier step completes
+- **WHEN** `buildOrder` is `[["auth"], ["billing", "notify"]]` and `auth` is done while `billing` is not done
+- **THEN** `changeset check-order --change notify` exits 0, whereas before `auth` is done it exits non-zero naming `auth`
+
+### Requirement: Nested change sets are refused to keep change sets flat
+`changeset create --replace-change <id>` SHALL exit non-zero when `<id>` already belongs to an active change set, and SHALL instruct the caller to run `changeset update --slug <existing> --split <id>:<a,b>`.
+
+#### Scenario: Splitting a member of an existing change set via create is refused
+- **WHEN** `part-b` belongs to change set `suite` and `changeset create --slug inner --changes b1,b2 --replace-change part-b` runs
+- **THEN** the command exits non-zero with a message naming `changeset update --slug suite --split part-b:b1,b2`
+
+### Requirement: Split allocation check verifies every ADR, glossary term, and grilling context
+`openspec-aihero changeset check-split --original <id> --children <a,b> [--commit <sha>]` SHALL verify that every ADR file under `adrs/` and every glossary term in `glossary-delta.md` from the original appears in exactly one child, and that every child has a non-empty `grilling-context.md` when the original had a settled `grilling-context.md`. A proposal-end split with no grilling, ADRs, or glossary SHALL pass.
+
+#### Scenario: Unallocated or duplicated ADR or glossary term fails check-split
+- **WHEN** the original has `adrs/use-jwt.md` and glossary term `Tenant`, and `use-jwt.md` is missing from all children or `Tenant` appears in two children
+- **THEN** `changeset check-split` exits non-zero reporting each unallocated or duplicated item
+
+#### Scenario: Proposal-end split with no grilling artifacts passes check-split
+- **WHEN** the original only has `proposal.md` and no `grilling-context.md`, `adrs/`, or `glossary-delta.md`
+- **THEN** `changeset check-split` exits 0
+
+### Requirement: A split keeps an original that has artifacts to move
+`changeset create --replace-change` and `changeset update --split` SHALL keep the original change folder when it contains anything beyond `.openspec.yaml` and `proposal.md`, and SHALL report it as retained with the next step. An original that contains only `.openspec.yaml` and/or `proposal.md` SHALL still be deleted right away.
+
+#### Scenario: Splitting a grilled change keeps its artifacts
+- **WHEN** `lists-sharing` contains `grilling-context.md`, `adrs/share-one-list.md`, and `glossary-delta.md`, and `changeset create --replace-change lists-sharing` runs
+- **THEN** the command exits 0, reports `retainedOriginal`, and `openspec/changes/lists-sharing` still contains those files
+
+#### Scenario: Proposal-end split deletes right away
+- **WHEN** the original contains only `.openspec.yaml` and `proposal.md`
+- **THEN** the split deletes the original folder
+
+### Requirement: finalize-split deletes a kept original only after check-split passes
+`openspec-aihero changeset finalize-split --original <id> [--children <a,b>]` SHALL run the check-split allocation check, using the children recorded in Split history when `--children` is omitted, and SHALL delete the original and commit the deletion only when that check passes. When the check fails it SHALL exit non-zero and keep the original.
+
+#### Scenario: Finalize before items are moved
+- **WHEN** the kept original has an ADR that no child contains and finalize-split runs
+- **THEN** the command exits non-zero, reports that check-split failed, and the original remains
+
+#### Scenario: Finalize after items are moved
+- **WHEN** every ADR, glossary term, and grilling context from the kept original is allocated to the children and finalize-split runs
+- **THEN** the command exits 0 and the original folder is deleted
+
+### Requirement: Split input requires a responsibility for every child
+`changeset create --replace-change` and `changeset update --split` SHALL require a non-empty `responsibility` for every child of the split in the `--plan` JSON, and SHALL exit non-zero before changing anything, naming each child whose responsibility is missing.
+
+#### Scenario: Split without responsibilities
+- **WHEN** `changeset create --replace-change mega --changes auth,billing` runs without a plan
+- **THEN** the command exits non-zero with a message naming `auth` and `billing`, and no change set is created
+
+### Requirement: check-split finds a deleted original through Split history
+When the original folder no longer exists and `--commit` is omitted, `changeset check-split` SHALL read the original from the pre-split commit recorded for it in Split history.
+
+#### Scenario: Deleted original without --commit
+- **WHEN** the original was deleted by the split or by finalize-split and `changeset check-split --original <id> --children <a,b>` runs without `--commit`
+- **THEN** check-split reads the original from the commit recorded in Split history and checks the allocation
+
+### Requirement: Children table keeps sibling metadata after a nested split
+The change-set README `## Children` table SHALL show every current member with its responsibility and dependencies after any nested split, reorder, or removal, including siblings the plan does not list.
+
+#### Scenario: Nested split README
+- **WHEN** a nested split's plan lists only the new children
+- **THEN** the README Children table shows no "—" responsibility for an untouched sibling and lists its remapped dependencies
+
+### Requirement: Split checks follow children that were split again
+When a recorded child of a split was itself split later and no longer exists, `changeset check-split` and `changeset finalize-split` SHALL check the current descendants of that recorded child instead. `check-split` SHALL stay read-only, and `finalize-split` SHALL stay a separate step that deletes the retained original only after the check passes.
+
+#### Scenario: Finalize the first original after its children were split again
+- **WHEN** `lists-sharing` was split into `todo-lists` and `todo-list-sharing` and kept, both children were later split into new children, and `changeset finalize-split --original lists-sharing` runs without `--children`
+- **THEN** the check uses the current descendants of the recorded children, and the original is deleted when those descendants hold its artifacts
+
+#### Scenario: check-split after the original was deleted
+- **WHEN** the original was deleted and `changeset check-split --original lists-sharing --children todo-lists,todo-list-sharing` names recorded children that were split again
+- **THEN** the check reads the original from Split history, checks the current descendants, and writes nothing

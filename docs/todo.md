@@ -457,6 +457,7 @@ Merge from the bottom of the stack to the top, in this verified order:
 | 18 | [#19](https://github.com/shachr/openspec-aihero-integration/pull/19) | `slice/17-agent-context` |
 | 19 | [#20](https://github.com/shachr/openspec-aihero-integration/pull/20) | `slice/18-grilling-contracts` |
 | 20 | [#21](https://github.com/shachr/openspec-aihero-integration/pull/21) | `slice/19-intent-specs-criteria` |
+| 21 | [#22](https://github.com/shachr/openspec-aihero-integration/pull/22) | `slice/20-split-workflow` |
 
 [PR #12](https://github.com/shachr/openspec-aihero-integration/pull/12) (`slice/12-integration-evals`) is closed and reserved for [agentic evals](#agentic-evals). It is not part of this stack. If later slices are added, append them to this list.
 

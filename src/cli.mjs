@@ -9,7 +9,7 @@ import { checkSpecCoverage } from "./check-spec-coverage.mjs";
 import { classifyAndSwitch, promoteToAihero } from "./classify-schema.mjs";
 import { promoteOnArchive } from "./archive-promote.mjs";
 import { runArchive } from "./archive.mjs";
-import { createChangeSet, updateChangeSet, checkAutoArchive, checkChangeSetOrder, checkArchiveOrder, formatCheckArchive } from "./changeset.mjs";
+import { createChangeSet, updateChangeSet, checkAutoArchive, checkChangeSetOrder, checkArchiveOrder, formatCheckArchive, checkSplitAllocation, finalizeSplit } from "./changeset.mjs";
 import { runUpdateRegrill } from "./update-regrill.mjs";
 import { checkTickets } from "./check-tickets.mjs";
 
@@ -38,8 +38,13 @@ Repo & change commands:
   archive-promote [--repo <dir>] --change <id> [--json]
   archive [--repo <dir>] --change <id> [--yes|-y] [--openspec-bin <path>] [--json]
   changeset create|update|check-archive [--repo <dir>] [--slug <slug>] [--changes a,b] [--replace-change <id>] [--json]
-  changeset create [--repo <dir>] --slug <slug> --changes <a,b> [--title <text>] [--preset <name>] [--replace-change <id>] [--json]
-  changeset update [--repo <dir>] --slug <slug> [--add <a,b>] [--remove <a,b>] [--reorder <a,b>] [--split <id:a,b>] [--preset <name>] [--json]
+  changeset create [--repo <dir>] --slug <slug> --changes <a,b> [--title <text>] [--purpose <text>] [--out-of-scope <text>] [--plan <file>] [--preset <name>] [--replace-change <id>] [--json]
+  changeset update [--repo <dir>] --slug <slug> [--add <a,b>] [--remove <a,b>] [--reorder <a,b>] [--split <id:a,b>] [--purpose <text>] [--out-of-scope <text>] [--plan <file>] [--preset <name>] [--json]
+  changeset check-split [--repo <dir>] --original <id> --children <a,b> [--commit <sha>] [--json]
+      Verify every ADR, glossary term, and grilling context from the original is assigned to exactly one child.
+      When the original folder is gone and --commit is omitted, reads the original from the pre-split commit in Split history.
+  changeset finalize-split [--repo <dir>] --original <id> [--children <a,b>] [--json]
+      Delete a retained split original only after check-split passes (children default to its Split history entry).
   changeset check-order [--repo <dir>] --change <id> [--json]
       Block apply when an earlier member of the change set is not done, naming that member.
   changeset check-archive-order [--repo <dir>] --change <id> [--json]
@@ -84,6 +89,12 @@ function parseFlags(argv) {
     baseError: false,
     delta: "",
     deltaFile: "",
+    purpose: undefined,
+    outOfScope: undefined,
+    plan: "",
+    original: "",
+    children: [],
+    commit: "",
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -122,8 +133,14 @@ function parseFlags(argv) {
     else if (a === "--delta-file" && argv[i + 1]) opts.deltaFile = path.resolve(argv[++i]);
     else if (a === "--split" && argv[i + 1]) {
       const [target, rest] = argv[++i].split(":");
-      opts.split = { target, into: (rest || "").split(",").map((s) => s.trim()).filter(Boolean) };
+      opts.split = { target, into: (rest || "").split(",").map((s) => s.trim()) };
     }
+    else if (a === "--purpose" && argv[i + 1] !== undefined) opts.purpose = argv[++i];
+    else if (a === "--out-of-scope" && argv[i + 1] !== undefined) opts.outOfScope = argv[++i];
+    else if (a === "--plan" && argv[i + 1]) opts.plan = path.resolve(argv[++i]);
+    else if (a === "--original" && argv[i + 1]) opts.original = argv[++i];
+    else if (a === "--children" && argv[i + 1]) opts.children = argv[++i].split(",").map((s) => s.trim()).filter(Boolean);
+    else if (a === "--commit" && argv[i + 1]) opts.commit = argv[++i];
   }
   return opts;
 }
@@ -257,17 +274,32 @@ export function main(args) {
   if (cmd === "changeset") {
     const sub = args[1];
     const csOpts = parseFlags(args.slice(2));
+    const planData = csOpts.plan ? JSON.parse(fs.readFileSync(csOpts.plan, "utf8")) : {};
     let res;
     if (sub === "create") {
       res = createChangeSet({
-        repoDir: csOpts.repo, slug: csOpts.slug, title: csOpts.title,
+        repoDir: csOpts.repo, slug: csOpts.slug, title: csOpts.title || planData.title || "",
         changes: csOpts.changes, replaceChange: csOpts.replaceChange, preset: csOpts.preset,
+        purpose: csOpts.purpose !== undefined ? csOpts.purpose : (planData.purpose || ""),
+        outOfScope: csOpts.outOfScope !== undefined ? csOpts.outOfScope : (planData.outOfScope || ""),
+        children: planData.children || [],
+        buildOrder: planData.buildOrder || [],
       });
     } else if (sub === "update") {
       res = updateChangeSet({
         repoDir: csOpts.repo, slug: csOpts.slug, add: csOpts.add, remove: csOpts.remove,
         reorder: csOpts.reorder, split: csOpts.split, preset: csOpts.preset,
+        purpose: csOpts.purpose !== undefined ? csOpts.purpose : planData.purpose,
+        outOfScope: csOpts.outOfScope !== undefined ? csOpts.outOfScope : planData.outOfScope,
+        children: planData.children,
+        buildOrder: planData.buildOrder,
       });
+    } else if (sub === "check-split") {
+      res = checkSplitAllocation({
+        repoDir: csOpts.repo, original: csOpts.original, children: csOpts.children, commit: csOpts.commit,
+      });
+    } else if (sub === "finalize-split") {
+      res = finalizeSplit({ repoDir: csOpts.repo, original: csOpts.original, children: csOpts.children });
     } else if (sub === "check-archive") {
       res = checkAutoArchive({ repoDir: csOpts.repo });
     } else if (sub === "check-order") {
@@ -277,19 +309,21 @@ export function main(args) {
       if (!csOpts.change) { console.error("Missing --change <id>"); process.exit(2); }
       res = checkArchiveOrder({ repoDir: csOpts.repo, changeId: csOpts.change });
     } else {
-      console.error("Usage: openspec-aihero changeset <create|update|check-archive|check-order|check-archive-order> [options]");
+      console.error("Usage: openspec-aihero changeset <create|update|check-split|finalize-split|check-archive|check-order|check-archive-order> [options]");
       process.exit(2);
     }
     if (csOpts.json) console.log(JSON.stringify(res, null, 2));
     else if (res.ok) {
       if (sub === "check-archive-order") console.log(res.outOfOrder && res.outOfOrder.length ? res.message : (res.message || res.warning));
       else if (sub === "check-order") console.log(res.message);
+      else if (sub === "check-split") console.log("Split allocation OK for '" + res.original + "' -> " + res.children.join(", "));
+      else if (sub === "finalize-split") console.log(res.removedOriginal ? "Deleted original '" + res.original + "' after check-split passed" : res.message);
       else if (sub === "check-archive") {
         for (const line of formatCheckArchive({ repoDir: csOpts.repo, result: res })) console.log(line);
       } else console.log(JSON.stringify(res));
       for (const warning of res.warnings || []) console.error("WARNING: " + warning);
     }
-    else console.error("CHANGESET ERROR: " + res.error);
+    else console.error("CHANGESET ERROR: " + (res.error || (res.errors || []).join("; ")));
     process.exit(res.ok ? 0 : 1);
   }
 

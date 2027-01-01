@@ -62,7 +62,14 @@ artifacts:
       - Acceptance criteria cluster into groups that could ship and be verified separately.
       - One capability could be cut or replaced without rewriting the others' requirements.
 
-      Propose any split to the user for approval before creating the change set.
+      Propose any split to the user for approval before creating the change set. Follow the 7-step split workflow (runnable at proposal-end or post-grilling):
+      - Step 0: commit the original change (or preserve it via `changeset create --replace-change` / `changeset update --split`).
+      - Step 1: propose the children with responsibility, dependencies, and build order (parallel steps allowed).
+      - Step 2: present an allocation table assigning every grilling decision, ADR, and glossary term in the original to exactly one child (cross-cutting items go to the provider child). A proposal-end split has nothing to move except the proposal.
+      - Step 3: get the user's confirmation or corrections in one reply (partial answers are OK).
+      - Step 4: create the children and move items in. Create them with `openspec-aihero changeset create --repo . --slug <slug> --changes <c1,c2,...> --replace-change <orig-id> --plan <plan.json>` (or `changeset update --repo . --slug <slug> --split <child>:<a,b> --plan <plan.json>` for a nested split). The plan JSON lists every child with a non-empty `responsibility` (plus optional `dependsOn`), and may set `purpose`, `outOfScope`, and `buildOrder`; the command refuses a split whose plan leaves any child's responsibility empty. When the original holds anything beyond `.openspec.yaml` and `proposal.md` (grilling context, ADRs, glossary delta, specs, design, or tickets), the command keeps the original folder and reports `retainedOriginal`/`retainedSplitSource`; a proposal-end original with only `.openspec.yaml` and/or `proposal.md` is deleted right away. Each child gets a vanilla proposal narrowed to its slice. For post-grilling splits, each child's `grilling-context.md` starts with its assigned decisions marked as settled before the split so they are not re-asked; ADRs move into each child's `adrs/` and glossary terms into each child's `glossary-delta.md`.
+      - Step 5: run `openspec-aihero changeset check-split --repo . --original <orig> --children <c1,c2,...>` to verify nothing in the original is left unassigned. If the original was already deleted and `--commit` is omitted, check-split reads it from the pre-split commit recorded in Split history.
+      - Step 6: if the original was kept, delete it with `openspec-aihero changeset finalize-split --repo . --original <orig>`, which runs check-split and deletes the original only when it passes. Never archive the original, because ADRs and glossary terms must not promote before code merges. Nested splits are flat: use `changeset update --slug <slug> --split <child>:<a,b>` to add siblings to the same change set and update the build order (never create a change set inside a change set).
 
       **What `x-change-set` means and when it applies**:
       - `x-change-set: <slug>` is a custom metadata key in a child change's `.openspec.yaml` (the `x-` prefix avoids collision with core OpenSpec fields) linking that change to `openspec/changesets/<slug>/`.
@@ -74,7 +81,7 @@ artifacts:
       **Dynamic change-set check (required at end of proposal stage for related changes)**:
       - If this change has `x-change-set: <slug>` in `.openspec.yaml`, check before finishing the proposal whether `openspec/changesets/<slug>` needs an add, remove, reorder, or further split.
       - Run `openspec-aihero changeset update --repo . --slug <slug> [--add ...] [--remove ...] [--reorder ...] [--split id:a,b]` (requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`) so both the index and all affected `x-change-set` fields stay in sync.
-      - Splitting commits the source change as-is, then removes it and records its path and commit sha in the change set README as a historical origin. `changeset create --replace-change` preserves the replaced change the same way.
+      - Splitting commits the source change as-is and records its path and commit sha in the change set Split history. It removes the source right away only when it holds nothing beyond `.openspec.yaml` and/or `proposal.md`; otherwise the source stays until `changeset finalize-split` deletes it after check-split passes. `changeset create --replace-change` preserves the replaced change the same way.
     requires: []
   - id: grilling
     generates: grilling-context.md
@@ -117,7 +124,7 @@ artifacts:
 
       **Record** the session in `openspec/changes/<id>/grilling-context.md` (the input to `/to-spec`): under `## Session log` only (no separate `## Shared understanding` section), every round verbatim, with each question's recommended answer labeled "Recommended:" and then the user's reply. The last round is the closing shared-understanding confirmation the user said yes to, and it serves as the settled summary (the decisions, with the contract and its consumers where relevant, the Not affected line, and the agreed testing seams).
 
-      **Scope check (end of grilling)**: Run Addy Osmani's Phase 0 scope check again against the decisions made during grilling. If the change should be split into a change set, propose the split to the user for approval before writing specs.
+      **Scope check (end of grilling)**: Run Addy Osmani's Phase 0 scope check again against the decisions made during grilling. If the change should be split into a change set, follow the 7-step split workflow (Steps 0–6 from the proposal stage: commit original, propose children/dependencies/build order, present the allocation table for every grilling decision, ADR, and glossary term, confirm in one reply, move items into children with settled grilling decisions, run `openspec-aihero changeset check-split`, and delete the original without archiving; nested splits stay flat in the same change set).
 
       Before completing this stage, run `openspec-aihero validate-grilling --repo . --change <id>`. It checks structure only.
     requires:
