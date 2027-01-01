@@ -42,7 +42,7 @@ test("changeset update supports add, split, remove, reorder with x-change-set sy
     assert.deepEqual(updated.changes, ["c", "b2", "b1"]);
     assert.equal("status" in updated, false);
     assert.doesNotMatch(fs.readFileSync(path.join(tmp, "openspec", "changesets", "dyn", "README.md"), "utf8"), /status/i);
-    assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(tmp, "openspec", "changesets", "dyn", "changeset.json"), "utf8"))).sort(), ["changes", "created", "origins", "slug", "title"]);
+    assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(tmp, "openspec", "changesets", "dyn", "changeset.json"), "utf8"))).sort(), ["buildOrder", "changes", "children", "created", "outOfScope", "purpose", "slug", "splitHistory", "title"]);
 
     assert.match(fs.readFileSync(path.join(tmp, "openspec", "changes", "b1", ".openspec.yaml"), "utf8"), /^x-change-set: dyn$/m);
     assert.doesNotMatch(fs.readFileSync(path.join(tmp, "openspec", "changes", "a", ".openspec.yaml"), "utf8"), /^x-change-set:/m);
@@ -84,8 +84,8 @@ test("split preserves the source in git history and records its origin", (t) => 
   assert.equal(log[1].slice(0, 40), body.originCommit);
   assert.equal(git(tmp, "show", body.originCommit + ":openspec/changes/stub/proposal.md"), "# Proposal\n\nOriginal stub proposal.\n");
   const readme = fs.readFileSync(path.join(tmp, "openspec", "changesets", "dyn", "README.md"), "utf8");
-  assert.match(readme, new RegExp("openspec/changes/stub at commit " + body.originCommit));
-  assert.match(readme, /Historical origin; not an active artifact/);
+  assert.match(readme, /## Split history/);
+  assert.match(readme, new RegExp("`stub` \\| `" + body.originCommit + "`"));
   assert.match(git(tmp, "status", "--short"), /\?\? unrelated\.txt/);
 
   const kept = runCli(["changeset", "update", "--repo", tmp, "--slug", "dyn", "--split", "full:f1,f2", "--json"]);
@@ -151,7 +151,8 @@ test("replace-change preserves the original in git history and records its origi
   assert.equal(log[1].slice(0, 40), body.originCommit);
   assert.equal(git(tmp, "show", body.originCommit + ":openspec/changes/mega/proposal.md"), "# Proposal\n\nOriginal mega proposal.\n");
   const readme = fs.readFileSync(path.join(tmp, "openspec", "changesets", "pay", "README.md"), "utf8");
-  assert.match(readme, new RegExp("openspec/changes/mega at commit " + body.originCommit));
+  assert.match(readme, /## Split history/);
+  assert.match(readme, new RegExp("`mega` \\| `" + body.originCommit + "`"));
 });
 
 test("replace-change fails clearly outside a git repository and keeps the original", (t) => {

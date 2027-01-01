@@ -78,8 +78,9 @@ test("changeset create links x-change-set, replaces oversized change, passes ope
       json: fs.readFileSync(path.join(csDir, "changeset.json"), "utf8"),
     };
     assert.doesNotMatch(csBefore.readme, /status/i);
-    assert.deepEqual(Object.keys(JSON.parse(csBefore.json)).sort(), ["changes", "created", "origins", "slug", "title"]);
-    assert.match(csBefore.readme, /openspec\/changes\/mega at commit [0-9a-f]{40}/);
+    assert.deepEqual(Object.keys(JSON.parse(csBefore.json)).sort(), ["buildOrder", "changes", "children", "created", "outOfScope", "purpose", "slug", "splitHistory", "title"]);
+    assert.match(csBefore.readme, /## Split history/);
+    assert.match(csBefore.readme, /\| `mega` \| `[0-9a-f]{40}` \|/);
     assert.equal("status" in created, false);
     assert.equal("state" in created, false);
 

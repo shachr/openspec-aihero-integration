@@ -2,6 +2,7 @@ import { spawnOptions } from "./platform.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { duplicateMetadataError } from "./metadata-error.mjs";
+import { parseGlossaryDelta } from "./glossary-delta.mjs";
 
 import { spawnSync } from "node:child_process";
 
@@ -20,8 +21,6 @@ function commitPaths(root, message, paths) {
   if (!sha.ok) return { ok: false, error: sha.stderr || "git rev-parse failed" };
   return { ok: true, sha: sha.stdout };
 }
-
-
 
 function gitCanCommit(root) {
   const inside = git(root, ["rev-parse", "--is-inside-work-tree"]);
@@ -101,27 +100,94 @@ export function setChangeSetField(repoDir, changeId, slug, defaultPreset = "aihe
   return metaPath;
 }
 
+function normalizeChildren(changes, existingChildren = []) {
+  const byId = new Map((existingChildren || []).map((c) => [c.change, c]));
+  return changes.map((id) => {
+    const prev = byId.get(id);
+    return {
+      change: id,
+      responsibility: prev?.responsibility || "",
+      dependsOn: Array.isArray(prev?.dependsOn) ? prev.dependsOn.filter((d) => changes.includes(d)) : [],
+    };
+  });
+}
+
+function normalizeBuildOrder(changes, buildOrder) {
+  if (!Array.isArray(buildOrder) || !buildOrder.length) {
+    return changes.map((id) => [id]);
+  }
+  const seen = new Set();
+  const steps = [];
+  for (const step of buildOrder) {
+    const list = (Array.isArray(step) ? step : [step]).filter((id) => changes.includes(id) && !seen.has(id));
+    if (list.length) {
+      for (const id of list) seen.add(id);
+      steps.push(list);
+    }
+  }
+  for (const id of changes) {
+    if (!seen.has(id)) steps.push([id]);
+  }
+  return steps;
+}
+
+function normalizeSplitHistory(data) {
+  if (Array.isArray(data.splitHistory)) return data.splitHistory;
+  if (Array.isArray(data.origins)) {
+    return data.origins.map((o) => ({
+      date: o.date || data.created || todayIso(),
+      change: o.change,
+      commit: o.commit,
+      children: o.children || o.into || [],
+    }));
+  }
+  return [];
+}
+
 export function renderChangeSetReadme(data) {
+  const children = normalizeChildren(data.changes || [], data.children);
+  const buildOrder = normalizeBuildOrder(data.changes || [], data.buildOrder);
+  const splitHistory = normalizeSplitHistory(data);
+
   const lines = [
     "# Change Set: " + (data.title || data.slug),
     "",
     "- **Slug**: `" + data.slug + "`",
     "- **Created**: " + data.created,
     "",
-    "## Changes (Build Order)",
+    "## Purpose",
     "",
-    "| Order | Change ID | Metadata Link |",
-    "|-------|-----------|---------------|",
+    data.purpose || "_Not specified._",
+    "",
+    "## Out of scope",
+    "",
+    data.outOfScope || "_Not specified._",
+    "",
+    "## Children",
+    "",
+    "| Change | Responsibility | Depends on |",
+    "|--------|----------------|------------|",
   ];
-  data.changes.forEach((id, idx) => {
-    lines.push("| " + (idx + 1) + " | `" + id + "` | `x-change-set: " + data.slug + "` |");
+  for (const c of children) {
+    const deps = c.dependsOn && c.dependsOn.length ? c.dependsOn.map((d) => "`" + d + "`").join(", ") : "None";
+    lines.push("| `" + c.change + "` | " + (c.responsibility || "—") + " | " + deps + " |");
+  }
+  lines.push("");
+  lines.push("## Build order");
+  lines.push("");
+  buildOrder.forEach((step, idx) => {
+    const rendered = step.map((id) => "`" + id + "`").join(", ");
+    lines.push((idx + 1) + ". " + rendered + (step.length > 1 ? " (parallel)" : ""));
   });
   lines.push("");
-  if (data.origins && data.origins.length) {
-    lines.push("## Origins");
+  if (splitHistory.length) {
+    lines.push("## Split history");
     lines.push("");
-    for (const o of data.origins) {
-      lines.push("- " + o.path + " at commit " + o.commit + " (into " + o.into.join(", ") + "). Historical origin; not an active artifact. Read it with git show " + o.commit + ":" + o.path + "/proposal.md.");
+    lines.push("| Date | Split change | Commit before split | Children |");
+    lines.push("|------|--------------|---------------------|----------|");
+    for (const row of splitHistory) {
+      const produced = (row.children || []).map((id) => "`" + id + "`").join(", ");
+      lines.push("| " + (row.date || data.created) + " | `" + row.change + "` | `" + row.commit + "` | " + produced + " |");
     }
     lines.push("");
   }
@@ -130,14 +196,37 @@ export function renderChangeSetReadme(data) {
 
 export function writeChangeSetFiles(csDir, data) {
   fs.mkdirSync(csDir, { recursive: true });
-  const { slug, title, created, changes, origins } = data;
-  const stored = { slug, title, created, changes };
-  if (origins && origins.length) stored.origins = origins;
+  const changes = [...(data.changes || [])];
+  const children = normalizeChildren(changes, data.children);
+  const buildOrder = normalizeBuildOrder(changes, data.buildOrder);
+  const splitHistory = normalizeSplitHistory(data);
+  const stored = {
+    slug: data.slug,
+    title: data.title,
+    created: data.created,
+    purpose: data.purpose || "",
+    outOfScope: data.outOfScope || "",
+    changes,
+    children,
+    buildOrder,
+  };
+  if (splitHistory.length) stored.splitHistory = splitHistory;
   fs.writeFileSync(path.join(csDir, "changeset.json"), JSON.stringify(stored, null, 2) + "\n", "utf8");
-  fs.writeFileSync(path.join(csDir, "README.md"), renderChangeSetReadme(data), "utf8");
+  fs.writeFileSync(path.join(csDir, "README.md"), renderChangeSetReadme(stored), "utf8");
 }
 
-export function createChangeSet({ repoDir, slug, title, changes, replaceChange = "", preset = "aihero" }) {
+export function createChangeSet({
+  repoDir,
+  slug,
+  title,
+  changes,
+  replaceChange = "",
+  preset = "aihero",
+  purpose = "",
+  outOfScope = "",
+  children = [],
+  buildOrder = [],
+}) {
   const root = path.resolve(repoDir);
   if (!slug || !/^[a-z0-9][a-z0-9-]*$/.test(slug)) {
     return { ok: false, error: "Invalid change-set slug (must be kebab-case): " + slug };
@@ -152,6 +241,13 @@ export function createChangeSet({ repoDir, slug, title, changes, replaceChange =
     if (!direct || !fs.existsSync(original) || !fs.statSync(original).isDirectory()) {
       return { ok: false, error: "Cannot replace change '" + replaceChange + "': no active change exists at openspec/changes/" + replaceChange + ". Nothing was changed." };
     }
+    const existingSet = changeSetOf(root, replaceChange);
+    if (existingSet) {
+      return {
+        ok: false,
+        error: "Change '" + replaceChange + "' already belongs to change set '" + existingSet + "'. Nested change sets are not allowed; use 'openspec-aihero changeset update --slug " + existingSet + " --split " + replaceChange + ":" + changes.join(",") + "' to add siblings flatly.",
+      };
+    }
   }
 
   const csDir = path.join(root, "openspec", "changesets", slug);
@@ -160,7 +256,17 @@ export function createChangeSet({ repoDir, slug, title, changes, replaceChange =
     return { ok: false, error: "Change set already exists: " + slug };
   }
 
-  const data = { slug, title: title || slug, created: todayIso(), changes: [...changes] };
+  const data = {
+    slug,
+    title: title || slug,
+    created: todayIso(),
+    purpose,
+    outOfScope,
+    changes: [...changes],
+    children: normalizeChildren(changes, children),
+    buildOrder: normalizeBuildOrder(changes, buildOrder),
+    splitHistory: [],
+  };
   const origRel = replaceChange ? "openspec/changes/" + replaceChange : "";
   const origDir = replaceChange ? path.join(root, "openspec", "changes", replaceChange) : "";
   const preserve = Boolean(replaceChange && fs.existsSync(origDir));
@@ -186,12 +292,11 @@ export function createChangeSet({ repoDir, slug, title, changes, replaceChange =
     }
     fs.rmSync(origDir, { recursive: true, force: true });
     removedOriginal = true;
-    data.origins = [{
+    data.splitHistory = [{
+      date: todayIso(),
       change: replaceChange,
-      path: origRel,
       commit: preserved.sha,
-      into: [...changes],
-      note: "Historical origin of the replacement; not an active artifact.",
+      children: [...changes],
     }];
     writeChangeSetFiles(csDir, data);
     const touched = [origRel, "openspec/changesets/" + slug, ...changes.map((id) => "openspec/changes/" + id)];
@@ -225,7 +330,7 @@ export function checkAutoArchive({ repoDir }) {
     const csDir = path.join(csRoot, entry.name);
     const jsonPath = path.join(csDir, "changeset.json");
     if (!fs.existsSync(jsonPath)) continue;
-  const data = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
+    const data = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
     const members = data.changes || [];
     const remaining = members.filter((id) => !isChangeArchived(root, id));
     if (members.length > 0 && remaining.length === 0) {
@@ -296,6 +401,18 @@ function memberDone(root, changeId) {
   return boxes > 0;
 }
 
+function earlierMembers(set, changeId) {
+  const members = set.changes || [];
+  if (Array.isArray(set.buildOrder) && set.buildOrder.length) {
+    const steps = normalizeBuildOrder(members, set.buildOrder);
+    const stepIdx = steps.findIndex((s) => s.includes(changeId));
+    if (stepIdx > 0) return steps.slice(0, stepIdx).flat();
+    return [];
+  }
+  const index = members.indexOf(changeId);
+  return index > 0 ? members.slice(0, index) : [];
+}
+
 export function checkChangeSetOrder({ repoDir, changeId }) {
   const root = path.resolve(repoDir);
   if (!changeId) return { ok: false, error: "A change id is required" };
@@ -303,9 +420,7 @@ export function checkChangeSetOrder({ repoDir, changeId }) {
   if (!slug) return { ok: true, skipped: true, change: changeId, message: "Change '" + changeId + "' is not in a change set; order check skipped." };
   const set = findSet(root, slug);
   if (!set) return { ok: false, error: "Change set '" + slug + "' linked from '" + changeId + "' was not found." };
-  const members = set.changes || [];
-  const index = members.indexOf(changeId);
-  const blockers = index > 0 ? members.slice(0, index).filter((id) => !memberDone(root, id)) : [];
+  const blockers = earlierMembers(set, changeId).filter((id) => !memberDone(root, id));
   if (blockers.length) {
     return { ok: false, change: changeId, slug, blockers, error: "Change '" + changeId + "' is blocked by earlier change-set member '" + blockers[0] + "' in '" + slug + "', which is not done. Finish " + blockers.join(", ") + " first." };
   }
@@ -320,8 +435,7 @@ export function changeSetProgress({ repoDir, changeId }) {
   if (!set) return null;
   const members = set.changes || [];
   const archived = members.filter((id) => isChangeArchived(root, id));
-  const index = members.indexOf(changeId);
-  const earlierOpen = index > 0 ? members.slice(0, index).filter((id) => !isChangeArchived(root, id)) : [];
+  const earlierOpen = earlierMembers(set, changeId).filter((id) => !isChangeArchived(root, id));
   const result = checkAutoArchive({ repoDir: root });
   const setArchived = result.archived.some((c) => c.slug === slug) || (!fs.existsSync(path.join(root, "openspec", "changesets", slug)) && fs.existsSync(path.join(root, "openspec", "changesets", "archive", slug)));
   const next = members.find((id) => !isChangeArchived(root, id)) || null;
@@ -346,9 +460,7 @@ export function checkArchiveOrder({ repoDir, changeId }) {
   if (!slug) return { ok: true, skipped: true, change: changeId, outOfOrder: [], message: "Change '" + changeId + "' is not in a change set; archive order check skipped." };
   const set = findSet(root, slug);
   if (!set) return { ok: false, error: "Change set '" + slug + "' linked from '" + changeId + "' was not found." };
-  const members = set.changes || [];
-  const index = members.indexOf(changeId);
-  const earlierOpen = index > 0 ? members.slice(0, index).filter((id) => !isChangeArchived(root, id)) : [];
+  const earlierOpen = earlierMembers(set, changeId).filter((id) => !isChangeArchived(root, id));
   if (earlierOpen.length) {
     return {
       ok: true,
@@ -377,7 +489,19 @@ export function formatCheckArchive({ repoDir, result }) {
   return lines;
 }
 
-export function updateChangeSet({ repoDir, slug, add = [], remove = [], reorder = [], split = null, preset = "aihero" }) {
+export function updateChangeSet({
+  repoDir,
+  slug,
+  add = [],
+  remove = [],
+  reorder = [],
+  split = null,
+  preset = "aihero",
+  purpose = undefined,
+  outOfScope = undefined,
+  children = undefined,
+  buildOrder = undefined,
+}) {
   const root = path.resolve(repoDir);
   const archivedDir = path.join(root, "openspec", "changesets", "archive", slug);
   const csDir = path.join(root, "openspec", "changesets", slug);
@@ -444,6 +568,34 @@ export function updateChangeSet({ repoDir, slug, add = [], remove = [], reorder 
   }
 
   data.changes = members;
+  if (purpose !== undefined) data.purpose = purpose;
+  if (outOfScope !== undefined) data.outOfScope = outOfScope;
+  if (children !== undefined) data.children = normalizeChildren(members, children);
+  else data.children = normalizeChildren(members, data.children);
+  if (buildOrder !== undefined) {
+    data.buildOrder = normalizeBuildOrder(members, buildOrder);
+  } else if (reorder.length > 0) {
+    data.buildOrder = members.map((id) => [id]);
+  } else if (split && split.target && Array.isArray(data.buildOrder)) {
+    const updatedSteps = [];
+    for (const step of data.buildOrder) {
+      const list = Array.isArray(step) ? step : [step];
+      if (list.includes(split.target)) {
+        const next = [];
+        for (const id of list) {
+          if (id === split.target) next.push(...split.into);
+          else next.push(id);
+        }
+        updatedSteps.push(next);
+      } else {
+        updatedSteps.push(list);
+      }
+    }
+    data.buildOrder = normalizeBuildOrder(members, updatedSteps);
+  } else {
+    data.buildOrder = normalizeBuildOrder(members, data.buildOrder);
+  }
+
   writeChangeSetFiles(csDir, data);
   const result = { ok: true, slug, changes: data.changes };
   if (split && split.target && Array.isArray(split.into) && split.into.length >= 2) {
@@ -462,13 +614,15 @@ export function updateChangeSet({ repoDir, slug, add = [], remove = [], reorder 
         return { ok: false, error: "Cannot preserve split origin for '" + split.target + "': " + preserved.error + " Created files were removed and the source was restored." };
       }
       fs.rmSync(source, { recursive: true, force: true });
-      data.origins = [...(data.origins || []), {
+      const history = normalizeSplitHistory(data);
+      history.push({
+        date: todayIso(),
         change: split.target,
-        path: rel,
         commit: preserved.sha,
-        into: split.into,
-        note: "Historical origin of the split; not an active artifact.",
-      }];
+        children: [...split.into],
+      });
+      data.splitHistory = history;
+      delete data.origins;
       writeChangeSetFiles(csDir, data);
       const touched = [
         rel,
@@ -486,4 +640,121 @@ export function updateChangeSet({ repoDir, slug, add = [], remove = [], reorder 
     }
   }
   return result;
+}
+
+function glossaryTermKeys(markdown) {
+  const parsed = parseGlossaryDelta(markdown);
+  const keys = [];
+  for (const op of parsed.ops) {
+    const key = op.kind === "renamed" ? op.from + " -> " + op.to : op.term;
+    if (!keys.includes(key)) keys.push(key);
+  }
+  return keys;
+}
+
+function readOriginalSnapshot(root, original, commit) {
+  const relBase = "openspec/changes/" + original;
+  if (commit) {
+    const tree = git(root, ["ls-tree", "-r", "--name-only", commit, "--", relBase]);
+    if (!tree.ok || !tree.stdout) return null;
+    const files = tree.stdout.split(/\r?\n/).filter(Boolean);
+    const adrs = [];
+    let glossary = "";
+    let grilling = "";
+    for (const f of files) {
+      const sub = f.slice(relBase.length + 1);
+      if (sub.startsWith("adrs/") && sub.endsWith(".md") && !sub.slice(5).includes("/")) {
+        adrs.push(sub.slice(5));
+      } else if (sub === "glossary-delta.md") {
+        const show = git(root, ["show", commit + ":" + f]);
+        if (show.ok) glossary = show.stdout;
+      } else if (sub === "grilling-context.md") {
+        const show = git(root, ["show", commit + ":" + f]);
+        if (show.ok) grilling = show.stdout;
+      }
+    }
+    return { adrs: adrs.sort(), glossary, grilling };
+  }
+  const origDir = path.join(root, relBase);
+  if (!fs.existsSync(origDir)) return null;
+  const adrsDir = path.join(origDir, "adrs");
+  const adrs = fs.existsSync(adrsDir) && fs.statSync(adrsDir).isDirectory()
+    ? fs.readdirSync(adrsDir).filter((f) => f.endsWith(".md")).sort()
+    : [];
+  const gPath = path.join(origDir, "glossary-delta.md");
+  const glossary = fs.existsSync(gPath) ? fs.readFileSync(gPath, "utf8") : "";
+  const grPath = path.join(origDir, "grilling-context.md");
+  const grilling = fs.existsSync(grPath) ? fs.readFileSync(grPath, "utf8") : "";
+  return { adrs, glossary, grilling };
+}
+
+export function checkSplitAllocation({ repoDir, original, children = [], commit = "" }) {
+  const root = path.resolve(repoDir);
+  const errors = [];
+  if (!original) return { ok: false, errors: ["Missing --original <id>"] };
+  if (!Array.isArray(children) || children.length < 2) {
+    return { ok: false, errors: ["Provide at least 2 child changes via --children a,b"] };
+  }
+
+  const snap = readOriginalSnapshot(root, original, commit);
+  if (!snap) {
+    return { ok: false, errors: ["Original change not found: " + (commit ? commit + ":" : "") + "openspec/changes/" + original] };
+  }
+
+  const childAdrs = new Map();
+  const childTerms = new Map();
+  let childrenWithGrilling = 0;
+
+  for (const child of children) {
+    const cDir = path.join(root, "openspec", "changes", child);
+    if (!fs.existsSync(cDir)) {
+      errors.push("Child change directory does not exist: openspec/changes/" + child);
+      continue;
+    }
+    const adrsDir = path.join(cDir, "adrs");
+    if (fs.existsSync(adrsDir) && fs.statSync(adrsDir).isDirectory()) {
+      for (const f of fs.readdirSync(adrsDir).filter((x) => x.endsWith(".md"))) {
+        if (!childAdrs.has(f)) childAdrs.set(f, []);
+        childAdrs.get(f).push(child);
+      }
+    }
+    const gPath = path.join(cDir, "glossary-delta.md");
+    if (fs.existsSync(gPath)) {
+      for (const term of glossaryTermKeys(fs.readFileSync(gPath, "utf8"))) {
+        if (!childTerms.has(term)) childTerms.set(term, []);
+        childTerms.get(term).push(child);
+      }
+    }
+    const grPath = path.join(cDir, "grilling-context.md");
+    if (fs.existsSync(grPath)) {
+      const text = fs.readFileSync(grPath, "utf8").replace(/<!--[\s\S]*?-->/g, "").trim();
+      if (text.length > 0) childrenWithGrilling++;
+    }
+  }
+
+  for (const adr of snap.adrs) {
+    const owners = childAdrs.get(adr) || [];
+    if (owners.length === 0) errors.push("Unassigned ADR from original: adrs/" + adr);
+    else if (owners.length > 1) errors.push("ADR assigned to multiple children (" + owners.join(", ") + "): adrs/" + adr);
+  }
+
+  const origTerms = snap.glossary.trim() ? glossaryTermKeys(snap.glossary) : [];
+  for (const term of origTerms) {
+    const owners = childTerms.get(term) || [];
+    if (owners.length === 0) errors.push("Unassigned glossary term from original: " + term);
+    else if (owners.length > 1) errors.push("Glossary term assigned to multiple children (" + owners.join(", ") + "): " + term);
+  }
+
+  const origGrillingText = snap.grilling.replace(/<!--[\s\S]*?-->/g, "").trim();
+  if (origGrillingText.length > 0 && childrenWithGrilling === 0) {
+    errors.push("Original change had grilling-context.md, but no child has settled grilling decisions in grilling-context.md");
+  }
+
+  return {
+    ok: errors.length === 0,
+    original,
+    children,
+    checked: { adrs: snap.adrs.length, glossaryTerms: origTerms.length, grillingPresent: origGrillingText.length > 0 },
+    errors,
+  };
 }
