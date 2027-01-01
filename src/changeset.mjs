@@ -100,6 +100,26 @@ export function setChangeSetField(repoDir, changeId, slug, defaultPreset = "aihe
   return metaPath;
 }
 
+// A split original may be deleted immediately only when it holds nothing beyond
+// .openspec.yaml and proposal.md. Anything else (grilling, ADRs, glossary delta,
+// specs, design, tickets) must be moved into children first.
+export function originalHasArtifactsToMove(dir) {
+  if (!fs.existsSync(dir)) return false;
+  return fs.readdirSync(dir).some((name) => name !== ".openspec.yaml" && name !== "proposal.md");
+}
+
+export function missingResponsibilities(childIds, childrenMeta) {
+  const byId = new Map((Array.isArray(childrenMeta) ? childrenMeta : []).map((c) => [c && c.change, c]));
+  return childIds.filter((id) => {
+    const c = byId.get(id);
+    return !c || typeof c.responsibility !== "string" || !c.responsibility.trim();
+  });
+}
+
+function responsibilityError(missing) {
+  return "Missing responsibility for split child" + (missing.length > 1 ? "ren" : "") + " " + missing.map((id) => "'" + id + "'").join(", ") + ". Pass --plan <json> whose \"children\" list gives a non-empty \"responsibility\" for every child of the split. Nothing was changed.";
+}
+
 function normalizeChildren(changes, existingChildren = []) {
   const byId = new Map((existingChildren || []).map((c) => [c.change, c]));
   return changes.map((id) => {
@@ -241,6 +261,8 @@ export function createChangeSet({
     if (!direct || !fs.existsSync(original) || !fs.statSync(original).isDirectory()) {
       return { ok: false, error: "Cannot replace change '" + replaceChange + "': no active change exists at openspec/changes/" + replaceChange + ". Nothing was changed." };
     }
+    const missingResp = missingResponsibilities(changes, children);
+    if (missingResp.length) return { ok: false, error: responsibilityError(missingResp) };
     const existingSet = changeSetOf(root, replaceChange);
     if (existingSet) {
       return {
@@ -282,16 +304,22 @@ export function createChangeSet({
   for (const childId of changes) setChangeSetField(root, childId, slug, preset);
 
   let removedOriginal = false;
+  let retainedOriginal = false;
   let originCommit = "";
   let replaceCommit = "";
   if (preserve) {
+    const keepOriginal = originalHasArtifactsToMove(origDir);
     const preserved = commitPaths(root, "changeset(" + slug + "): preserve origin " + replaceChange, [origRel]);
     if (!preserved.ok) {
       restoreGitTransaction(root, tx);
       return { ok: false, error: "Cannot preserve replaced change '" + replaceChange + "': " + preserved.error + " Created files were removed and the source was restored." };
     }
-    fs.rmSync(origDir, { recursive: true, force: true });
-    removedOriginal = true;
+    if (keepOriginal) {
+      retainedOriginal = true;
+    } else {
+      fs.rmSync(origDir, { recursive: true, force: true });
+      removedOriginal = true;
+    }
     data.splitHistory = [{
       date: todayIso(),
       change: replaceChange,
@@ -300,7 +328,7 @@ export function createChangeSet({
     }];
     writeChangeSetFiles(csDir, data);
     const touched = [origRel, "openspec/changesets/" + slug, ...changes.map((id) => "openspec/changes/" + id)];
-    const recorded = commitPaths(root, "changeset(" + slug + "): replace " + replaceChange + " with " + changes.join(", "), touched);
+    const recorded = commitPaths(root, "changeset(" + slug + "): replace " + replaceChange + " with " + changes.join(", "), retainedOriginal ? touched.filter((x) => x !== origRel) : touched);
     if (!recorded.ok) {
       restoreGitTransaction(root, tx);
       return { ok: false, error: "The replacement commit failed: " + recorded.error + " Created files were removed and the source was restored." };
@@ -308,7 +336,14 @@ export function createChangeSet({
     originCommit = preserved.sha;
     replaceCommit = recorded.sha;
   }
-  return { ok: true, slug, changesetDir: csDir, changes: data.changes, removedOriginal, ...(originCommit ? { originCommit, replaceCommit } : {}) };
+  return {
+    ok: true, slug, changesetDir: csDir, changes: data.changes, removedOriginal,
+    ...(retainedOriginal ? {
+      retainedOriginal: replaceChange,
+      nextStep: "Original '" + replaceChange + "' has artifacts beyond .openspec.yaml and proposal.md and was kept. Move its grilling decisions, ADRs, and glossary terms into the children, run 'openspec-aihero changeset check-split --original " + replaceChange + " --children " + changes.join(",") + "', then delete it with 'openspec-aihero changeset finalize-split --original " + replaceChange + "'.",
+    } : {}),
+    ...(originCommit ? { originCommit, replaceCommit } : {}),
+  };
 }
 
 function isChangeArchived(root, changeId) {
@@ -526,6 +561,12 @@ export function updateChangeSet({
   const data = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
   let members = [...(data.changes || [])];
 
+  if (split && split.target && Array.isArray(split.into) && split.into.length >= 2) {
+    const missingResp = missingResponsibilities(split.into, children !== undefined ? children : data.children);
+    if (missingResp.length) return { ok: false, error: responsibilityError(missingResp) };
+  }
+
+
   let planned = [...members];
   for (const id of add) {
     if (!planned.includes(id)) planned.push(id);
@@ -613,7 +654,8 @@ export function updateChangeSet({
         if (splitTx) restoreGitTransaction(root, splitTx);
         return { ok: false, error: "Cannot preserve split origin for '" + split.target + "': " + preserved.error + " Created files were removed and the source was restored." };
       }
-      fs.rmSync(source, { recursive: true, force: true });
+      const keepSource = originalHasArtifactsToMove(source);
+      if (!keepSource) fs.rmSync(source, { recursive: true, force: true });
       const history = normalizeSplitHistory(data);
       history.push({
         date: todayIso(),
@@ -629,12 +671,17 @@ export function updateChangeSet({
         "openspec/changesets/" + slug,
         ...split.into.map((id) => "openspec/changes/" + id),
       ];
-      const recorded = commitPaths(root, "changeset(" + slug + "): split " + split.target + " into " + split.into.join(", "), touched);
+      const recorded = commitPaths(root, "changeset(" + slug + "): split " + split.target + " into " + split.into.join(", "), keepSource ? touched.filter((x) => x !== rel) : touched);
       if (!recorded.ok) {
         if (splitTx) restoreGitTransaction(root, splitTx);
         return { ok: false, error: "The split commit failed: " + recorded.error + " Created files were removed and the source was restored." };
       }
-      result.removedSplitSource = split.target;
+      if (keepSource) {
+        result.retainedSplitSource = split.target;
+        result.nextStep = "Original '" + split.target + "' has artifacts beyond .openspec.yaml and proposal.md and was kept. Move its grilling decisions, ADRs, and glossary terms into the children, run 'openspec-aihero changeset check-split --original " + split.target + " --children " + split.into.join(",") + "', then delete it with 'openspec-aihero changeset finalize-split --original " + split.target + "'.";
+      } else {
+        result.removedSplitSource = split.target;
+      }
       result.originCommit = preserved.sha;
       result.splitCommit = recorded.sha;
     }
@@ -696,9 +743,18 @@ export function checkSplitAllocation({ repoDir, original, children = [], commit 
     return { ok: false, errors: ["Provide at least 2 child changes via --children a,b"] };
   }
 
-  const snap = readOriginalSnapshot(root, original, commit);
+  let resolvedCommit = commit;
+  let commitSource = commit ? "--commit" : "";
+  if (!resolvedCommit && !fs.existsSync(path.join(root, "openspec", "changes", original))) {
+    const recorded = findSplitHistoryEntry(root, original);
+    if (recorded) {
+      resolvedCommit = recorded.commit;
+      commitSource = "split history of change set '" + recorded.slug + "'";
+    }
+  }
+  const snap = readOriginalSnapshot(root, original, resolvedCommit);
   if (!snap) {
-    return { ok: false, errors: ["Original change not found: " + (commit ? commit + ":" : "") + "openspec/changes/" + original] };
+    return { ok: false, errors: ["Original change not found: " + (resolvedCommit ? resolvedCommit + ":" : "") + "openspec/changes/" + original + (resolvedCommit ? "" : " (it is not in the working tree and no Split history entry records its pre-split commit; pass --commit <sha>)")] };
   }
 
   const childAdrs = new Map();
@@ -755,6 +811,60 @@ export function checkSplitAllocation({ repoDir, original, children = [], commit 
     original,
     children,
     checked: { adrs: snap.adrs.length, glossaryTerms: origTerms.length, grillingPresent: origGrillingText.length > 0 },
+    ...(resolvedCommit ? { commit: resolvedCommit, commitSource } : {}),
     errors,
   };
+}
+
+function listChangeSetData(root) {
+  const out = [];
+  for (const base of [path.join(root, "openspec", "changesets"), path.join(root, "openspec", "changesets", "archive")]) {
+    if (!fs.existsSync(base)) continue;
+    for (const slug of fs.readdirSync(base).sort()) {
+      const jsonPath = path.join(base, slug, "changeset.json");
+      if (!fs.existsSync(jsonPath) || !fs.statSync(jsonPath).isFile()) continue;
+      try { out.push({ slug, dir: path.join(base, slug), data: JSON.parse(fs.readFileSync(jsonPath, "utf8")) }); } catch { /* skip unreadable */ }
+    }
+  }
+  return out;
+}
+
+export function findSplitHistoryEntry(root, original) {
+  let found = null;
+  for (const cs of listChangeSetData(root)) {
+    for (const row of normalizeSplitHistory(cs.data)) {
+      if (row && row.change === original && row.commit) found = { slug: cs.slug, commit: row.commit, children: row.children || [] };
+    }
+  }
+  return found;
+}
+
+// Step 6 of the split workflow: delete a retained original only after check-split passes.
+export function finalizeSplit({ repoDir, original, children = [] }) {
+  const root = path.resolve(repoDir);
+  if (!original) return { ok: false, error: "Missing --original <id>" };
+  const entry = findSplitHistoryEntry(root, original);
+  const kids = Array.isArray(children) && children.length ? children : (entry ? entry.children : []);
+  const origDir = path.join(root, "openspec", "changes", original);
+  if (!fs.existsSync(origDir)) {
+    return { ok: true, original, removedOriginal: false, message: "Original '" + original + "' is already gone; nothing to delete." };
+  }
+  if (!entry) {
+    return { ok: false, error: "No Split history entry records original '" + original + "'. Create the change set with 'changeset create --replace-change' or 'changeset update --split' first. Nothing was changed." };
+  }
+  const check = checkSplitAllocation({ repoDir: root, original, children: kids });
+  if (!check.ok) {
+    return { ok: false, error: "check-split failed for '" + original + "'; the original was kept: " + (check.errors || []).join("; "), check };
+  }
+  const ready = gitCanCommit(root);
+  if (!ready.ok) return { ok: false, error: "Cannot finalize split of '" + original + "': " + ready.error + " Nothing was changed." };
+  const rel = "openspec/changes/" + original;
+  const tx = beginGitTransaction(root, [rel]);
+  fs.rmSync(origDir, { recursive: true, force: true });
+  const recorded = commitPaths(root, "changeset(" + entry.slug + "): finalize split of " + original, [rel]);
+  if (!recorded.ok) {
+    restoreGitTransaction(root, tx);
+    return { ok: false, error: "The finalize commit failed: " + recorded.error + " The original was restored." };
+  }
+  return { ok: true, original, children: kids, removedOriginal: true, finalizeCommit: recorded.sha, check };
 }

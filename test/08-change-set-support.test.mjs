@@ -12,6 +12,15 @@ const REPO_ROOT = path.resolve(__dirname, "..");
 const CLI_BIN = path.join(REPO_ROOT, "bin", "openspec-aihero.mjs");
 const OPENSPEC_BIN = path.join(REPO_ROOT, "node_modules", ".bin", "openspec");
 
+
+let planCounter = 0;
+function planFor(ids) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-plan-"));
+  const p = path.join(dir, "plan-" + (planCounter++) + ".json");
+  fs.writeFileSync(p, JSON.stringify({ children: ids.map((id) => ({ change: id, responsibility: "Responsibility of " + id })) }));
+  return p;
+}
+
 function installOpenSpecWorkflows(home) {
   for (const base of [".claude/skills", ".agents/skills"]) {
     for (const d of ["openspec-propose","openspec-explore","openspec-apply-change","openspec-update-change","openspec-sync-specs","openspec-archive-change","openspec-verify-change"]) {
@@ -67,7 +76,7 @@ test("changeset create links x-change-set, replaces oversized change, passes ope
 
     execFileSync(OPENSPEC_BIN, ["new", "change", "mega"], { cwd: target, stdio: "pipe" });
     const created = JSON.parse(
-      execFileSync(process.execPath, [CLI_BIN, "changeset", "create", "--repo", target, "--slug", "pay-v2", "--changes", "auth-s,bill-s", "--replace-change", "mega", "--json"], { encoding: "utf8" })
+      execFileSync(process.execPath, [CLI_BIN, "changeset", "create", "--repo", target, "--slug", "pay-v2", "--changes", "auth-s,bill-s", "--replace-change", "mega", "--plan", planFor(["auth-s", "bill-s"]), "--json"], { encoding: "utf8" })
     );
     assert.equal(created.ok, true);
     assert.equal(fs.existsSync(path.join(target, "openspec", "changes", "mega")), false);

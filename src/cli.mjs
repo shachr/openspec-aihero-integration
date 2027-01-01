@@ -9,7 +9,7 @@ import { checkSpecCoverage } from "./check-spec-coverage.mjs";
 import { classifyAndSwitch, promoteToAihero } from "./classify-schema.mjs";
 import { promoteOnArchive } from "./archive-promote.mjs";
 import { runArchive } from "./archive.mjs";
-import { createChangeSet, updateChangeSet, checkAutoArchive, checkChangeSetOrder, checkArchiveOrder, formatCheckArchive, checkSplitAllocation } from "./changeset.mjs";
+import { createChangeSet, updateChangeSet, checkAutoArchive, checkChangeSetOrder, checkArchiveOrder, formatCheckArchive, checkSplitAllocation, finalizeSplit } from "./changeset.mjs";
 import { runUpdateRegrill } from "./update-regrill.mjs";
 import { checkTickets } from "./check-tickets.mjs";
 
@@ -42,6 +42,9 @@ Repo & change commands:
   changeset update [--repo <dir>] --slug <slug> [--add <a,b>] [--remove <a,b>] [--reorder <a,b>] [--split <id:a,b>] [--purpose <text>] [--out-of-scope <text>] [--plan <file>] [--preset <name>] [--json]
   changeset check-split [--repo <dir>] --original <id> --children <a,b> [--commit <sha>] [--json]
       Verify every ADR, glossary term, and grilling context from the original is assigned to exactly one child.
+      When the original folder is gone and --commit is omitted, reads the original from the pre-split commit in Split history.
+  changeset finalize-split [--repo <dir>] --original <id> [--children <a,b>] [--json]
+      Delete a retained split original only after check-split passes (children default to its Split history entry).
   changeset check-order [--repo <dir>] --change <id> [--json]
       Block apply when an earlier member of the change set is not done, naming that member.
   changeset check-archive-order [--repo <dir>] --change <id> [--json]
@@ -295,6 +298,8 @@ export function main(args) {
       res = checkSplitAllocation({
         repoDir: csOpts.repo, original: csOpts.original, children: csOpts.children, commit: csOpts.commit,
       });
+    } else if (sub === "finalize-split") {
+      res = finalizeSplit({ repoDir: csOpts.repo, original: csOpts.original, children: csOpts.children });
     } else if (sub === "check-archive") {
       res = checkAutoArchive({ repoDir: csOpts.repo });
     } else if (sub === "check-order") {
@@ -304,7 +309,7 @@ export function main(args) {
       if (!csOpts.change) { console.error("Missing --change <id>"); process.exit(2); }
       res = checkArchiveOrder({ repoDir: csOpts.repo, changeId: csOpts.change });
     } else {
-      console.error("Usage: openspec-aihero changeset <create|update|check-split|check-archive|check-order|check-archive-order> [options]");
+      console.error("Usage: openspec-aihero changeset <create|update|check-split|finalize-split|check-archive|check-order|check-archive-order> [options]");
       process.exit(2);
     }
     if (csOpts.json) console.log(JSON.stringify(res, null, 2));
@@ -312,6 +317,7 @@ export function main(args) {
       if (sub === "check-archive-order") console.log(res.outOfOrder && res.outOfOrder.length ? res.message : (res.message || res.warning));
       else if (sub === "check-order") console.log(res.message);
       else if (sub === "check-split") console.log("Split allocation OK for '" + res.original + "' -> " + res.children.join(", "));
+      else if (sub === "finalize-split") console.log(res.removedOriginal ? "Deleted original '" + res.original + "' after check-split passed" : res.message);
       else if (sub === "check-archive") {
         for (const line of formatCheckArchive({ repoDir: csOpts.repo, result: res })) console.log(line);
       } else console.log(JSON.stringify(res));

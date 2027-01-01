@@ -39,10 +39,10 @@ Change-set commands SHALL invoke git with an argument array and `shell: false`.
 - **THEN** git receives an argument array and no shell is used
 
 ### Requirement: Replace-change preserves the original in git history
-`openspec-aihero changeset create --replace-change` SHALL preserve the original change with the same two commits used by split, remove it only after the preserve commit, and record the origin path and full commit sha in the change set README. It SHALL fail clearly and leave the original in place if git is unavailable or the directory is not a git repository.
+`openspec-aihero changeset create --replace-change` SHALL preserve the original change with the same two commits used by split, remove it only after the preserve commit and only when it contains nothing beyond `.openspec.yaml` and `proposal.md`, and record the origin path and full commit sha in the change set README. It SHALL fail clearly and leave the original in place if git is unavailable or the directory is not a git repository.
 
 #### Scenario: Replace-change records both commits
-- **WHEN** changeset create replaces an existing change in a git repository
+- **WHEN** changeset create replaces an existing change that contains only `.openspec.yaml` and `proposal.md` in a git repository
 - **THEN** the preserve-origin commit and the replacement commit both exist, the original folder is gone, and the README names the origin path and full sha
 
 #### Scenario: Replace-change outside git
@@ -50,11 +50,11 @@ Change-set commands SHALL invoke git with an argument array and `shell: false`.
 - **THEN** the command exits non-zero and leaves the original change in place
 
 ### Requirement: Schema describes split preservation
-The aihero schema SHALL describe splitting as preserving the source in git history and removing it, and SHALL NOT say that a source with other artifacts is retained.
+The aihero schema SHALL describe splitting as preserving the source in git history, removing it right away only when it holds nothing beyond `.openspec.yaml` and/or `proposal.md`, and otherwise keeping it until `changeset finalize-split` deletes it after check-split passes.
 
 #### Scenario: Stale split retention wording is gone
 - **WHEN** the aihero schema describes splitting
-- **THEN** it says the source is committed and removed, and it does not say the source is retained with a warning
+- **THEN** it says the source is committed, removed right away only when it has nothing to move, and otherwise kept until finalize-split
 
 ### Requirement: Replace-change and split preflight git commits and roll back failures
 changeset create --replace-change and changeset update --split SHALL check, before writing anything, that the directory is a git repository and that git var GIT_AUTHOR_IDENT and git var GIT_COMMITTER_IDENT succeed. If a commit still fails, the command SHALL remove every file and folder it created, restore the source change, undo commits it created, and exit non-zero. A retry after git can commit SHALL succeed.
