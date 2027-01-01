@@ -247,7 +247,7 @@ test("doctor --global runs machine checks only", () => {
     assert.ok(JSON.parse(local.stdout).checks.some((c) => c.name === "repo-preset-link"));
     const global = runCli(["doctor", "--global", "--repo", repo, "--openspec-bin", OPENSPEC_BIN, "--json"], env, repo);
     assert.equal(global.status, 1, global.stdout + global.stderr);
-    assert.deepEqual(JSON.parse(global.stdout).checks.map((c) => c.name), ["cli-version", "openspec-cli", "global-skills-integrity", "openspec-workflows", "openspec-optional-workflows"]);
+    assert.deepEqual(JSON.parse(global.stdout).checks.map((c) => c.name), ["cli-version", "openspec-cli", "global-skills-integrity", "openspec-workflows", "openspec-optional-workflows", "vanilla-drift"]);
     for (const base of [".claude/skills", ".agents/skills"]) {
       for (const d of ["openspec-propose","openspec-explore","openspec-apply-change","openspec-update-change","openspec-sync-specs","openspec-archive-change","openspec-verify-change"]) {
         const dir = path.join(home, base, d);

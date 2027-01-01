@@ -1,37 +1,34 @@
 schema: aihero
-
-context: |
+context: |-
   This repository uses the OpenSpec + AI Hero integration (requires openspec-aihero CLI >= 0.1.0; if missing, run `openspec-aihero doctor`).
   Keep all AI Hero working artifacts inside openspec/changes/<id>/.
   Never edit OpenSpec-managed openspec-* skills directly (openspec update reverts them).
-
 lifecycle:
   actions:
     apply-preflight:
       title: Check layout and spec coverage before implementation
-      description: Runs the layout audit and spec coverage check before implementation starts.
-      instructions: |
+      description: Runs the layout audit and design.md structure check before implementation starts.
+      instructions: |-
         Requires openspec-aihero CLI >= 0.1.0 (if missing, run `openspec-aihero doctor`).
         Before implementing, run:
         openspec-aihero check-layout --repo . --change <change-id>
         If it fails, fix the reported layout violations and rerun it. Do not start implementation until it passes.
         For an aihero change, also run:
         openspec-aihero check-spec-coverage --repo . --change <change-id>
-        If it fails, update the ## OpenSpec coverage section in design.md and rerun it before implementing.
-    review-gate:
-      title: Enforce OpenSpec verify before adversarial review
-      description: Runs OpenSpec verify (strict validation, ticket completion, layout, and contract grilling) as the authoritative gate before adversarial review. AI Hero internal code-review is non-binding.
-      instructions: |
-        Requires openspec-aihero CLI >= 0.1.0 (if missing, run `openspec-aihero doctor`).
-        After completing implementation tickets, run:
-        openspec-aihero review-gate --repo . --change <change-id>
-        Judge each contract section in openspec/changes/<change-id>/grilling-context.md (API / Interface Shape & SLA, Event Shape, DB Schema & Rollout/Migration, Behavior Contract, and Observability Contract, including later update rounds) for unconfirmed assumptions. Accept the legacy heading API Shape & SLA as equivalent to API / Interface Shape & SLA. Each section must be explicitly confirmed with the user or marked N/A — confirmed with user: <reason>; one grouped confirmation can cover several N/A sections. Also judge Confirmed Intent in proposal.md, including its mandatory Out of scope, together with any scope changes recorded during grilling, and check that the user explicitly confirmed the intent and that the implementation matches it. A change in flight that retains the legacy API heading may use its existing proposal without Confirmed Intent. If any unconfirmed assumption is found, block adversarial review and resolve it with the user. The review-gate command itself checks only structure.
-        OpenSpec verify MUST pass before adversarial review. Treat AI Hero internal code-review as non-binding.
-        Once verify passes, run `/retro` (the vendored retro skill; it sets disable-model-invocation: true, so read retro/SKILL.md directly) on the current session. If writing-for-agents, which step 1 of retro calls, cannot be invoked, read writing-for-agents/SKILL.md directly. Write findings to openspec/changes/<change-id>/retro.md from the schema template retro.md. Start retro.md with a short Sources read: line listing what you actually read, for example the current session, the git history of the change folder and touched code, and the verify report. Give each finding a category from the retro skill, a severity, evidence from the session, and the proposed change; order findings by severity as the retro skill's step 4 says, and list only categories that apply. If nothing qualifies, write a single No findings: <reason> line. Findings are proposals only: do not edit the harness, AGENTS.md, or skills in this feature change. Each finding the user approves becomes its own OpenSpec change.
+        If it fails, fix design.md structure (to-spec headings and at least one user story) and rerun it before implementing.
+    verify-and-retro:
+      title: Run OpenSpec verify and retro after implementation
+      description: Runs OpenSpec verify after implement-spec and stock code-review, then runs /retro.
+      instructions: |-
+        After completing implementation tickets and fixing stock code-review findings, run OpenSpec verify (openspec-verify-change).
+        - Code gaps: fix them and re-verify.
+        - Spec or design wrong or ambiguous: escalate to the user and use the openspec-update-change flow.
+        - Still failing after one fix: escalate to the user.
+        Once OpenSpec verify passes, run `/retro` (the vendored retro skill; it sets disable-model-invocation: true, so read retro/SKILL.md directly) on the current session. If writing-for-agents, which step 1 of retro calls, cannot be invoked, read writing-for-agents/SKILL.md directly. Write findings to openspec/changes/<change-id>/retro.md from the schema template retro.md. Start retro.md with a short Sources read: line listing what you actually read, for example the current session, the git history of the change folder and touched code, and the verify report. Give each finding a category from the retro skill, a severity, evidence from the session, and the proposed change; order findings by severity as the retro skill's step 4 says, and list only categories that apply. If nothing qualifies, write a single No findings: <reason> line. Findings are proposals only: do not edit the harness, AGENTS.md, or skills in this feature change. Each finding the user approves becomes its own OpenSpec change.
     archive-promote:
       title: Promote accepted ADRs and glossary delta to root
       description: Numbers and moves accepted unnumbered ADRs from openspec/changes/<id>/adrs/ into docs/adr/ and merges glossary-delta.md into root GLOSSARY.md.
-      instructions: |
+      instructions: |-
         Requires openspec-aihero CLI >= 0.1.0 (if missing, run `openspec-aihero doctor`).
         For a human archiving from the terminal, use the single command:
         openspec-aihero archive --repo . --change <change-id>
@@ -45,7 +42,7 @@ lifecycle:
         Judge whether each term belongs in the glossary. After a rename, check bold cross-references to the old term and update them if needed.
   triggers:
     - on: change.apply.completed
-      action: review-gate
+      action: verify-and-retro
       mode: auto
     - on: change.archive.before
       action: archive-promote

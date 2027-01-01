@@ -14,15 +14,15 @@ Three invariants apply throughout this repository:
 
 ### What it is
 
-Evaluations that run an agent on realistic fixtures and assess the quality of its judgment. Six areas need coverage: schema classification and golden-path fit, contract assumptions during grilling, contract assumptions at the review gate, the Phase 0 split into change sets, retro quality, and glossary membership and cross-references.
+Evaluations that run an agent on realistic fixtures and assess the quality of its judgment. Six areas need coverage: schema classification and golden-path fit, contract assumptions during grilling, contract assumptions during code review and verify, the Phase 0 split into change sets, retro quality, and glossary membership and cross-references.
 
 ### Current behavior
 
-`npm test` runs the behavioral tests in `test/`, which check CLI behavior, files, and the presence of instructions. Those tests do not run an agent to judge whether its decisions are good. Classification is in slice 06 ([PR #6](https://github.com/shachr/openspec-aihero-integration/pull/6), [src/classify-schema.mjs](../src/classify-schema.mjs)); grilling is in slices 03–04 ([src/validate-grilling.mjs](../src/validate-grilling.mjs)); splitting is in slices 08–09 ([src/changeset.mjs](../src/changeset.mjs)); the `review-gate` lifecycle action on `change.apply.completed` is in slices 11 and 13; glossary merging is in slice 07.
+`npm test` runs the behavioral tests in `test/`, which check CLI behavior, files, and the presence of instructions. Those tests do not run an agent to judge whether its decisions are good. Classification is in slice 06 ([PR #6](https://github.com/shachr/openspec-aihero-integration/pull/6), [src/classify-schema.mjs](../src/classify-schema.mjs)); grilling is in slices 03–04 ([src/validate-grilling.mjs](../src/validate-grilling.mjs)); splitting is in slices 08–09 ([src/changeset.mjs](../src/changeset.mjs)); the `verify-and-retro` lifecycle action on `change.apply.completed` is in slice 13 and slice 19; glossary merging is in slice 07.
 
 ### Problem or risk
 
-An instruction can still be present and pass every existing test while agents make worse decisions. For example, an agent could classify a new API feature as a bugfix, let an unconfirmed API assumption through the review gate, or keep the old term in another glossary definition after renaming **Tag Filter** to **Todo Filter**.
+An instruction can still be present and pass every existing test while agents make worse decisions. For example, an agent could classify a new API feature as a bugfix, let an unconfirmed API assumption through code review and verify, or keep the old term in another glossary definition after renaming **Tag Filter** to **Todo Filter**.
 
 ### Why it was deferred
 
@@ -36,7 +36,34 @@ Use PR #12 for fixture scenarios with clear and ambiguous cases for each of the 
 
 - [PR #12](https://github.com/shachr/openspec-aihero-integration/pull/12) (branch `slice/12-integration-evals`)
 - [presets/aihero.yaml](../presets/aihero.yaml), [presets/bugfix.yaml](../presets/bugfix.yaml), [presets/docs-only.yaml](../presets/docs-only.yaml)
-- [schemas/aihero/schema.yaml](../schemas/aihero/schema.yaml) (`proposal` and `grilling`), [glossary delta template](../schemas/aihero/templates/glossary-delta.md), [retro template](../schemas/aihero/templates/retro.md)
+- [schemas/aihero/schema.yaml](../schemas/aihero/schema.yaml) (`proposal` and `grilling`), [grilling glossary delta skeleton](../schemas/aihero/schema.yaml), [retro template](../schemas/aihero/templates/retro.md)
+
+## Extra and unexpected behavior check during verify
+
+### What it is
+
+A check during verification that flags extra or unexpected behavior introduced in the implementation that was not requested in the proposal, specs, or design.
+
+### Current behavior
+
+`openspec-verify-change` verifies that every requirement and scenario in the delta specs is implemented and covered by tests, and that implementation matches design decisions. It does not explicitly audit for unrequested side effects or extra behavior outside the spec.
+
+### Problem or risk
+
+An implementation can pass every scenario test while silently adding unrequested endpoints, flags, or side effects that expand the observable contract.
+
+### Why it was deferred
+
+This is a general verification concern and may belong upstream in OpenSpec's `openspec-verify-change` workflow rather than as a custom integration gate.
+
+### Intended approach and constraints
+
+Evaluate proposing an upstream OpenSpec verify enhancement (or an opt-in verification guideline) that asks the verifying agent to inspect the git diff for behavior outside the specs and design. Keep judgment agentic, never edit stock skills, and make any integration change through the OpenSpec flow.
+
+### References
+
+- [schemas/aihero/schema.yaml](../schemas/aihero/schema.yaml) (`apply`)
+- [presets/aihero.yaml](../presets/aihero.yaml) (`verify-and-retro`)
 
 ## Continuous integration
 
@@ -121,7 +148,7 @@ Before promoting anything, read the current delta's `RENAMED` and `REMOVED` term
 
 - Slice 07 [PR #7](https://github.com/shachr/openspec-aihero-integration/pull/7), slice 10 [PR #10](https://github.com/shachr/openspec-aihero-integration/pull/10)
 - [src/glossary-delta.mjs](../src/glossary-delta.mjs), [src/archive-promote.mjs](../src/archive-promote.mjs), [src/archive.mjs](../src/archive.mjs)
-- `archive-promote` in [presets/aihero.yaml](../presets/aihero.yaml), [glossary delta template](../schemas/aihero/templates/glossary-delta.md)
+- `archive-promote` in [presets/aihero.yaml](../presets/aihero.yaml), [grilling glossary delta skeleton](../schemas/aihero/schema.yaml)
 
 ## Multi-context glossary (GLOSSARY-MAP.md)
 
@@ -131,7 +158,7 @@ Support for repositories with several domain contexts, each with its own glossar
 
 ### Current behavior
 
-Slice 07 supports only a single root `GLOSSARY.md`. If the repository root contains `GLOSSARY-MAP.md` and the change has a `glossary-delta.md`, `checkGlossaryDelta` fails with `GLOSSARY-MAP.md exists: multi-context glossaries not supported yet`. This stops `openspec-aihero archive`, `openspec-aihero archive-promote`, and slice 11's `openspec-aihero review-gate`. A change without a glossary delta skips this check.
+Slice 07 supports only a single root `GLOSSARY.md`. If the repository root contains `GLOSSARY-MAP.md` and the change has a `glossary-delta.md`, `checkGlossaryDelta` fails with `GLOSSARY-MAP.md exists: multi-context glossaries not supported yet`. This stops `openspec-aihero archive`, `openspec-aihero archive-promote`, and `openspec-aihero validate-grilling`. A change without a glossary delta skips this check.
 
 ### Problem or risk
 
@@ -149,7 +176,7 @@ Extend `glossary-delta.md` so a change can identify the target context or contex
 
 - Slice 07 [PR #7](https://github.com/shachr/openspec-aihero-integration/pull/7), slice 11 [PR #11](https://github.com/shachr/openspec-aihero-integration/pull/11)
 - [AI Hero glossary format](../vendor/mattpocock-skills/domain-modeling/GLOSSARY-FORMAT.md), [domain-modeling skill](../vendor/mattpocock-skills/domain-modeling/SKILL.md)
-- [src/glossary-delta.mjs](../src/glossary-delta.mjs), [src/archive.mjs](../src/archive.mjs), [src/review-gate.mjs](../src/review-gate.mjs)
+- [src/glossary-delta.mjs](../src/glossary-delta.mjs), [src/archive.mjs](../src/archive.mjs)
 - `grilling` in [schemas/aihero/schema.yaml](../schemas/aihero/schema.yaml), [templates/domain.md](../templates/domain.md)
 
 ## Multi-session retro sources
@@ -160,7 +187,7 @@ A way for a retrospective to find and read every agent session that contributed 
 
 ### Current behavior
 
-Slice 12 ([PR #14](https://github.com/shachr/openspec-aihero-integration/pull/14)) vendored AI Hero's `retro` skill, and slice 13 ([PR #15](https://github.com/shachr/openspec-aihero-integration/pull/15)) added retro to the workflow. The `review-gate` instruction in `presets/aihero.yaml` and the apply override in `schemas/aihero/schema.yaml` tell the agent to run `/retro` on the current session after verify passes. The agent writes `openspec/changes/<id>/retro.md`, starting with a `Sources read:` line that lists only what it actually read.
+Slice 12 ([PR #14](https://github.com/shachr/openspec-aihero-integration/pull/14)) vendored AI Hero's `retro` skill, and slice 13 ([PR #15](https://github.com/shachr/openspec-aihero-integration/pull/15)) added retro to the workflow. The `verify-and-retro` instruction in `presets/aihero.yaml` and the apply override in `schemas/aihero/schema.yaml` tell the agent to run `/retro` on the current session after verify passes. The agent writes `openspec/changes/<id>/retro.md`, starting with a `Sources read:` line that lists only what it actually read.
 
 ### Problem or risk
 
@@ -246,7 +273,7 @@ Improve the error message shown when someone runs OpenSpec's own archive command
 
 ### Current behavior
 
-The integration translates duplicate-key errors into a message such as `Duplicate key 'skip_specs' in <file>. Remove the duplicate and keep one entry.` This happens in `openspec-aihero archive`, `openspec-aihero review-gate`, and the `change.archive.before` actions `changeset-check-archive-order` (all schemas) and `archive-promote` (`aihero`). If the agent skips those actions, or a person runs plain `openspec archive <id>`, OpenSpec still refuses, but prints its own generic message beginning `Can't tell which preset the change…`.
+The integration translates duplicate-key errors into a message such as `Duplicate key 'skip_specs' in <file>. Remove the duplicate and keep one entry.` This happens in `openspec-aihero archive` and the `change.archive.before` actions `changeset-check-archive-order` (all schemas) and `archive-promote` (`aihero`). If the agent skips those actions, or a person runs plain `openspec archive <id>`, OpenSpec still refuses, but prints its own generic message beginning `Can't tell which preset the change…`.
 
 ### Problem or risk
 
@@ -263,7 +290,7 @@ Check whether a newer OpenSpec release names duplicate keys itself; if not, repo
 ### References
 
 - Slice 07 [PR #7](https://github.com/shachr/openspec-aihero-integration/pull/7), slice 08 [PR #8](https://github.com/shachr/openspec-aihero-integration/pull/8), slice 11 [PR #11](https://github.com/shachr/openspec-aihero-integration/pull/11)
-- [src/metadata-error.mjs](../src/metadata-error.mjs), [src/archive.mjs](../src/archive.mjs), [src/archive-promote.mjs](../src/archive-promote.mjs), [src/review-gate.mjs](../src/review-gate.mjs)
+- [src/metadata-error.mjs](../src/metadata-error.mjs), [src/archive.mjs](../src/archive.mjs), [src/archive-promote.mjs](../src/archive-promote.mjs)
 - [src/changeset.mjs](../src/changeset.mjs) (`checkArchiveOrder`), [src/setup.mjs](../src/setup.mjs) (`changeset-check-archive-order`)
 
 ## Shared scope check and change splitting across skill packs
@@ -346,7 +373,7 @@ Make `openspec-aihero classify-schema` refuse to switch or promote a change when
 
 ### Current behavior
 
-`switchChangeSchema` and `promoteToAihero` in `src/classify-schema.mjs` read `.openspec.yaml` as text and replace or remove individual lines with regular expressions, without first checking for duplicate keys. They rewrite the file even if duplicates remain. Archive checks and the review gate detect the problem later. The promotion path in `src/archive-promote.mjs` and `src/changeset.mjs` uses `duplicateMetadataError` from `src/metadata-error.mjs` to refuse before changing anything.
+`switchChangeSchema` and `promoteToAihero` in `src/classify-schema.mjs` read `.openspec.yaml` as text and replace or remove individual lines with regular expressions, without first checking for duplicate keys. They rewrite the file even if duplicates remain. Archive checks detect the problem later. The promotion path in `src/archive-promote.mjs` and `src/changeset.mjs` uses `duplicateMetadataError` from `src/metadata-error.mjs` to refuse before changing anything.
 
 ### Problem or risk
 
@@ -354,7 +381,7 @@ The rewrite changes only some occurrences, so the file can still have an ambiguo
 
 ### Why it was deferred
 
-It was recorded as deferred work after those dogfood runs. The later review gate and archive checks still catch duplicate keys before a change is archived.
+It was recorded as deferred work after those dogfood runs. The later archive checks still catch duplicate keys before a change is archived.
 
 ### Intended approach and constraints
 
@@ -363,7 +390,7 @@ Before writing anything in either switching or promotion, call `duplicateMetadat
 ### References
 
 - [src/classify-schema.mjs](../src/classify-schema.mjs), [src/metadata-error.mjs](../src/metadata-error.mjs)
-- [src/archive-promote.mjs](../src/archive-promote.mjs), [src/archive.mjs](../src/archive.mjs), [src/review-gate.mjs](../src/review-gate.mjs)
+- [src/archive-promote.mjs](../src/archive-promote.mjs), [src/archive.mjs](../src/archive.mjs)
 - [PR #11](https://github.com/shachr/openspec-aihero-integration/pull/11) (duplicate-key messages), [PR #16](https://github.com/shachr/openspec-aihero-integration/pull/16) (classifier uses linked presets)
 
 ## Change sets accept presets the repository has not enabled
@@ -429,6 +456,7 @@ Merge from the bottom of the stack to the top, in this verified order:
 | 17 | [#18](https://github.com/shachr/openspec-aihero-integration/pull/18) | `slice/16-reuse-invariant` |
 | 18 | [#19](https://github.com/shachr/openspec-aihero-integration/pull/19) | `slice/17-agent-context` |
 | 19 | [#20](https://github.com/shachr/openspec-aihero-integration/pull/20) | `slice/18-grilling-contracts` |
+| 20 | [#21](https://github.com/shachr/openspec-aihero-integration/pull/21) | `slice/19-intent-specs-criteria` |
 
 [PR #12](https://github.com/shachr/openspec-aihero-integration/pull/12) (`slice/12-integration-evals`) is closed and reserved for [agentic evals](#agentic-evals). It is not part of this stack. If later slices are added, append them to this list.
 

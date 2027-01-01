@@ -58,7 +58,7 @@ test("preset aihero resolves custom schema stages (proposal->grilling->specs->de
     assert.match(applyInstr.instruction, /NEVER open a regular/i);
     assert.match(applyInstr.instruction, /NEVER mark a draft PR ready for review/i);
     assert.match(applyInstr.instruction, /check-layout --repo \. --change <id>/);
-    assert.match(applyInstr.instruction, /MUST pass/);
+    assert.match(applyInstr.instruction, /openspec-verify-change/);
   } finally {
     fs.rmSync(sandbox, { recursive: true, force: true });
   }
@@ -160,32 +160,22 @@ function coverageRepo() {
   return { sandbox, dir, run };
 }
 
-test("check-spec-coverage fails on missing or unknown requirements and passes when complete", () => {
+test("check-spec-coverage checks design.md to-spec structure and tickets instruction keeps coverage agentic", () => {
   const f = coverageRepo();
   try {
-    const design = JSON.parse(execFileSync(OPENSPEC_BIN, ["instructions", "design", "--change", "cov", "--json"], { cwd: f.dir && path.dirname(path.dirname(path.dirname(f.dir))), encoding: "utf8" }));
-    assert.match(design.instruction, /## OpenSpec coverage/);
-    assert.match(design.instruction, /check-spec-coverage --repo \. --change <id>/);
-    assert.match(design.instruction, /before `\/to-tickets`/);
+    const ticketsInstr = JSON.parse(execFileSync(OPENSPEC_BIN, ["instructions", "tickets", "--change", "cov", "--json"], { cwd: path.dirname(path.dirname(path.dirname(f.dir))), encoding: "utf8" }));
+    assert.match(ticketsInstr.instruction, /compare every delta-spec requirement against the tickets' `What to build` and acceptance criteria/);
+    assert.doesNotMatch(ticketsInstr.instruction, /\*\*Covers:\*\*/);
 
-    fs.writeFileSync(path.join(f.dir, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n- ### Requirement: Health\n");
+    fs.writeFileSync(path.join(f.dir, "design.md"), "## Solution\nIncomplete.\n");
     let out = f.run();
     assert.equal(out.status, 1, out.stdout + out.stderr);
-    assert.match(out.stdout + out.stderr, /Status/);
-    assert.match(out.stdout + out.stderr, /New name/);
+    assert.match(out.stdout + out.stderr, /missing required section/);
 
-    fs.writeFileSync(path.join(f.dir, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n- ### Requirement: Health\n- ### Requirement: Status\n- ### Requirement: New name\n- ### Requirement: Legacy\n");
-    out = f.run();
-    assert.equal(out.status, 1, out.stdout + out.stderr);
-    assert.match(out.stdout + out.stderr, /Unknown requirement/);
-
-    fs.writeFileSync(path.join(f.dir, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n- ### Requirement: Health\n- ### Requirement: Status\n- ### Requirement: New name\n");
+    const validDesign = "## Problem Statement\n\nProblem.\n\n## Solution\n\nSolution.\n\n## User Stories\n\n1. As a user, I want the fixture to be valid, so that checks run.\n\n## Implementation Decisions\n\n- Keep it small.\n\n## Testing Decisions\n\n- Test it.\n\n## Out of Scope\n\n- Other.\n";
+    fs.writeFileSync(path.join(f.dir, "design.md"), validDesign);
     out = f.run();
     assert.equal(out.status, 0, out.stdout + out.stderr);
-
-    fs.writeFileSync(path.join(f.dir, "design.md"), "# Spec\n\n## OpenSpec coverage\n\n- ### Requirement: Health\n- ### Requirement: Status\n- ### Requirement: New name\n\n## Later\n\nnotes\n");
-    out = f.run();
-    assert.equal(out.status, 1, out.stdout + out.stderr);
 
     fs.writeFileSync(path.join(f.dir, ".openspec.yaml"), "preset: bugfix\n");
     fs.writeFileSync(path.join(f.dir, "design.md"), "# no coverage\n");
@@ -196,32 +186,28 @@ test("check-spec-coverage fails on missing or unknown requirements and passes wh
   }
 });
 
-test("aihero design template ends with the OpenSpec coverage section", () => {
+test("aihero design template uses AI Hero to-spec template verbatim without Source or OpenSpec coverage", () => {
   const text = fs.readFileSync(path.join(REPO_ROOT, "schemas", "aihero", "templates", "aihero-spec.md"), "utf8");
-  const sections = [...text.matchAll(/^## .+$/gm)].map((m) => m[0]);
-  assert.equal(sections.at(-1), "## OpenSpec coverage");
+  const skill = fs.readFileSync(path.join(REPO_ROOT, "vendor", "mattpocock-skills", "to-spec", "SKILL.md"), "utf8");
+  const m = skill.match(/<spec-template>\s*\n([\s\S]*?)\n\s*<\/spec-template>/);
+  assert.ok(m);
+  assert.equal(text.trim(), m[1].trim());
+  assert.doesNotMatch(text, /OpenSpec coverage/);
+  assert.doesNotMatch(text, /> \*?\*?Source/);
 });
 
-test("grilling instruction requires each contract section to be confirmed with the user", async () => {
+test("grilling instruction uses Hyrum's Law observable contracts, Session log only, and inline glossary delta skeleton", async () => {
   const { parse } = await import("yaml");
-  const fs = await import("node:fs");
   const schema = parse(fs.readFileSync(new URL("../schemas/aihero/schema.yaml", import.meta.url), "utf8"));
   const instruction = schema.artifacts.find((a) => a.id === "grilling").instruction;
-  const assert = (await import("node:assert/strict")).default;
-  assert.ok(instruction.includes('Each contract section must be explicitly confirmed with the user or marked "N/A — confirmed with user: <reason>", with no unconfirmed assumptions.'));
-});
-
-test("glossary delta template and grilling instruction follow the AI Hero glossary format", () => {
-  const template = fs.readFileSync(path.join(REPO_ROOT, "schemas", "aihero", "templates", "glossary-delta.md"), "utf8");
-  for (const h of ["## ADDED Terms", "## MODIFIED Terms", "## REMOVED Terms", "## RENAMED Terms"]) assert.ok(template.includes(h), h);
-  assert.doesNotMatch(template, /Group:/);
-  assert.match(template, /### <Subheading>/);
-  assert.match(template, /before the first subheading/);
-  assert.ok(template.includes("**Term**:"));
-  const schema = fs.readFileSync(path.join(REPO_ROOT, "schemas", "aihero", "schema.yaml"), "utf8");
-  assert.ok(schema.includes("glossary-delta.md" + String.fromCharCode(96) + " and follow the AI Hero glossary format"));
-  assert.ok(schema.includes("GLOSSARY-FORMAT.md"));
-  assert.ok(schema.includes("whether each term belongs in this project's glossary"));
-  assert.ok(schema.includes("bold cross-references"));
-  assert.ok(schema.includes("## Purpose" + String.fromCharCode(96) + " of at least 50 characters"));
+  assert.ok(instruction.includes("Hyrum's Law"));
+  assert.ok(instruction.includes("## Session log"));
+  assert.ok(instruction.includes("Recommended:"));
+  assert.ok(instruction.includes("Phase 0 scope check"));
+  for (const h of ["## ADDED Terms", "## MODIFIED Terms", "## REMOVED Terms", "## RENAMED Terms"]) {
+    assert.ok(instruction.includes(h), h);
+  }
+  assert.ok(instruction.includes("**Term**:"));
+  assert.ok(instruction.includes("bold cross-references"));
+  assert.equal(fs.existsSync(path.join(REPO_ROOT, "schemas", "aihero", "templates", "glossary-delta.md")), false);
 });

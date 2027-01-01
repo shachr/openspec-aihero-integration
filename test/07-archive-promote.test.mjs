@@ -102,7 +102,7 @@ function archiveFixture(t) {
   fs.mkdirSync(path.join(dir, "adrs"));
   fs.writeFileSync(path.join(dir, "adrs", "use-health.md"), "# Use health checks\n\nStatus: Accepted\n");
   fs.writeFileSync(path.join(dir, "glossary-delta.md"), "## ADDED Terms\n\n**Health**:\nService availability.\n");
-  fs.writeFileSync(path.join(dir, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n- ### Requirement: Health endpoint\n");
+  fs.writeFileSync(path.join(dir, "design.md"), "# Spec\n> Source: grilling-context.md\n## Problem Statement\n\nThe fixture needs the AI Hero design sections.\n\n## Solution\n\nThe fixture includes those sections.\n\n## User Stories\n\n1. As a user, I want the fixture to be valid, so that unrelated checks can run.\n\n## Implementation Decisions\n\n- Keep the fixture small.\n\n## Testing Decisions\n\n- Exercise the command under test.\n\n## Out of Scope\n\n- Unrelated behavior.\n\n## OpenSpec coverage\n\n- ### Requirement: Health endpoint\n");
   return { sandbox, target, dir, ticket, env, cli, osRun };
 }
 
@@ -197,9 +197,10 @@ test("archive restores promoted ADRs and glossary when the delta merge fails", (
   const glossary = path.join(f.target, "GLOSSARY.md");
     fs.writeFileSync(glossary, "# Shop\n\nSells things.\n\n## Language\n\n**Existing**:\nOriginal term.\n");
   fs.writeFileSync(path.join(f.dir, "glossary-delta.md"), "## ADDED Terms\n\n**Added**:\nNew term.\n");
-  fs.writeFileSync(path.join(f.dir, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n- ### Requirement: Missing\n");
+  fs.writeFileSync(path.join(f.dir, "design.md"), "# Spec\n> Source: grilling-context.md\n## Problem Statement\n\nThe fixture needs the AI Hero design sections.\n\n## Solution\n\nThe fixture includes those sections.\n\n## User Stories\n\n1. As a user, I want the fixture to be valid, so that unrelated checks can run.\n\n## Implementation Decisions\n\n- Keep the fixture small.\n\n## Testing Decisions\n\n- Exercise the command under test.\n\n## Out of Scope\n\n- Unrelated behavior.\n\n## OpenSpec coverage\n\n- ### Requirement: Missing\n");
   const spec = path.join(f.dir, "specs", "health", "spec.md");
   fs.writeFileSync(spec, "# Spec Delta\n\n## Purpose\nHealth endpoint behavior for monitoring service availability in production.\n\n## MODIFIED Requirements\n\n### Requirement: Missing\nThe service SHALL change.\n\n#### Scenario: Changed\n- **WHEN** called\n- **THEN** changed\n");
+  fs.writeFileSync(f.ticket, "# 01: Health\n\n**Status:** done\n\n- [x] Health works\n");
   const beforeGlossary = fs.readFileSync(glossary, "utf8");
   const beforeAdr = fs.readFileSync(path.join(f.dir, "adrs", "use-health.md"), "utf8");
   const docsAdr = path.join(f.target, "docs", "adr");
@@ -244,7 +245,8 @@ test("archive prints the rollback note on its own line after OpenSpec output", (
   const f = archiveFixture(t);
   const spec = path.join(f.dir, "specs", "health", "spec.md");
   fs.writeFileSync(spec, "# Spec Delta\n\n## Purpose\nHealth endpoint behavior for monitoring service availability in production.\n\n## MODIFIED Requirements\n\n### Requirement: Missing\nThe service SHALL change.\n\n#### Scenario: Changed\n- **WHEN** called\n- **THEN** changed\n");
-  fs.writeFileSync(path.join(f.dir, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n- ### Requirement: Missing\n");
+  fs.writeFileSync(f.ticket, "# 01: Health\n\n**Status:** done\n\n- [x] Health works\n");
+  fs.writeFileSync(path.join(f.dir, "design.md"), "# Spec\n> Source: grilling-context.md\n## Problem Statement\n\nThe fixture needs the AI Hero design sections.\n\n## Solution\n\nThe fixture includes those sections.\n\n## User Stories\n\n1. As a user, I want the fixture to be valid, so that unrelated checks can run.\n\n## Implementation Decisions\n\n- Keep the fixture small.\n\n## Testing Decisions\n\n- Exercise the command under test.\n\n## Out of Scope\n\n- Unrelated behavior.\n\n## OpenSpec coverage\n\n- ### Requirement: Missing\n");
   const out = f.cli("archive", "--repo", f.target, "--change", "finish-me", "--yes", "--json");
   assert.equal(out.status, 1, out.stdout + out.stderr);
   const error = JSON.parse(out.stdout).error;

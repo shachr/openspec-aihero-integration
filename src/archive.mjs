@@ -201,7 +201,7 @@ export function runArchive({ repo = process.cwd(), change = "", yes = false, ope
         if (!confirmTerminal(change)) return fail(warning + " Archive cancelled; nothing was changed.");
         orderConfirmed = true;
       } else {
-        return fail(warning + " Rerun with --yes to confirm; nothing was changed.");
+        return fail(warning + " Confirm with the user, then rerun archive without --yes; nothing was changed.");
       }
     }
 

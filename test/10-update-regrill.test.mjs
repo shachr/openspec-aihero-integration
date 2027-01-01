@@ -21,7 +21,7 @@ function installOpenSpecWorkflows(home) {
   }
 }
 
-const GRILLING = "# Grilling\n\n## API Shape & SLA\nGET /health 200 OK, p99 < 50ms.\n\n## Event Shape\nN/A — confirmed with user: none.\n\n## DB Schema & Rollout/Migration\nN/A — confirmed with user: stateless.\n" + "\n## Behavior Contract\nExisting health responses remain unchanged.\n\n## Observability Contract\nN/A — confirmed with user: no telemetry changes.";
+const GRILLING = "# Grilling Context\n\n## Session log\n\nRound 1:\n1. GET /health returns 200 OK, p99 < 50ms? Recommended: yes.\nUser: yes.\n";
 const DELTA = "# Spec Delta\n\n## Purpose\nHealth.\n\n## ADDED Requirements\n\n### Requirement: Health\nThe system SHALL return 200.\n\n#### Scenario: Ok\n- **WHEN** called\n- **THEN** 200\n";
 
 function git(cwd, ...args) {

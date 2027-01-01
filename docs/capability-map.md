@@ -22,8 +22,8 @@ Each slice can ship and be verified without the later ones. Living-spec merge be
 | `dynamic-changeset-updates` | Change set stays editable until archived | The change set under `openspec/changesets/<slug>` can be updated (add, remove, reorder, or further split changes) at any time before it is archived. Updates are triggered by an explicit human or agent instruction, or by a short check at the end of the proposal stage of any related change. Both the change-set index and the affected changes’ `x-change-set` fields are kept in sync | `change-set-support` |
 | `update-regrill` | Update path: augment grilling context, delete `spec.md`, re-run `/to-spec` | After `openspec-update-change`, a fresh `spec.md` is generated from the updated grilling context | `schema-stages` |
 | `archive-promote` | Archive step promotes accepted ADRs + glossary delta to root | On archive, unnumbered ADRs are numbered and moved; glossary-delta is merged into root glossary | `change-folder-layout` |
-| `review-gate` | OpenSpec verify remains the authority before adversarial review | AIHero’s internal review is non-binding; OpenSpec verify must pass first | — |
-| `integration-evals` | Eval suite for the integration | Automated checks prove the slices above behave as specified (folder layout, grilling rules, update path, archive promote, review gate, golden-path classification and schema switch, change-set creation with `x-change-set`, dynamic change-set updates, and automatic change-set archive) | All above |
+| `review-gate` (historical; removed in slice 19) | Code review, OpenSpec verify, and retro after implementation | Stock AI Hero `code-review` runs and its findings are fixed, then `openspec-verify-change`, then `/retro`; the `review-gate` command was removed | — |
+| `integration-evals` | Eval suite for the integration | Automated checks prove the slices above behave as specified (folder layout, grilling rules, update path, archive promote, code review and verify, golden-path classification and schema switch, change-set creation with `x-change-set`, dynamic change-set updates, and automatic change-set archive) | All above |
 
 ## Dependency / Build Order
 
@@ -35,7 +35,7 @@ Each slice can ship and be verified without the later ones. Living-spec merge be
 6. `change-set-support` (after golden-path-classification)
 7. `dynamic-changeset-updates` (after change-set-support)
 8. `update-regrill`
-9. `review-gate` (parallel throughout)
+9. `review-gate` (parallel throughout; removed in slice 19 and replaced by code review → `openspec-verify-change` → retro)
 10. `integration-evals` (last — it verifies the others)
 
 ## Notes

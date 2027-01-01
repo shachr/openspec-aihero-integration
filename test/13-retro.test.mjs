@@ -54,7 +54,7 @@ test("archive reminds without blocking when an aihero change has no retro.md", (
   fs.writeFileSync(path.join(dir, "specs", "health", "spec.md"), "# Spec Delta\n\n## Purpose\nProvides a health endpoint for monitoring service availability.\n\n## ADDED Requirements\n\n### Requirement: Health endpoint\nThe service SHALL return a successful health response.\n\n#### Scenario: Health requested\n- **WHEN** a client requests health\n- **THEN** the service returns 200\n");
   fs.mkdirSync(path.join(dir, "tickets"));
   fs.writeFileSync(path.join(dir, "tickets", "01-health.md"), "# 01: Health\n\n**Status:** done\n\n- [x] Health works\n");
-  fs.writeFileSync(path.join(dir, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n- ### Requirement: Health endpoint\n");
+  fs.writeFileSync(path.join(dir, "design.md"), "# Spec\n> Source: grilling-context.md\n## Problem Statement\n\nThe fixture needs the AI Hero design sections.\n\n## Solution\n\nThe fixture includes those sections.\n\n## User Stories\n\n1. As a user, I want the fixture to be valid, so that unrelated checks can run.\n\n## Implementation Decisions\n\n- Keep the fixture small.\n\n## Testing Decisions\n\n- Exercise the command under test.\n\n## Out of Scope\n\n- Unrelated behavior.\n\n## OpenSpec coverage\n\n- ### Requirement: Health endpoint\n");
 
   const promoted = runCli(["archive-promote", "--repo", target, "--change", "finish-me"], env);
   assert.equal(promoted.status, 0, promoted.stdout + promoted.stderr);
@@ -102,7 +102,7 @@ test("archive wrapper prints the missing retro.md reminder exactly once", (t) =>
   fs.writeFileSync(path.join(dir, "specs", "health", "spec.md"), "# Spec Delta\n\n## Purpose\nProvides a health endpoint for monitoring service availability.\n\n## ADDED Requirements\n\n### Requirement: Health endpoint\nThe service SHALL return a successful health response.\n\n#### Scenario: Health requested\n- **WHEN** a client requests health\n- **THEN** the service returns 200\n");
   fs.mkdirSync(path.join(dir, "tickets"));
   fs.writeFileSync(path.join(dir, "tickets", "01-health.md"), "# 01: Health\n\n**Status:** done\n\n- [x] Health works\n");
-  fs.writeFileSync(path.join(dir, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n- ### Requirement: Health endpoint\n");
+  fs.writeFileSync(path.join(dir, "design.md"), "# Spec\n> Source: grilling-context.md\n## Problem Statement\n\nThe fixture needs the AI Hero design sections.\n\n## Solution\n\nThe fixture includes those sections.\n\n## User Stories\n\n1. As a user, I want the fixture to be valid, so that unrelated checks can run.\n\n## Implementation Decisions\n\n- Keep the fixture small.\n\n## Testing Decisions\n\n- Exercise the command under test.\n\n## Out of Scope\n\n- Unrelated behavior.\n\n## OpenSpec coverage\n\n- ### Requirement: Health endpoint\n");
 
   const promoted = runCli(["archive-promote", "--repo", target, "--change", "finish-me"], env);
   assert.equal(promoted.status, 0, promoted.stdout + promoted.stderr);
@@ -122,7 +122,7 @@ test("retro uses the current session, records sources, and defines proposal find
   const schema = parse(read("schemas", "aihero", "schema.yaml"));
   const preset = parse(read("presets", "aihero.yaml"));
   const schemaText = [].concat(schema.apply.instruction).join("\n");
-  const presetText = preset.lifecycle.actions["review-gate"].instructions;
+  const presetText = preset.lifecycle.actions["verify-and-retro"].instructions;
   const template = read("schemas", "aihero", "templates", "retro.md");
   assert.ok(template.startsWith("Sources read: "));
   for (const text of [schemaText, presetText]) {
