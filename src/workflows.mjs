@@ -58,7 +58,44 @@ export function enableMissingWorkflows({ repoDir, openspecBin = "" } = {}) {
     messages.push("Set OpenSpec profile: " + profile + " -> custom");
   }
   const updated = os(["update"]);
-  if (!updated.ok) return { ok: false, changed: missing, messages, error: "openspec update failed: " + (updated.stderr + updated.stdout).trim() };
+  if (!updated.ok) {
+    const output = (updated.stderr + updated.stdout).trim();
+    const refused = sharedSkillsRefusal(output);
+    if (!refused) return { ok: false, changed: missing, messages, error: "openspec update failed: " + output };
+    messages.push(...globalSkillsWarning(refused));
+    return { ok: true, changed: missing, messages };
+  }
   messages.push("Ran openspec update; workflows are now: " + next.join(", "));
   return { ok: true, changed: missing, messages };
+}
+
+// OpenSpec 2.5.0 reports this refusal only as text and has no error code for it,
+// so match its message narrowly: the refusal header, the shared-files header,
+// the "left unchanged" line, at least one listed file, and no other error.
+const REFUSAL = "Could not update the skills for this machine:";
+const SHARED = "These files are shared across projects. They contain edits or could not be verified:";
+const UNCHANGED = "Global skills were left unchanged.";
+const ERROR_LINE = /(?:^|\s)(?:✖\s*)?Error:/;
+
+export function sharedSkillsRefusal(output) {
+  const text = output.replace(/\u001b\[[0-9;]*m/g, "");
+  const start = text.indexOf(REFUSAL);
+  if (start < 0) return null;
+  const shared = text.indexOf(SHARED, start);
+  if (shared < 0) return null;
+  const end = text.indexOf(UNCHANGED, shared);
+  if (end < 0) return null;
+  const errors = text.split(/\r?\n/).filter((line) => ERROR_LINE.test(line));
+  if (errors.length !== 1) return null;
+  const files = text.slice(shared + SHARED.length, end).split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  if (!files.length || !files.every((line) => /^(update|remove|create|add)\s+\S/.test(line))) return null;
+  return files;
+}
+
+export function globalSkillsWarning(files) {
+  return [
+    "WARNING: This repository is set up, but the shared global OpenSpec skills were not refreshed, because OpenSpec could not verify them or they contain edits:",
+    ...files.map((file) => "WARNING:   " + file),
+    "WARNING: Review the listed files. If you want OpenSpec's versions, run 'openspec update --force' yourself. That command discards local edits in those files and affects every repository on this machine.",
+  ];
 }

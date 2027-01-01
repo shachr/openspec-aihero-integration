@@ -74,6 +74,8 @@ The `use:` list selects which presets from that collection the repository enable
 
 `openspec-aihero setup` does not install a PreToolUse hook. `openspec-aihero check-layout --repo . --change <id>` is a repository audit: it fails on a root `.scratch/`, leaked root `grilling-context.md` or `glossary-delta.md`, `openspec/changes/<id>/specs/design.md`, a stray `spec.md` at the change root, numbered ADRs in the change folder, or tickets outside `openspec/changes/<id>/tickets/`. The preset runs it as an auto `change.apply.before` action (`apply-preflight`), and the `openspec-aihero archive` preflight runs it too.
 
+When setup runs `openspec update` and OpenSpec refuses to refresh shared global `openspec-*` skills that it cannot verify or that contain edits, setup still finishes setting up the repository and exits 0. It prints a `WARNING:` that lists the affected files, says the repository is set up but the shared global skills were not refreshed, and tells you to review those files and run `openspec update --force` yourself if you want OpenSpec's versions. That command discards local edits in those files and affects every repository on the machine. Setup has no flag that passes `--force` to OpenSpec. Other `openspec update` failures still fail setup.
+
 Setup creates `docs/agents/issue-tracker.md` and `docs/agents/domain.md` when they are missing. It leaves an existing `domain.md` and an existing compatible `issue-tracker.md` unchanged unless `--force` is passed. An incompatible `issue-tracker.md` stops setup unless `--force` is passed.
 
 Setup also adds or updates a pointer to `docs/agents/issue-tracker.md` in both `AGENTS.md` and `CLAUDE.md`, creating either file when it is missing. A `CLAUDE.md` that imports `@AGENTS.md` is left as written. Setup prints doctor failures and warnings with their `Fix:` commands and exits non-zero when doctor fails.
@@ -118,7 +120,7 @@ JSON
 )
 ```
 
-OpenSpec refuses to overwrite shared `openspec-*` skills that it cannot verify or that contain edits. Several test fixtures create their own home but inherit `XDG_CONFIG_HOME`, so running with your normal environment can make setup tests fail. Do not fix this by overwriting or deleting your normal skills.
+OpenSpec refuses to overwrite shared `openspec-*` skills that it cannot verify or that contain edits. `npm test` loads `test/helpers/isolate-openspec-env.mjs` first, which gives the run its own `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, and `XDG_STATE_HOME`, seeded like the configuration above, so plain `npm test` no longer depends on your environment. The isolated run below is still recommended. Do not fix test failures by overwriting or deleting your normal skills.
 
 The configuration above selects the custom profile with all workflows before any test starts, which avoids the initial failure seen in a completely empty environment. Without that configuration, the first run in a completely fresh environment had 140 of 143 tests pass because three tests hit the shared-skills error; a second run in the same environment passed all 143. With the configuration above, all 143 tests passed on the first run.
 
