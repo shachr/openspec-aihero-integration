@@ -34,67 +34,27 @@ The `aihero` schema SHALL use artifact id `design` and generate `openspec/change
 - **WHEN** a linked target repo creates an aihero change and queries `openspec status`
 - **THEN** the stage after `specs` is `design`, which generates `design.md`
 
-### Requirement: Spec coverage checks design.md against delta requirements
-The design instruction SHALL require `design.md` to end with `## OpenSpec coverage`, listing each delta requirement by its exact name and referencing requirements by name. It SHALL tell the agent to run `openspec-aihero check-spec-coverage` after writing `design.md` and before tickets. For aihero changes, the command SHALL fail if an ADDED, MODIFIED, or RENAMED-to requirement is missing from that section or the section names an unknown requirement. REMOVED requirements are ignored.
+### Requirement: Schemas preserve OpenSpec vanilla guidance and detect drift
+The `aihero`, `bugfix`, and `docs-only` schemas SHALL copy OpenSpec 2.5.0's vanilla instructions and templates verbatim (adding schema-specific rules below). `schemas/vanilla-source.json` SHALL record the OpenSpec version, source files, and SHA-256 hashes; `npm test` SHALL fail and `openspec-aihero doctor` SHALL emit a warning if the installed vanilla text differs.
 
-#### Scenario: Missing or unknown coverage fails
-- **WHEN** `design.md` omits a delta requirement or lists a name that is not in the delta specs
+#### Scenario: Vanilla copies and hashes match installed OpenSpec
+- **WHEN** `npm test` and `openspec-aihero doctor --global` run against OpenSpec 2.5.0
+- **THEN** the vanilla copies match verbatim and `vanilla-drift` passes without warning
+
+### Requirement: Design uses AI Hero to-spec template verbatim and ticket coverage is agentic
+`schemas/aihero/templates/aihero-spec.md` SHALL match AI Hero's `to-spec` template verbatim without a Source line or `## OpenSpec coverage`. `openspec-aihero check-spec-coverage` SHALL check that `design.md` contains the to-spec headings with at least one user story. Ticket coverage of delta-spec requirements SHALL be an agentic check in the `tickets` instruction, keeping the stock AI Hero ticket template with no `Covers` field.
+
+#### Scenario: Valid design headings pass
+- **WHEN** `design.md` has the to-spec headings with at least one user story
+- **THEN** `openspec-aihero check-spec-coverage` exits 0
+
+#### Scenario: Missing heading or empty user stories fails
+- **WHEN** `design.md` omits a to-spec heading or has no user story
 - **THEN** `openspec-aihero check-spec-coverage` exits non-zero
 
-#### Scenario: Complete coverage passes and golden-path changes are skipped
-- **WHEN** the coverage section lists every required name, or the change uses bugfix or docs-only
-- **THEN** the command exits zero
+### Requirement: Apply runs stock code-review, OpenSpec verify, and retro
+The `aihero` apply instruction and `verify-and-retro` lifecycle action SHALL run stock AI Hero `code-review` (fixing its findings), then `openspec-verify-change` (escalating spec/design issues or a second failure to the user), then `/retro`, without `review-gate`, adversarial-review, or non-binding wording.
 
-### Requirement: Design template includes OpenSpec coverage
-The aihero `design.md` template SHALL end with an `## OpenSpec coverage` section for listing delta-spec requirements by their exact `### Requirement:` names.
-
-#### Scenario: Template ends with coverage section
-- **WHEN** the aihero design template is read
-- **THEN** its last section is `## OpenSpec coverage`
-
-### Requirement: Grilling instruction requires confirmed contract sections
-The aihero grilling instruction SHALL tell the agent that each contract section must be explicitly confirmed with the user or marked N/A — confirmed with user: <reason>, with no unconfirmed assumptions. It SHALL add five contract surfaces to the stock grilling rounds, ask about touched surfaces, group untouched surfaces into one first-round confirmation, record existing facts, and reuse the confirmed intent from proposal.md.
-
-#### Scenario: Agent receives grilling instructions
-- **WHEN** OpenSpec returns the grilling instruction for an aihero change
-- **THEN** the instruction requires explicit user confirmation or a user-confirmed N/A for each contract section and forbids unconfirmed assumptions
-
-#### Scenario: Agent receives efficient contract coverage instructions
-- **WHEN** OpenSpec returns the grilling instruction for an aihero change
-- **THEN** the instruction describes five contract surfaces, the grouped N/A question, lookup of existing facts, and the reuse of Confirmed Intent from proposal.md
-
-### Requirement: Glossary delta template follows delta-spec sections and the AI Hero format
-The aihero templates SHALL include glossary-delta.md with ADDED, MODIFIED, REMOVED, and RENAMED Terms sections in the AI Hero glossary format. ADDED terms SHALL sit directly under ## ADDED Terms, or under a ### <Subheading> there, with no Group: line. The template SHALL say an ungrouped ADDED term goes under ## Language, before the first subheading. The grilling instruction SHALL point to the template and format, and leave membership and post-rename cross-references to the agent.
-
-#### Scenario: Agent reads the glossary delta template and grilling instruction
-- **WHEN** the glossary-delta.md template and the aihero grilling instruction are read
-- **THEN** the template contains the four Terms sections and the ### <Subheading> guidance, and does not mention a Group: line, and the grilling instruction names the template, the AI Hero glossary format, and the agent judgments
-
-### Requirement: Specs instruction requires a sufficient Purpose for new capabilities
-The aihero specs instruction SHALL state that a new capability's spec needs a ## Purpose of at least 50 characters, which OpenSpec strict validation requires.
-
-#### Scenario: Agent reads the specs instruction
-- **WHEN** OpenSpec returns the specs instruction for an aihero change
-- **THEN** the instruction states the 50-character minimum for a new capability's ## Purpose
-
-### Requirement: Apply stage covers all contract surfaces
-The aihero apply instructions SHALL tell the reviewing agent to judge API / Interface Shape & SLA, Event Shape, DB Schema & Rollout/Migration, Behavior Contract, Observability Contract, and Confirmed Intent in proposal.md.
-
-#### Scenario: Agent applies an aihero change
-- **WHEN** OpenSpec returns the apply instructions for an aihero change
-- **THEN** the review instructions name all five contract surfaces and Confirmed Intent
-
-### Requirement: AI Hero proposal confirms intent before classification
-Before writing proposal.md, the aihero proposal instruction SHALL direct the agent to interview the user briefly only if the ask is underspecified, and in all cases to record an explicitly confirmed restatement of intent under ## Confirmed Intent before classification and the scope check. The aihero proposal template SHALL include this section. Bugfix and docs-only SHALL require neither the interview nor the restatement.
-
-#### Scenario: Underspecified ask needs a short interview
-- **WHEN** the agent judges that the ask lacks its user, why now, success criteria, or binding constraint
-- **THEN** the short interview starts with a one-line hypothesis and confidence number, attaches guesses to questions, and stops when the agent can predict the user answers
-
-#### Scenario: Clear ask skips the interview
-- **WHEN** the agent judges that the ask is clear
-- **THEN** the proposal instructions skip the interview and restate Outcome, User, Why now, Success, Constraint, and mandatory Out of scope, requiring an explicit yes
-
-#### Scenario: Golden-path change
-- **WHEN** the change uses bugfix or docs-only
-- **THEN** its schema requires neither the initial interview nor the restatement of intent
+#### Scenario: Apply and lifecycle instructions deliver verify and retro flow
+- **WHEN** `schemas/aihero/schema.yaml` and `presets/aihero.yaml` are inspected
+- **THEN** `code-review`, `openspec-verify-change`, escalation rules, and `/retro` are present and `review-gate` is absent

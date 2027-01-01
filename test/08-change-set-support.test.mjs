@@ -133,7 +133,7 @@ test("terminal archive runs change-set completion only after a successful archiv
     const d = path.join(target, "openspec", "changes", id);
     fs.writeFileSync(path.join(d, ".openspec.yaml"), fs.readFileSync(path.join(d, ".openspec.yaml"), "utf8") + "skip_specs: true\n");
     fs.writeFileSync(path.join(d, "proposal.md"), "# Proposal\n\n## Why\nTest the terminal archive sequence for a change set.\n\n## What Changes\n\n- Test archive.\n");
-    fs.writeFileSync(path.join(d, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n");
+    fs.writeFileSync(path.join(d, "design.md"), "# Spec\n> Source: grilling-context.md\n## Problem Statement\n\nThe fixture needs the AI Hero design sections.\n\n## Solution\n\nThe fixture includes those sections.\n\n## User Stories\n\n1. As a user, I want the fixture to be valid, so that unrelated checks can run.\n\n## Implementation Decisions\n\n- Keep the fixture small.\n\n## Testing Decisions\n\n- Exercise the command under test.\n\n## Out of Scope\n\n- Unrelated behavior.\n\n## OpenSpec coverage\n\n");
   }
   const active = path.join(target, "openspec", "changesets", "pair");
   const archived = path.join(target, "openspec", "changesets", "archive", "pair");
@@ -214,7 +214,7 @@ test("archive reports change-set progress without a post-archive out-of-order wa
     const d = path.join(f.target, "openspec", "changes", id);
     fs.writeFileSync(path.join(d, ".openspec.yaml"), fs.readFileSync(path.join(d, ".openspec.yaml"), "utf8") + "skip_specs: true\n");
     fs.writeFileSync(path.join(d, "proposal.md"), "# Proposal\n\n## Why\nTest change-set progress output from archive.\n\n## What Changes\n\n- Test progress.\n");
-    fs.writeFileSync(path.join(d, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n");
+    fs.writeFileSync(path.join(d, "design.md"), "# Spec\n> Source: grilling-context.md\n## Problem Statement\n\nThe fixture needs the AI Hero design sections.\n\n## Solution\n\nThe fixture includes those sections.\n\n## User Stories\n\n1. As a user, I want the fixture to be valid, so that unrelated checks can run.\n\n## Implementation Decisions\n\n- Keep the fixture small.\n\n## Testing Decisions\n\n- Exercise the command under test.\n\n## Out of Scope\n\n- Unrelated behavior.\n\n## OpenSpec coverage\n\n");
   }
   const later = f.cli("archive", "--repo", f.target, "--change", "beta", "--yes", "--json");
   assert.equal(later.status, 0, later.stdout + later.stderr);
@@ -236,7 +236,7 @@ test("archive omits the empty change-set message when it reports progress", (t) 
     const d = path.join(f.target, "openspec", "changes", id);
     fs.writeFileSync(path.join(d, ".openspec.yaml"), fs.readFileSync(path.join(d, ".openspec.yaml"), "utf8") + "skip_specs: true" + String.fromCharCode(10));
     fs.writeFileSync(path.join(d, "proposal.md"), ["# Proposal", "", "## Why", "Test the archive output for change sets and standalone changes.", "", "## What Changes", "", "- Test archive output.", ""].join(String.fromCharCode(10)));
-    fs.writeFileSync(path.join(d, "design.md"), ["# Spec", "> Source: grilling-context.md", "", "## OpenSpec coverage", ""].join(String.fromCharCode(10)));
+    fs.writeFileSync(path.join(d, "design.md"), ["# Spec", "> Source: grilling-context.md", "", "## Problem Statement", "", "The fixture needs the AI Hero design sections.", "", "## Solution", "", "The fixture includes those sections.", "", "## User Stories", "", "1. As a user, I want the fixture to be valid, so that unrelated checks can run.", "", "## Implementation Decisions", "", "- Keep the fixture small.", "", "## Testing Decisions", "", "- Exercise the command under test.", "", "## Out of Scope", "", "- Unrelated behavior.", "", "## OpenSpec coverage", ""].join(String.fromCharCode(10)));
   }
   const one = f.cli("archive", "--repo", f.target, "--change", "one", "--yes");
   assert.equal(one.status, 0, one.stdout + one.stderr);
@@ -286,7 +286,7 @@ test("archive confirms an out-of-order member before changing files", (t) => {
     const d = path.join(f.target, "openspec", "changes", id);
     fs.writeFileSync(path.join(d, ".openspec.yaml"), fs.readFileSync(path.join(d, ".openspec.yaml"), "utf8") + "skip_specs: true\n");
     fs.writeFileSync(path.join(d, "proposal.md"), "# Proposal\n\n## Why\nTest change-set archive order confirmation.\n\n## What Changes\n\n- Test order.\n");
-    fs.writeFileSync(path.join(d, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n");
+    fs.writeFileSync(path.join(d, "design.md"), "# Spec\n> Source: grilling-context.md\n## Problem Statement\n\nThe fixture needs the AI Hero design sections.\n\n## Solution\n\nThe fixture includes those sections.\n\n## User Stories\n\n1. As a user, I want the fixture to be valid, so that unrelated checks can run.\n\n## Implementation Decisions\n\n- Keep the fixture small.\n\n## Testing Decisions\n\n- Exercise the command under test.\n\n## Out of Scope\n\n- Unrelated behavior.\n\n## OpenSpec coverage\n\n");
   }
   const order = f.cli("changeset", "check-archive-order", "--repo", f.target, "--change", "beta");
   assert.equal(order.status, 0, order.stdout + order.stderr);
@@ -312,7 +312,7 @@ test("out-of-order archive asks once on a TTY and check-archive-order asks to co
     const d = path.join(f.target, "openspec", "changes", id);
     fs.writeFileSync(path.join(d, ".openspec.yaml"), fs.readFileSync(path.join(d, ".openspec.yaml"), "utf8") + "skip_specs: true\n");
     fs.writeFileSync(path.join(d, "proposal.md"), "# Proposal\n\n## Why\nTest a single archive confirmation prompt.\n\n## What Changes\n\n- Test prompt.\n");
-    fs.writeFileSync(path.join(d, "design.md"), "# Spec\n> Source: grilling-context.md\n\n## OpenSpec coverage\n\n");
+    fs.writeFileSync(path.join(d, "design.md"), "# Spec\n> Source: grilling-context.md\n## Problem Statement\n\nThe fixture needs the AI Hero design sections.\n\n## Solution\n\nThe fixture includes those sections.\n\n## User Stories\n\n1. As a user, I want the fixture to be valid, so that unrelated checks can run.\n\n## Implementation Decisions\n\n- Keep the fixture small.\n\n## Testing Decisions\n\n- Exercise the command under test.\n\n## Out of Scope\n\n- Unrelated behavior.\n\n## OpenSpec coverage\n\n");
   }
   const order = f.cli("changeset", "check-archive-order", "--repo", f.target, "--change", "beta");
   assert.equal(order.status, 0, order.stdout + order.stderr);

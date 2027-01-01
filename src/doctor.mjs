@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { PACKAGE_ROOT, getSkillTargets } from "./paths.mjs";
 import { getCliVersion, readManifest, sha256File } from "./installer.mjs";
@@ -36,6 +37,75 @@ function findOpenspecVersion(repoDir, explicitBin) {
     }
   }
   return null;
+}
+
+
+function sha256Text(text) {
+  return crypto.createHash("sha256").update(text.replace(/\r\n/g, "\n")).digest("hex");
+}
+
+function extractInstruction(schemaText, artifact) {
+  const re = new RegExp("^  - id: " + artifact + "\\n(?:.*\\n)*?    instruction: \\|\\n", "m");
+  const m = schemaText.match(re);
+  if (!m) return null;
+  const lines = [];
+  for (const line of schemaText.slice(m.index + m[0].length).split("\n")) {
+    if (line === "") { lines.push(""); continue; }
+    if (!line.startsWith("      ")) break;
+    lines.push(line.slice(6));
+  }
+  while (lines.length && lines[lines.length - 1] === "") lines.pop();
+  return lines.join("\n") + "\n";
+}
+
+function checkVanillaDrift() {
+  const manifestPath = path.join(PACKAGE_ROOT, "schemas", "vanilla-source.json");
+  if (!fs.existsSync(manifestPath)) return null;
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  const vanillaDir = path.join(PACKAGE_ROOT, "node_modules", "@fission-ai", "openspec");
+  if (!fs.existsSync(vanillaDir)) {
+    return {
+      name: "vanilla-drift",
+      passed: true,
+      warning: true,
+      detail: "Installed @fission-ai/openspec package not found at " + vanillaDir + "; could not check vanilla drift",
+      fix: "Run npm install in the integration package so vanilla OpenSpec files can be compared against schemas/vanilla-source.json",
+    };
+  }
+  const drifted = [];
+  const pkgPath = path.join(vanillaDir, "package.json");
+  const installedVersion = fs.existsSync(pkgPath) ? JSON.parse(fs.readFileSync(pkgPath, "utf8")).version : "unknown";
+  for (const [rel, expectedHash] of Object.entries(manifest.files || {})) {
+    const abs = path.join(vanillaDir, rel);
+    if (!fs.existsSync(abs)) {
+      drifted.push("missing " + rel);
+      continue;
+    }
+    const actual = sha256Text(fs.readFileSync(abs, "utf8"));
+    if (actual !== expectedHash) drifted.push(rel);
+  }
+  const schemaPath = path.join(vanillaDir, "schemas", "spec-driven", "schema.yaml");
+  if (fs.existsSync(schemaPath)) {
+    const schemaText = fs.readFileSync(schemaPath, "utf8").replace(/\r\n/g, "\n");
+    for (const [artifact, expectedHash] of Object.entries(manifest.instructions || {})) {
+      const text = extractInstruction(schemaText, artifact);
+      if (text === null || sha256Text(text) !== expectedHash) drifted.push("instruction:" + artifact);
+    }
+  }
+  if (drifted.length > 0) {
+    return {
+      name: "vanilla-drift",
+      passed: true,
+      warning: true,
+      detail: `Installed OpenSpec v${installedVersion} vanilla text differs from schemas/vanilla-source.json (recorded v${manifest.openspecVersion}): ${drifted.join(", ")}`,
+      fix: "Review the upstream OpenSpec changes, update our verbatim vanilla copies, and refresh schemas/vanilla-source.json",
+    };
+  }
+  return {
+    name: "vanilla-drift",
+    passed: true,
+    detail: `Installed OpenSpec v${installedVersion} vanilla files match schemas/vanilla-source.json`,
+  };
 }
 
 export function runDoctor({ repoDir = process.cwd(), openspecBin = "", global = false } = {}) {
@@ -174,6 +244,9 @@ export function runDoctor({ repoDir = process.cwd(), openspecBin = "", global = 
   } else if (fs.existsSync(path.join(resolvedRepo, "openspec")) || fs.existsSync(path.join(resolvedRepo, ".git"))) {
     checks.push(...checkOpenSpecWorkflows(resolvedRepo, { openspecBin }));
   }
+
+  const vanillaCheck = checkVanillaDrift();
+  if (vanillaCheck) checks.push(vanillaCheck);
 
   const ok = checks.every((c) => c.passed);
   return { ok, cliVersion, checks };

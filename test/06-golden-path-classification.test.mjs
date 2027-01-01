@@ -324,10 +324,10 @@ test("proposal instructions tell agents not to duplicate existing metadata keys"
   assert.ok(docs.instruction.includes("Make sure \x60.openspec.yaml\x60 has \x60skip_specs: true\x60 (classification normally sets it; don't add a second copy)"), docs.instruction);
   const raw = fs.readFileSync(path.join(dir, ".openspec.yaml"), "utf8");
   assert.equal(raw.split("\n").filter((line) => line.startsWith("skip_specs:")).length, 1);
-  for (const schema of ["aihero", "bugfix", "docs-only"]) {
+  for (const schema of ["bugfix", "docs-only"]) {
     const doc = parse(fs.readFileSync(path.join(REPO_ROOT, "schemas", schema, "schema.yaml"), "utf8"));
     const instruction = doc.artifacts.find((a) => a.id === "proposal").instruction;
-    const line = instruction.split("\n").find((l) => l.includes("skip_specs"));
+    const line = instruction.split("\n").find((l) => l.includes("skip_specs") && /make sure/i.test(l));
     assert.ok(line, schema);
     assert.match(line, /make sure/i, schema);
     assert.ok(line.includes("don't add a second copy"), schema);

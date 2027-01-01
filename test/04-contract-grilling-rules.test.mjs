@@ -20,33 +20,24 @@ function runCli(args) {
   }
 }
 
-test("validate-grilling fails on missing mandatory contract section or TBD placeholder", () => {
+test("validate-grilling fails on missing Session log or TBD placeholder and passes when filled", () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-04-"));
   try {
     execFileSync(OPENSPEC_BIN, ["init", "--tools", "none", "--force"], { cwd: tmp, stdio: "pipe" });
     execFileSync(OPENSPEC_BIN, ["new", "change", "c-demo"], { cwd: tmp, stdio: "pipe" });
     const gPath = path.join(tmp, "openspec", "changes", "c-demo", "grilling-context.md");
 
-    // Missing DB Schema & Rollout/Migration
-    fs.writeFileSync(gPath, "# Grilling\n\n## API Shape & SLA\nGET /x 200 OK.\n\n## Event Shape\nNone confirmed.\n");
-    const missDb = runCli(["validate-grilling", "--repo", tmp, "--change", "c-demo", "--json"]);
-    assert.equal(missDb.status, 1);
-    assert.match(missDb.stdout, /DB Schema/i);
+    fs.writeFileSync(gPath, "# Grilling\n\nSome notes without Session log.\n");
+    const miss = runCli(["validate-grilling", "--repo", tmp, "--change", "c-demo", "--json"]);
+    assert.equal(miss.status, 1);
+    assert.match(miss.stdout, /Session log/i);
 
-    // TBD rejected
-    fs.writeFileSync(
-      gPath,
-      "# Grilling\n\n## API Shape & SLA\nREST JSON, SLA TBD.\n\n## Event Shape\nN/A — confirmed with user: none.\n\n## DB Schema & Rollout/Migration\nN/A — confirmed with user: none.\n"
-    );
-    const assumed = runCli(["validate-grilling", "--repo", tmp, "--change", "c-demo", "--json"]);
-    assert.equal(assumed.status, 1);
-    assert.match(assumed.stdout, /literal template placeholder/i);
+    fs.writeFileSync(gPath, "# Grilling\n\n## Session log\n\nRound 1: SLA TBD.\n");
+    const tbd = runCli(["validate-grilling", "--repo", tmp, "--change", "c-demo", "--json"]);
+    assert.equal(tbd.status, 1);
+    assert.match(tbd.stdout, /literal placeholder/i);
 
-    // Fully answered passes
-    fs.writeFileSync(
-      gPath,
-      "# Grilling\n\n## API Shape & SLA\nGET /v1/x returns 200 OK, p99 < 100ms.\n\n## Event Shape\nN/A — confirmed with user: no events.\n\n## DB Schema & Rollout/Migration\nAdd nullable col; zero-downtime deploy.\n\n## Behavior Contract\nExisting health responses remain unchanged.\n\n## Observability Contract\nN/A — confirmed with user: no telemetry changes."
-    );
+    fs.writeFileSync(gPath, "# Grilling\n\n## Session log\n\nRound 1:\n1. GET /v1/x returns 200 OK? Recommended: yes.\nUser: yes.\n");
     assert.equal(runCli(["validate-grilling", "--repo", tmp, "--change", "c-demo"]).status, 0);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -57,60 +48,40 @@ test("validate-grilling allows the domain words todo/todos but rejects TODO and 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-04-case-"));
   try {
     execFileSync(OPENSPEC_BIN, ["init", "--tools", "none", "--force"], { cwd: tmp, stdio: "pipe" });
-    execFileSync(OPENSPEC_BIN, ["new", "change", "todo-app"], { cwd: tmp, stdio: "pipe" });
-    const gPath = path.join(tmp, "openspec", "changes", "todo-app", "grilling-context.md");
-    const write = (api) => fs.writeFileSync(gPath, [
-      "# Grilling", "",
-      "## API Shape & SLA", api, "",
-      "## Event Shape", "A todo.completed event is emitted when a todo is marked done.", "",
-      "## DB Schema & Rollout/Migration", "The todos table stores id, title, and completed; existing rows are migrated.", "",
-      "## Behavior Contract", "Preserves existing todos.", "",
-      "## Observability Contract", "No telemetry changes.", "",
-    ].join("\n"));
-    const run = () => runCli(["validate-grilling", "--repo", tmp, "--change", "todo-app", "--json"]);
+    execFileSync(OPENSPEC_BIN, ["new", "change", "c-todo"], { cwd: tmp, stdio: "pipe" });
+    const gPath = path.join(tmp, "openspec", "changes", "c-todo", "grilling-context.md");
 
-    write("GET /todos returns all todos and POST /todos creates a todo; Todo lists render in under 100ms.");
-    const ok = run();
-    assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+    fs.writeFileSync(gPath, "# Grilling\n\n## Session log\n\nPOST /todos creates a todo item; tbd is lowercase.\n");
+    assert.equal(runCli(["validate-grilling", "--repo", tmp, "--change", "c-todo"]).status, 0);
 
-    for (const placeholder of ["TODO", "TBD", "<explicit answer from user>"]) {
-      write("GET /todos returns all todos; the SLA is " + placeholder + " for now.");
-      const bad = run();
-      assert.equal(bad.status, 1, placeholder + ": " + bad.stdout + bad.stderr);
-      assert.match(bad.stdout, /literal template placeholder/i);
-    }
+    fs.writeFileSync(gPath, "# Grilling\n\n## Session log\n\nPOST /todos creates a todo; TODO fill later.\n");
+    assert.equal(runCli(["validate-grilling", "--repo", tmp, "--change", "c-todo"]).status, 1);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
 
-test("validate-grilling leaves natural-language judgment to the agent", () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-04-agent-"));
+test("validate-grilling structurally checks glossary-delta.md and unnumbered adrs/ while leaving judgment to the agent", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-04-struct-"));
   try {
-    const cDir = path.join(tmp, "openspec", "changes", "c-demo");
+    const cDir = path.join(tmp, "openspec", "changes", "c-struct");
     fs.mkdirSync(cDir, { recursive: true });
-    const nl = String.fromCharCode(10);
-    const write = (api) => fs.writeFileSync(path.join(cDir, "grilling-context.md"), [
-      "# Grilling", "## API Shape & SLA", api,
-      "## Event Shape", "None",
-      "## DB Schema & Rollout/Migration", "None",
-      "## Behavior Contract", "Preserves existing behavior.",
-      "## Observability Contract", "No telemetry changes.",
-    ].join(nl));
-    const run = () => runCli(["validate-grilling", "--repo", tmp, "--change", "c-demo", "--json"]);
-    for (const text of ["assumed", "assuming", "to be decided", "unanswered", "left to implementation", "tbd", "GET"]) {
-      write(text);
-      const r = run();
-      assert.equal(r.status, 0, text + ": " + r.stdout + r.stderr);
-    }
-    write("");
-    const empty = run();
-    assert.equal(empty.status, 1);
-    assert.match(empty.stdout, /is empty/);
-    const template = fs.readFileSync(path.join(REPO_ROOT, "schemas", "aihero", "templates", "grilling-context.md"), "utf8").replace(/\s+/g, " ");
-    assert.match(template, /each contract section .*must be explicitly confirmed with the user or marked/);
-    assert.match(template, /N\/A — confirmed with user: <reason>/);
-    assert.match(template, /with no unconfirmed assumptions/);
+    fs.writeFileSync(path.join(cDir, "grilling-context.md"), "# Grilling\n\n## Session log\n\nProbably maybe assumed wording is still structurally valid.\n");
+    assert.equal(runCli(["validate-grilling", "--repo", tmp, "--change", "c-struct"]).status, 0);
+
+    fs.writeFileSync(path.join(cDir, "glossary-delta.md"), "Invalid glossary without operations.\n");
+    assert.equal(runCli(["validate-grilling", "--repo", tmp, "--change", "c-struct"]).status, 1);
+    fs.rmSync(path.join(cDir, "glossary-delta.md"));
+
+    fs.mkdirSync(path.join(cDir, "adrs"), { recursive: true });
+    fs.writeFileSync(path.join(cDir, "adrs", "0001-bad.md"), "# Bad\n");
+    const badAdr = runCli(["validate-grilling", "--repo", tmp, "--change", "c-struct", "--json"]);
+    assert.equal(badAdr.status, 1);
+    assert.match(badAdr.stdout, /numeric prefix/);
+
+    fs.rmSync(path.join(cDir, "adrs", "0001-bad.md"));
+    fs.writeFileSync(path.join(cDir, "adrs", "use-sqlite.md"), "# Use SQLite\n");
+    assert.equal(runCli(["validate-grilling", "--repo", tmp, "--change", "c-struct"]).status, 0);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

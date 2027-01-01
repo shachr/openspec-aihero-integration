@@ -1,8 +1,11 @@
 # Tasks
 
-## 1. <First Vertical Slice Ticket>
+## 1. <!-- Task Group Name -->
 
-Blocked by: none
-Delivers: <end-to-end verifiable behavior>
+- [ ] 1.1 <!-- Task description -->
+- [ ] 1.2 <!-- Task description -->
 
-- [ ] 1.1 <implementation task and verification>
+## 2. <!-- Task Group Name -->
+
+- [ ] 2.1 <!-- Task description -->
+- [ ] 2.2 <!-- Task description -->
