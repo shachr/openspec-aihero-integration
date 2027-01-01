@@ -73,13 +73,76 @@ test("vanilla OpenSpec guidance and templates are copied verbatim and recorded h
 test("doctor includes vanilla-drift check and passes when hashes match", (t) => {
   const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-19-doc-"));
   t.after(() => fs.rmSync(sandbox, { recursive: true, force: true }));
-  const env = { ...process.env, HOME: sandbox, XDG_CONFIG_HOME: path.join(sandbox, "cfg"), XDG_DATA_HOME: path.join(sandbox, "data") };
+  const env = { ...process.env, HOME: sandbox, XDG_CONFIG_HOME: path.join(sandbox, "cfg"), XDG_DATA_HOME: path.join(sandbox, "data"), PATH: LOCAL_BIN + path.delimiter + process.env.PATH };
   const res = runCli(["doctor", "--global", "--json"], env);
   const parsed = JSON.parse(res.stdout);
   const drift = parsed.checks.find((c) => c.name === "vanilla-drift");
   assert.ok(drift, JSON.stringify(parsed.checks));
   assert.equal(drift.passed, true);
   assert.ok(!drift.warning, JSON.stringify(drift));
+});
+
+const LOCAL_BIN = path.join(ROOT, "node_modules", ".bin");
+
+function driftCheck(env) {
+  const res = runCli(["doctor", "--global", "--json"], env);
+  return JSON.parse(res.stdout).checks.find((c) => c.name === "vanilla-drift");
+}
+
+function copyOpenspecPackage(dest) {
+  fs.cpSync(path.join(ROOT, "node_modules", "@fission-ai", "openspec"), dest, { recursive: true, dereference: true });
+}
+
+test("doctor vanilla-drift resolves a global OpenSpec install from PATH like a user's shell", (t) => {
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-19-drift-global-"));
+  t.after(() => fs.rmSync(sandbox, { recursive: true, force: true }));
+  // Simulate npm i -g: <prefix>/bin/openspec -> <prefix>/lib/node_modules/@fission-ai/openspec/bin/openspec.js
+  const prefix = path.join(sandbox, "prefix");
+  const pkg = path.join(prefix, "lib", "node_modules", "@fission-ai", "openspec");
+  copyOpenspecPackage(pkg);
+  fs.mkdirSync(path.join(prefix, "bin"), { recursive: true });
+  fs.symlinkSync(path.join(pkg, "bin", "openspec.js"), path.join(prefix, "bin", "openspec"));
+  const base = { ...process.env, HOME: sandbox, XDG_CONFIG_HOME: path.join(sandbox, "cfg"), XDG_DATA_HOME: path.join(sandbox, "data") };
+
+  const ok = driftCheck({ ...base, PATH: path.join(prefix, "bin") + path.delimiter + "/usr/bin:/bin" });
+  assert.ok(ok, "vanilla-drift check missing");
+  assert.equal(ok.passed, true);
+  assert.ok(!ok.warning, JSON.stringify(ok));
+  assert.match(ok.detail, /match schemas\/vanilla-source\.json/);
+
+  // Real mismatch on the PATH install warns and names the file
+  fs.appendFileSync(path.join(pkg, "schemas", "spec-driven", "templates", "proposal.md"), "\nchanged upstream\n");
+  const drift = driftCheck({ ...base, PATH: path.join(prefix, "bin") + path.delimiter + "/usr/bin:/bin" });
+  assert.equal(drift.warning, true, JSON.stringify(drift));
+  assert.match(drift.detail, /differs from schemas\/vanilla-source\.json/);
+  assert.match(drift.detail, /templates\/proposal\.md/);
+
+  // Global npm root fallback when openspec is not on PATH
+  const fallback = driftCheck({ ...base, PATH: "/usr/local/bin:/usr/bin:/bin", NPM_CONFIG_PREFIX: prefix });
+  assert.equal(fallback.warning, true, JSON.stringify(fallback));
+  assert.match(fallback.detail, /templates\/proposal\.md/);
+
+  // Not found anywhere: say so instead of reporting drift or a path beside our package
+  const emptyPrefix = path.join(sandbox, "empty-prefix");
+  fs.mkdirSync(emptyPrefix, { recursive: true });
+  const missing = driftCheck({ ...base, PATH: "/usr/local/bin:/usr/bin:/bin", NPM_CONFIG_PREFIX: emptyPrefix });
+  assert.equal(missing.warning, true, JSON.stringify(missing));
+  assert.match(missing.detail, /OpenSpec package not found/);
+  assert.doesNotMatch(missing.detail, /openspec-aihero-integration\/node_modules/);
+  assert.doesNotMatch(missing.detail, /differs/);
+});
+
+test("docs no longer describe the removed review gate", () => {
+  for (const rel of ["README.md", "docs/dogfooding.md", "docs/capability-map.md", "docs/todo.md"]) {
+    const text = fs.readFileSync(path.join(ROOT, rel), "utf8");
+    assert.doesNotMatch(text, /adversarial/i, rel);
+    assert.doesNotMatch(text, /non-binding/i, rel);
+    assert.doesNotMatch(text, /openspec-aihero review-gate/, rel);
+  }
+  const dogfood = fs.readFileSync(path.join(ROOT, "docs", "dogfooding.md"), "utf8");
+  assert.match(dogfood, /code-review/);
+  assert.match(dogfood, /openspec-verify-change/);
+  assert.match(dogfood, /\/retro/);
 });
 
 test("design.md structure check requires to-spec headings and at least one user story", (t) => {

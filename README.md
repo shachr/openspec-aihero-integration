@@ -72,7 +72,7 @@ The `use:` list selects which presets from that collection the repository enable
 
 ### Setup, agent guidance, and diagnostics
 
-`openspec-aihero setup` does not install a PreToolUse hook. `openspec-aihero check-layout --repo . --change <id>` is a repository audit: it fails on a root `.scratch/`, leaked root `grilling-context.md` or `glossary-delta.md`, `openspec/changes/<id>/specs/design.md`, a stray `spec.md` at the change root, numbered ADRs in the change folder, or tickets outside `openspec/changes/<id>/tickets/`. The preset runs it as an auto `change.apply.before` action, and the review gate and `openspec-aihero archive` preflight run it too.
+`openspec-aihero setup` does not install a PreToolUse hook. `openspec-aihero check-layout --repo . --change <id>` is a repository audit: it fails on a root `.scratch/`, leaked root `grilling-context.md` or `glossary-delta.md`, `openspec/changes/<id>/specs/design.md`, a stray `spec.md` at the change root, numbered ADRs in the change folder, or tickets outside `openspec/changes/<id>/tickets/`. The preset runs it as an auto `change.apply.before` action (`apply-preflight`), and the `openspec-aihero archive` preflight runs it too.
 
 Setup creates `docs/agents/issue-tracker.md` and `docs/agents/domain.md` when they are missing. It leaves an existing `domain.md` and an existing compatible `issue-tracker.md` unchanged unless `--force` is passed. An incompatible `issue-tracker.md` stops setup unless `--force` is passed.
 
@@ -177,7 +177,6 @@ Standing invariant: every judgment call must be agentic, never keyword or phrase
 | changeset create, update, check-archive, check-order, check-archive-order | Deterministic | Change-set names, membership metadata, directory state, task and ticket checkboxes, and whether an earlier member is still unarchived |
 | update-regrill | Deterministic | Committed ticket state in git, non-empty update text, and structural grilling validation with rollback |
 | check-tickets | Deterministic | Ticket filenames, numbering, status and reason fields, checkboxes, and git history |
-| review-gate | Deterministic | Strict OpenSpec validation, task and ticket completion, ticket consistency, layout, grilling structure, spec coverage, the glossary-delta parse check, and the Purpose length of new capability specs |
 | Tracker configuration | Agentic | The setup skill has the agent read the existing and resulting tracker and judge whether it directs all work to the local markdown tracker |
 | Golden-path classification | Agentic | The agent compares the proposal with each golden-path schema's match criteria and disqualifiers and records its decision |
 | Golden-path fit | Agentic | Before implementing a bugfix or docs-only change, and when writing its artifacts, the agent judges the proposal and delta specs against the schema's disqualifiers |

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Enforces OpenSpec verify as the authoritative gate before adversarial review via `openspec-aihero review-gate` while marking AI Hero internal review non-binding.
+Historical capability from slice 11. Slice 19 removed `openspec-aihero review-gate`; after implementation the aihero workflow runs stock AI Hero code-review, then openspec-verify-change, then /retro. The remaining requirements cover README descriptions.
 
 ## Requirements
 

@@ -58,20 +58,93 @@ function extractInstruction(schemaText, artifact) {
   return lines.join("\n") + "\n";
 }
 
-function checkVanillaDrift() {
+function isOpenspecPackage(dir) {
+  const pkgPath = path.join(dir, "package.json");
+  if (!fs.existsSync(pkgPath)) return false;
+  try {
+    return JSON.parse(fs.readFileSync(pkgPath, "utf8")).name === "@fission-ai/openspec";
+  } catch {
+    return false;
+  }
+}
+
+function packageRootOf(file) {
+  let current;
+  try {
+    current = path.dirname(fs.realpathSync(file));
+  } catch {
+    return null;
+  }
+  for (let i = 0; i < 8; i++) {
+    if (isOpenspecPackage(current)) return current;
+    const parent = path.dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  return null;
+}
+
+function findOnPath(name) {
+  const exts = process.platform === "win32" ? ["", ".cmd", ".exe", ".bat", ".ps1"] : [""];
+  for (const dir of String(process.env.PATH || process.env.Path || "").split(path.delimiter)) {
+    if (!dir) continue;
+    for (const ext of exts) {
+      const candidate = path.join(dir, name + ext);
+      try {
+        if (fs.statSync(candidate).isFile()) return candidate;
+      } catch {
+        // keep looking
+      }
+    }
+  }
+  return null;
+}
+
+function packageRootFromShim(shim) {
+  // npm's Windows shims are text files that name the target script.
+  let text = "";
+  try { text = fs.readFileSync(shim, "utf8"); } catch { return null; }
+  if (text.includes("\0")) return null;
+  const m = text.match(/([^"'\s]*@fission-ai[\\/]openspec[\\/]bin[\\/]openspec\.js)/i);
+  if (!m) return null;
+  const target = path.resolve(path.dirname(shim), m[1].replace(/%~dp0%?[\\/]?/i, "").replace(/\$basedir[\\/]?/i, ""));
+  return fs.existsSync(target) ? packageRootOf(target) : null;
+}
+
+// Resolve the OpenSpec package the way a user's shell does: the openspec on PATH
+// (or an explicit --openspec-bin), then its package root; fall back to the global npm root.
+export function findInstalledOpenspecPackage(explicitBin = "") {
+  const bin = explicitBin || findOnPath("openspec");
+  if (bin) {
+    const root = packageRootOf(bin) || packageRootFromShim(bin);
+    if (root) return { root, via: explicitBin ? "--openspec-bin" : "PATH" };
+  }
+  try {
+    const resolved = resolveCommand("npm");
+    const globalRoot = execFileSync(resolved.command, [...resolved.prefixArgs, "root", "-g"], spawnOptions({ encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })).trim();
+    const candidate = path.join(globalRoot, "@fission-ai", "openspec");
+    if (globalRoot && isOpenspecPackage(candidate)) return { root: candidate, via: "npm root -g" };
+  } catch {
+    // npm unavailable
+  }
+  return null;
+}
+
+function checkVanillaDrift(explicitBin = "") {
   const manifestPath = path.join(PACKAGE_ROOT, "schemas", "vanilla-source.json");
   if (!fs.existsSync(manifestPath)) return null;
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-  const vanillaDir = path.join(PACKAGE_ROOT, "node_modules", "@fission-ai", "openspec");
-  if (!fs.existsSync(vanillaDir)) {
+  const found = findInstalledOpenspecPackage(explicitBin);
+  if (!found) {
     return {
       name: "vanilla-drift",
       passed: true,
       warning: true,
-      detail: "Installed @fission-ai/openspec package not found at " + vanillaDir + "; could not check vanilla drift",
-      fix: "Run npm install in the integration package so vanilla OpenSpec files can be compared against schemas/vanilla-source.json",
+      detail: "OpenSpec package not found: no openspec on PATH resolved to @fission-ai/openspec and the global npm root has no @fission-ai/openspec; could not check vanilla drift",
+      fix: "Install @fission-ai/openspec (npm i -g @fission-ai/openspec) so it is on PATH, then rerun doctor",
     };
   }
+  const vanillaDir = found.root;
   const drifted = [];
   const pkgPath = path.join(vanillaDir, "package.json");
   const installedVersion = fs.existsSync(pkgPath) ? JSON.parse(fs.readFileSync(pkgPath, "utf8")).version : "unknown";
@@ -245,7 +318,7 @@ export function runDoctor({ repoDir = process.cwd(), openspecBin = "", global = 
     checks.push(...checkOpenSpecWorkflows(resolvedRepo, { openspecBin }));
   }
 
-  const vanillaCheck = checkVanillaDrift();
+  const vanillaCheck = checkVanillaDrift(openspecBin);
   if (vanillaCheck) checks.push(vanillaCheck);
 
   const ok = checks.every((c) => c.passed);

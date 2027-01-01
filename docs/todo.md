@@ -14,7 +14,7 @@ Three invariants apply throughout this repository:
 
 ### What it is
 
-Evaluations that run an agent on realistic fixtures and assess the quality of its judgment. Six areas need coverage: schema classification and golden-path fit, contract assumptions during grilling, contract assumptions at the review gate, the Phase 0 split into change sets, retro quality, and glossary membership and cross-references.
+Evaluations that run an agent on realistic fixtures and assess the quality of its judgment. Six areas need coverage: schema classification and golden-path fit, contract assumptions during grilling, contract assumptions during code review and verify, the Phase 0 split into change sets, retro quality, and glossary membership and cross-references.
 
 ### Current behavior
 
@@ -22,7 +22,7 @@ Evaluations that run an agent on realistic fixtures and assess the quality of it
 
 ### Problem or risk
 
-An instruction can still be present and pass every existing test while agents make worse decisions. For example, an agent could classify a new API feature as a bugfix, let an unconfirmed API assumption through the review gate, or keep the old term in another glossary definition after renaming **Tag Filter** to **Todo Filter**.
+An instruction can still be present and pass every existing test while agents make worse decisions. For example, an agent could classify a new API feature as a bugfix, let an unconfirmed API assumption through code review and verify, or keep the old term in another glossary definition after renaming **Tag Filter** to **Todo Filter**.
 
 ### Why it was deferred
 
@@ -373,7 +373,7 @@ Make `openspec-aihero classify-schema` refuse to switch or promote a change when
 
 ### Current behavior
 
-`switchChangeSchema` and `promoteToAihero` in `src/classify-schema.mjs` read `.openspec.yaml` as text and replace or remove individual lines with regular expressions, without first checking for duplicate keys. They rewrite the file even if duplicates remain. Archive checks and the review gate detect the problem later. The promotion path in `src/archive-promote.mjs` and `src/changeset.mjs` uses `duplicateMetadataError` from `src/metadata-error.mjs` to refuse before changing anything.
+`switchChangeSchema` and `promoteToAihero` in `src/classify-schema.mjs` read `.openspec.yaml` as text and replace or remove individual lines with regular expressions, without first checking for duplicate keys. They rewrite the file even if duplicates remain. Archive checks detect the problem later. The promotion path in `src/archive-promote.mjs` and `src/changeset.mjs` uses `duplicateMetadataError` from `src/metadata-error.mjs` to refuse before changing anything.
 
 ### Problem or risk
 
