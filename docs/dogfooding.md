@@ -67,10 +67,10 @@ Start with the branch name and full commit SHA. Then include:
 - **Judgment calls:** questions about intended behavior or trade-offs, to discuss with the owner one at a time.
 - **Coverage:** what was exercised and anything that was skipped.
 
-For every failure, give the exact command, the working directory when it matters, the actual output and exit status, and the expected result. Put findings that are deferred into [docs/todo.md](todo.md).
+For every failure, give the exact command, the working directory when it matters, the actual output and exit status, and the expected result. For each finding that is deferred, open a GitHub issue labeled `backlog` using the guidance in [docs/todo.md](todo.md).
 
 ## 4. Known limits
 
 - The same agent plays both the agent and the user, so it cannot reproduce real user misunderstandings or unexpected answers.
 - There is no real Claude Code or Cursor session. The run follows their skill files manually and may miss differences in how those tools load skills or invoke commands.
-- These runs have been performed on Linux only. See [verify installation on Windows and macOS](todo.md#verify-installation-on-windows-and-macos) for the remaining platform checks.
+- These runs have been performed on Linux only. See [verify installation on Windows and macOS](https://github.com/shachr/openspec-aihero-integration/issues/40) for the remaining platform checks.
