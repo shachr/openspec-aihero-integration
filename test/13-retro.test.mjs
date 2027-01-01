@@ -147,13 +147,17 @@ test("retro uses the current session, records sources, and defines proposal find
 
 });
 
-test("README links to deferred work with consistent sections and valid local references", () => {
+test("README links to deferred work pointer with backlog issue guidance and valid local references", () => {
   const readme = fs.readFileSync(path.join(REPO_ROOT, "README.md"), "utf8");
   assert.match(readme, /\]\(docs\/todo\.md\)/);
   const docPath = path.join(REPO_ROOT, "docs", "todo.md");
   const doc = fs.readFileSync(docPath, "utf8");
-  const sections = doc.split(/^## /m).slice(1);
-  assert.ok(sections.length > 0);
+  assert.ok(doc.includes("](https://github.com/shachr/openspec-aihero-integration/issues?q=label%3Abacklog)"));
+  for (const label of ["backlog", "code", "owner", "deferred-decision"]) {
+    assert.ok(doc.includes("\x60" + label + "\x60"), label);
+  }
+  const guidance = doc.split(/^## /m).find((s) => s.startsWith("Writing a new backlog issue\n"));
+  assert.ok(guidance, "Missing guidance for new backlog issues");
   const expected = [
     "What it is",
     "Current behavior",
@@ -162,19 +166,13 @@ test("README links to deferred work with consistent sections and valid local ref
     "Intended approach and constraints",
     "References",
   ];
-  for (const raw of sections) {
-    const section = raw.split(/^# /m)[0];
-    const title = section.split("\n")[0];
-    const fields = [...section.matchAll(/^### (.+)\n\n([\s\S]*?)(?=^### |$(?![\s\S]))/gm)];
-    assert.deepEqual(fields.map((m) => m[1]), expected, title);
-    for (const field of fields) assert.ok(field[2].trim().length > 0, title + ": " + field[1]);
-  }
+  const fields = [...guidance.matchAll(/^### (.+)\n\n([\s\S]*?)(?=^### |$(?![\s\S]))/gm)];
+  assert.deepEqual(fields.map((m) => m[1]), expected);
+  for (const field of fields) assert.ok(field[2].trim().length > 0, field[1]);
   for (const match of doc.matchAll(/\]\(([^)]+)\)/g)) {
     const link = match[1];
     if (/^https?:/.test(link)) continue;
     const target = path.resolve(path.dirname(docPath), link.split("#")[0]);
-    // The retro change is active until it is re-archived.
-    const active = target.replace(path.join("openspec", "changes", "archive", "2026-12-30-retro"), path.join("openspec", "changes", "retro"));
-    assert.ok(fs.existsSync(target) || fs.existsSync(active), "Missing local reference: " + link);
+    assert.ok(fs.existsSync(target), "Missing local reference: " + link);
   }
 });
