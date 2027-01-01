@@ -24,7 +24,7 @@ The warning SHALL list the affected files as OpenSpec reported them, say the rep
 
 #### Scenario: Empty or missing global skills directories
 - **WHEN** `~/.agents/skills` and `~/.claude/skills` are missing or contain no `openspec-*` skills and setup runs `openspec update`
-- **THEN** OpenSpec installs the skills, setup prints no warning, and setup exits 0
+- **THEN** setup prints no shared-skills warning; if the required skills are still missing afterwards, doctor fails setup as before
 
 #### Scenario: Only some skills unverifiable
 - **WHEN** OpenSpec refuses and lists only some of the global skill files
@@ -32,7 +32,7 @@ The warning SHALL list the affected files as OpenSpec reported them, say the rep
 
 #### Scenario: Edited skills
 - **WHEN** OpenSpec refuses because global skill files were edited after installation
-- **THEN** setup prints the warning listing those files and exits 0
+- **THEN** setup prints the warning listing those files, and the edited files keep their content
 
 #### Scenario: Paths containing spaces
 - **WHEN** the home directory path contains spaces and OpenSpec lists affected files

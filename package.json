@@ -17,7 +17,7 @@
     "vendor/"
   ],
   "scripts": {
-    "test": "node --test test/*.test.mjs",
+    "test": "node --test --import ./test/helpers/isolate-openspec-env.mjs test/*.test.mjs",
     "openspec:validate": "openspec validate --all --strict",
     "vendor:bump": "node scripts/vendor-bump.mjs",
     "vendor:check": "node scripts/vendor-bump.mjs --check"
