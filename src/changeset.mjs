@@ -201,14 +201,104 @@ function regroupBuildOrder(members, buildOrder) {
   return [...groups.values()];
 }
 
-function splitSteps(buildOrder, target, into) {
+function membersAfterUpdate(members, { add = [], remove = [], split = null } = {}, includeSplit = true) {
+  const next = [...members];
+  for (const id of add) if (!next.includes(id)) next.push(id);
+  const kept = next.filter((id) => !remove.includes(id));
+  if (includeSplit && split && split.target && Array.isArray(split.into) && split.into.length >= 2 && kept.includes(split.target)) {
+    kept.splice(kept.indexOf(split.target), 1, ...split.into);
+  }
+  return kept;
+}
+
+function childDependencies(children) {
+  return new Map((Array.isArray(children) ? children : []).filter(Boolean).map((c) => [c.change, Array.isArray(c.dependsOn) ? c.dependsOn : []]));
+}
+
+// Return one dependency cycle among the new children, closed by repeating its first id, or null.
+function findSplitCycle(into, children) {
+  const deps = childDependencies(children);
+  const done = new Set();
+  const stack = [];
+  const visit = (id) => {
+    const at = stack.indexOf(id);
+    if (at !== -1) return [...stack.slice(at), id];
+    if (done.has(id)) return null;
+    stack.push(id);
+    for (const d of deps.get(id) || []) {
+      if (!into.includes(d)) continue;
+      const found = visit(d);
+      if (found) return found;
+    }
+    stack.pop();
+    done.add(id);
+    return null;
+  };
+  for (const id of into) {
+    const found = visit(id);
+    if (found) return found;
+  }
+  return null;
+}
+
+// Refuse cycles and reorders that put a new child before a new child it depends on.
+function splitOrderError(target, into, children, reorder = []) {
+  const cycle = findSplitCycle(into, children);
+  if (cycle) {
+    if (cycle.length === 2 && cycle[0] === cycle[1]) {
+      return "Cannot split '" + target + "': dependency cycle " + cycle.join(" -> ") + " ('" + cycle[0] + "' depends on itself). Edit the --plan file and remove '" + cycle[0] + "' from its own dependsOn. Nothing was changed.";
+    }
+    return "Cannot split '" + target + "': dependency cycle " + cycle.join(" -> ") + " (the new children depend on each other in a loop). Edit the --plan file and remove '" + cycle[1] + "' from the dependsOn of '" + cycle[0] + "', or remove another dependency in that cycle. Nothing was changed.";
+  }
+  if (reorder.length) {
+    const deps = childDependencies(children);
+    for (const id of into) {
+      for (const d of deps.get(id) || []) {
+        if (!into.includes(d)) continue;
+        const i = reorder.indexOf(id), j = reorder.indexOf(d);
+        if (i !== -1 && j !== -1 && i < j) {
+          return "Cannot split '" + target + "': --reorder puts '" + id + "' before '" + d + "', but '" + id + "' depends on '" + d + "'. Change --reorder to put '" + d + "' before '" + id + "', omit --reorder to order the new children automatically, or remove '" + d + "' from the dependsOn of '" + id + "' in the --plan file. Nothing was changed.";
+        }
+      }
+    }
+  }
+  return "";
+}
+
+// Level each new child at the earliest step after the new children it depends on.
+// Returns null when no new child depends on another.
+function orderSplitChildren(into, children) {
+  const all = childDependencies(children);
+  const deps = new Map(into.map((id) => [id, (all.get(id) || []).filter((d) => into.includes(d))]));
+  if (![...deps.values()].some((list) => list.length)) return null;
+  const placed = new Set();
+  const levels = [];
+  while (placed.size < into.length) {
+    const ready = into.filter((id) => !placed.has(id) && deps.get(id).every((d) => placed.has(d)));
+    if (!ready.length) return null;
+    levels.push(ready);
+    for (const id of ready) placed.add(id);
+  }
+  return levels;
+}
+
+// Replace the target's build step. Other members of that step join the first new step.
+function splitSteps(buildOrder, target, into, children) {
   if (!Array.isArray(buildOrder)) return buildOrder;
-  return buildOrder.map((step) => {
+  const ordered = orderSplitChildren(into, children);
+  const out = [];
+  for (const step of buildOrder) {
     const list = Array.isArray(step) ? step : [step];
-    const next = [];
-    for (const id of list) { if (id === target) next.push(...into); else next.push(id); }
-    return next;
-  });
+    if (!list.includes(target)) {
+      out.push(list);
+    } else if (!ordered) {
+      out.push(list.flatMap((id) => (id === target ? [...into] : [id])));
+    } else {
+      out.push(list.flatMap((id) => (id === target ? [...ordered[0]] : [id])));
+      for (const level of ordered.slice(1)) out.push([...level]);
+    }
+  }
+  return out;
 }
 
 function normalizeChildren(changes, existingChildren = []) {
@@ -369,6 +459,13 @@ export function createChangeSet({
     return { ok: false, error: "Change set already exists: " + slug };
   }
 
+  const normalizedChildren = normalizeChildren(changes, children);
+  if (replaceChange) {
+    const orderErr = splitOrderError(replaceChange, changes, normalizedChildren);
+    if (orderErr) return { ok: false, error: orderErr };
+  }
+  const automaticOrder = replaceChange && (!Array.isArray(buildOrder) || !buildOrder.length)
+    ? orderSplitChildren(changes, normalizedChildren) : null;
   const data = {
     slug,
     title: title || slug,
@@ -376,8 +473,8 @@ export function createChangeSet({
     purpose,
     outOfScope,
     changes: [...changes],
-    children: normalizeChildren(changes, children),
-    buildOrder: normalizeBuildOrder(changes, buildOrder),
+    children: normalizedChildren,
+    buildOrder: automaticOrder || normalizeBuildOrder(changes, buildOrder),
     splitHistory: [],
   };
   const origRel = replaceChange ? "openspec/changes/" + replaceChange : "";
@@ -429,6 +526,7 @@ export function createChangeSet({
   }
   return {
     ok: true, slug, changesetDir: csDir, changes: data.changes, removedOriginal,
+    ...(replaceChange ? { buildOrder: data.buildOrder } : {}),
     ...(retainedOriginal ? {
       retainedOriginal: replaceChange,
       nextStep: "Original '" + replaceChange + "' has artifacts beyond .openspec.yaml and proposal.md and was kept. Move its grilling decisions, ADRs, and glossary terms into the children, run 'openspec-aihero changeset check-split --original " + replaceChange + " --children " + changes.join(",") + "', then delete it with 'openspec-aihero changeset finalize-split --original " + replaceChange + "'.",
@@ -664,17 +762,23 @@ export function updateChangeSet({
   }
 
   if (split && split.target && Array.isArray(split.into) && split.into.length >= 2) {
+    if (!membersAfterUpdate(members, { add, remove }, false).includes(split.target)) {
+      const history = [...normalizeSplitHistory(data)].reverse().find((row) => row && row.change === split.target);
+      const previous = history && Array.isArray(history.children) && history.children.length
+        ? " It was already split into " + history.children.map((id) => "'" + id + "'").join(", ") + "."
+        : "";
+      return { ok: false, error: "Cannot split '" + split.target + "': not a member of '" + slug + "'." + previous + " Choose a current change from openspec/changesets/" + slug + "/README.md to split, or do nothing if this split already ran. Nothing was changed." };
+    }
+  }
+
+  if (split && split.target && Array.isArray(split.into) && split.into.length >= 2) {
     const missingResp = missingResponsibilities(split.into, children !== undefined ? children : data.children);
     if (missingResp.length) return { ok: false, error: responsibilityError(missingResp) };
   }
 
 
   {
-    let after = [...members];
-    for (const id of add) if (!after.includes(id)) after.push(id);
-    for (const id of remove) after = after.filter((m) => m !== id);
-    if (split && split.target && Array.isArray(split.into) && split.into.length >= 2 && after.includes(split.target)) after.splice(after.indexOf(split.target), 1, ...split.into);
-    const planErr = planChildrenError(children, after);
+    const planErr = planChildrenError(children, membersAfterUpdate(members, { add, remove, split }));
     if (planErr) return { ok: false, error: planErr };
   }
 
@@ -701,6 +805,12 @@ export function updateChangeSet({
       return { ok: false, error: "Reorder list must contain the exact same member changes: [" + planned.join(", ") + "]. Nothing was changed." };
     }
     planned = [...reorder];
+  }
+
+  if (split && split.target && Array.isArray(split.into) && split.into.length >= 2) {
+    const mergedForOrder = children !== undefined ? mergeChildren(data.children, children) : (data.children || []);
+    const orderErr = splitOrderError(split.target, split.into, normalizeChildren(planned, mergedForOrder), buildOrder === undefined ? reorder : []);
+    if (orderErr) return { ok: false, error: orderErr };
   }
 
   for (const id of add) {
@@ -738,30 +848,16 @@ export function updateChangeSet({
     data.buildOrder = normalizeBuildOrder(members, buildOrder);
   } else if (reorder.length > 0) {
     let steps = data.buildOrder;
-    if (split && split.target && Array.isArray(split.into) && split.into.length >= 2) steps = splitSteps(steps, split.target, split.into);
+    if (split && split.target && Array.isArray(split.into) && split.into.length >= 2) steps = splitSteps(steps, split.target, split.into, data.children);
     data.buildOrder = regroupBuildOrder(members, steps);
   } else if (split && split.target && Array.isArray(data.buildOrder)) {
-    const updatedSteps = [];
-    for (const step of data.buildOrder) {
-      const list = Array.isArray(step) ? step : [step];
-      if (list.includes(split.target)) {
-        const next = [];
-        for (const id of list) {
-          if (id === split.target) next.push(...split.into);
-          else next.push(id);
-        }
-        updatedSteps.push(next);
-      } else {
-        updatedSteps.push(list);
-      }
-    }
-    data.buildOrder = normalizeBuildOrder(members, updatedSteps);
+    data.buildOrder = normalizeBuildOrder(members, splitSteps(data.buildOrder, split.target, split.into, data.children));
   } else {
     data.buildOrder = normalizeBuildOrder(members, data.buildOrder);
   }
 
   writeChangeSetFiles(csDir, data);
-  const result = { ok: true, slug, changes: data.changes };
+  const result = { ok: true, slug, changes: data.changes, ...(split && split.target ? { buildOrder: data.buildOrder } : {}) };
   if (split && split.target && Array.isArray(split.into) && split.into.length >= 2) {
     const rel = "openspec/changes/" + split.target;
     const source = path.join(root, "openspec", "changes", split.target);
