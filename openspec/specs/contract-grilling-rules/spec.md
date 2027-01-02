@@ -25,10 +25,10 @@ openspec-aihero validate-grilling SHALL reject the uppercase placeholders TODO a
 - **THEN** `openspec-aihero validate-grilling` exits 0
 
 ### Requirement: Grilling recommendations distinguish grounded sources from assumptions
-The `aihero` grilling instruction SHALL require every recommended answer to either cite its grounding (such as a file path, proposal section, glossary term, existing code convention, or the owner's own words) or be explicitly marked `Assumption`. It SHALL require the closing shared-understanding confirmation recorded in `grilling-context.md` to list accepted assumptions under `Assumptions you're accepting`.
+The `aihero` grilling instruction SHALL require every recommended answer to either cite its grounding (such as a file path, proposal section, glossary term, or existing code convention) or be explicitly marked `Assumption`. It SHALL require the closing shared-understanding confirmation recorded in `grilling-context.md` to list accepted assumptions under `Assumptions you're accepting`.
 
 #### Scenario: Grounded recommendation cites its source
-- **WHEN** a recommended answer rests on an existing file, proposal section, glossary term, code convention, or owner statement
+- **WHEN** a recommended answer rests on an existing file, proposal section, glossary term, or code convention
 - **THEN** the recommendation cites that source instead of presenting it as an unattributed guess
 
 #### Scenario: Unbacked recommendation is labeled as an assumption and summarized at close
