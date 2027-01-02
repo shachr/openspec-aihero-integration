@@ -230,3 +230,18 @@ test("grilling instruction requires grounded recommendations, contract preservat
   assert.ok(instruction.includes("proposal's capability list covers every capability"));
   assert.doesNotMatch(instruction, /\*\*Scope guard\*\*/);
 });
+
+test("grilling instruction adds gated, intent-based architecture alignment without rigid phases or scope guard", async () => {
+  const instruction = await readAiheroGrillingInstruction();
+  assert.ok(instruction.includes("**Architecture alignment**"));
+  assert.ok(instruction.includes("skip, merge, or reorder"));
+  assert.ok(instruction.includes("reuse the existing architecture"));
+  assert.ok(instruction.includes("do not invent alternatives"));
+  assert.ok(instruction.includes("not merely the owner agreeing to your own recommendation"));
+  assert.ok(instruction.includes("two or three grounded approaches"));
+  assert.ok(instruction.includes("before asking design-contract questions that depend on that choice"));
+  assert.ok(instruction.includes("rejected alternatives and one-line reasons"));
+  assert.doesNotMatch(instruction, /\*\*Order of questions\*\*/);
+  assert.doesNotMatch(instruction, /\(1\) Behavior/);
+  assert.doesNotMatch(instruction, /\*\*Scope guard\*\*/);
+});
