@@ -196,10 +196,14 @@ test("aihero design template uses AI Hero to-spec template verbatim without Sour
   assert.doesNotMatch(text, /> \*?\*?Source/);
 });
 
-test("grilling instruction uses Hyrum's Law observable contracts, Session log only, and inline glossary delta skeleton", async () => {
+async function readAiheroGrillingInstruction() {
   const { parse } = await import("yaml");
   const schema = parse(fs.readFileSync(new URL("../schemas/aihero/schema.yaml", import.meta.url), "utf8"));
-  const instruction = schema.artifacts.find((a) => a.id === "grilling").instruction;
+  return schema.artifacts.find((a) => a.id === "grilling").instruction;
+}
+
+test("grilling instruction uses Hyrum's Law observable contracts, Session log only, and inline glossary delta skeleton", async () => {
+  const instruction = await readAiheroGrillingInstruction();
   assert.ok(instruction.includes("Hyrum's Law"));
   assert.ok(instruction.includes("## Session log"));
   assert.ok(instruction.includes("Recommended:"));
@@ -210,4 +214,19 @@ test("grilling instruction uses Hyrum's Law observable contracts, Session log on
   assert.ok(instruction.includes("**Term**:"));
   assert.ok(instruction.includes("bold cross-references"));
   assert.equal(fs.existsSync(path.join(REPO_ROOT, "schemas", "aihero", "templates", "glossary-delta.md")), false);
+});
+
+test("grilling instruction requires grounded recommendations, contract preservation, input edges, and capability-list check", async () => {
+  const instruction = await readAiheroGrillingInstruction();
+  assert.ok(instruction.includes("Existing observable contracts stay as they are unless the proposal asks to change them"));
+  assert.ok(instruction.includes("raise it as its own explicit question"));
+  assert.ok(instruction.includes("**Input and state edges**"));
+  for (const edge of ["missing", "empty", "invalid", "boundary", "repeated", "concurrently"]) {
+    assert.ok(instruction.includes(edge), edge);
+  }
+  assert.ok(instruction.includes("**Grounded recommendations**"));
+  assert.ok(instruction.includes("Assumption"));
+  assert.ok(instruction.includes("Assumptions you're accepting"));
+  assert.ok(instruction.includes("proposal's capability list covers every capability"));
+  assert.doesNotMatch(instruction, /\*\*Scope guard\*\*/);
 });
