@@ -1,0 +1,16 @@
+{
+  "openspecVersion": "2.5.0",
+  "package": "@fission-ai/openspec",
+  "source": "node_modules/@fission-ai/openspec/schemas/spec-driven",
+  "files": {
+    "schemas/spec-driven/schema.yaml": "70ddfd2cd0d08a3f929f5cee7f5c45d9a7e67b9d1e7d878e5f231a0fe91e7aa3",
+    "schemas/spec-driven/templates/proposal.md": "0dd70e35db5c696ba8ac3cc3a53e2d6561865c1e4e7d49db5a1eaa3e4a6ad86e",
+    "schemas/spec-driven/templates/spec.md": "1cccfb573f031c6352bed2a879b7035ff710bc909112fc23d10bdcfcdd8d4318",
+    "schemas/spec-driven/templates/tasks.md": "fa67d99fb4a93b12d702f89ea83e1838219d1cad1c90a4192c402278001cd30e"
+  },
+  "instructions": {
+    "proposal": "95d81697f14c97175ce653339a2d712c6323b65f22f7221a843bc68c23f48125",
+    "specs": "c437af75feb4604417cc54f23351982320f63049b6569b5f44f32e3a1796d389",
+    "tasks": "a1f0191dd45c4bf8f08662bfb9f27c3467d23fe6966aa050de55b18343e87a3d"
+  }
+}

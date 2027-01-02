@@ -1,0 +1,363 @@
+name: aihero
+version: 1
+description: Full feature/architectural workflow integrating OpenSpec with AI Hero (proposal -> grilling -> specs -> design -> tickets -> implement-spec)
+artifacts:
+  - id: proposal
+    generates: proposal.md
+    description: Initial proposal document outlining motivation, scope, and golden-path/change-set classification
+    template: proposal.md
+    instruction: |-
+      Create the proposal document that establishes WHY this change is needed.
+
+      Sections:
+      - **Why**: 1-2 sentences on the problem or opportunity. What problem does this solve? Why now?
+      - **What Changes**: Bullet list of changes. Be specific about new capabilities, modifications, or removals. Mark breaking changes with **BREAKING**.
+      - **Capabilities**: Identify which specs will be created or modified:
+        - **New Capabilities**: List capabilities being introduced. Each becomes a new `specs/<capability-path>/spec.md`. Name each capability for a durable system behavior (for example, `user-auth`), not the work in this change (for example, `add-login-endpoint`). Choose a cohesive boundary that can own related requirements as the system evolves; avoid broad catch-all capabilities. Use kebab-case for path segments you introduce (e.g., `user-auth` or `identity/user-auth`) and follow the project's existing spec organization.
+        - **Modified Capabilities**: List existing capabilities whose REQUIREMENTS are changing. Only include if spec-level behavior changes (not just implementation details). Each needs a delta spec file. Use the exact existing path under `openspec/specs/`. Leave empty if no requirement changes.
+      - **Impact**: Affected code, APIs, dependencies, or systems.
+
+      IMPORTANT: The Capabilities section is critical. It creates the contract between
+      proposal and specs phases. Research existing specs before filling this in:
+      run `openspec list --specs` for the project's capability inventory, then
+      `openspec show "<spec-id>" --type spec --json --no-scenarios` for any that
+      look related - that returns a capability's purpose and requirement texts
+      without pulling whole spec files into context. Append `--store "<id>"` to
+      both commands only for a registered standalone store, and keep `--type
+      spec`: a change and a spec sharing a name is otherwise an ambiguous-item
+      error. `openspec list` without `--specs` lists in-flight changes, not
+      specs - it never shows what the project already covers. Reuse an existing
+      capability's exact path instead of introducing a near-duplicate name.
+      The filtered read is only an overview. Before deciding what is already
+      covered or what should change, read each relevant spec in full, including
+      scenarios, with `openspec show "<spec-id>" --type spec` (same `--store` rule).
+      Each capability listed here will need a corresponding spec file.
+
+      Every change must either declare at least one capability (new or
+      modified) or explicitly opt out of specs: `openspec validate` rejects a
+      change with zero deltas unless the change's `.openspec.yaml` sets
+      `skip_specs: true`. Use `skip_specs: true` only when no spec-level
+      behavior changes (pure refactor, tooling, docs) - specs describe
+      behavior, so if behavior does not change, no spec should change either.
+      Do not invent a requirement just to satisfy validation.
+
+      Keep it concise (1-2 pages). Focus on the "why" not the "how" -
+      implementation details belong in design.md.
+
+      This is the foundation - specs, design, and tasks all build on this.
+
+      **aihero additions**:
+
+      Ask the user only when golden-path routing or a split hinges on something you cannot infer from the codebase and specs, or when proposing a split (the user approves the split).
+
+      **Golden-path classification (required at end of proposal stage)**:
+      1. List the available golden-path schemas with their match criteria and disqualifiers by running `openspec-aihero classify-schema --repo .` (requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`).
+      2. Judge this proposal against each golden-path schema's match criteria and disqualifiers, pick the schema, and state a one-line reason.
+      3. Switch by running `openspec-aihero classify-schema --repo . --change <id> --schema <name> --reason "<one-line reason>"` and inform the user of the decision.
+      4. When in doubt, stay on `aihero` and inform the user.
+
+      **Scope check & change-set decomposition (Addy Osmani Phase 0 Scope Check)**:
+      If no golden-path schema matched, check whether this proposal is too large for a single change. Decompose into a **change set** when ANY of these Phase 0 detection criteria apply:
+      - The requirement names distinct capabilities with their own consumers or data (e.g. identity, billing, notifications, reporting).
+      - Acceptance criteria cluster into groups that could ship and be verified separately.
+      - One capability could be cut or replaced without rewriting the others' requirements.
+
+      Propose any split to the user for approval before creating the change set. Follow the 7-step split workflow (runnable at proposal-end or post-grilling):
+      - Step 0: commit the original change (or preserve it via `changeset create --replace-change` / `changeset update --split`).
+      - Step 1: propose the children with responsibility, dependencies, and build order (parallel steps allowed).
+      - Step 2: present an allocation table assigning every grilling decision, ADR, and glossary term in the original to exactly one child (cross-cutting items go to the provider child). A proposal-end split has nothing to move except the proposal.
+      - Step 3: get the user's confirmation or corrections in one reply (partial answers are OK).
+      - Step 4: create the children and move items in. Create them with `openspec-aihero changeset create --repo . --slug <slug> --changes <c1,c2,...> --replace-change <orig-id> --plan <plan.json>` (or `changeset update --repo . --slug <slug> --split <child>:<a,b> --plan <plan.json>` for a nested split). The plan JSON lists every child with a non-empty `responsibility` (plus optional `dependsOn`), and may set `purpose`, `outOfScope`, and `buildOrder`; the command refuses a split whose plan leaves any child's responsibility empty. When the original holds anything beyond `.openspec.yaml` and `proposal.md` (grilling context, ADRs, glossary delta, specs, design, or tickets), the command keeps the original folder and reports `retainedOriginal`/`retainedSplitSource`; a proposal-end original with only `.openspec.yaml` and/or `proposal.md` is deleted right away. Write each child a vanilla proposal narrowed to its slice (the command does not create proposal.md). For post-grilling splits, each child's `grilling-context.md` starts with its assigned decisions marked as settled before the split so they are not re-asked; ADRs move into each child's `adrs/` and glossary terms into each child's `glossary-delta.md`.
+      - Step 5: run `openspec-aihero changeset check-split --repo . --original <orig> --children <c1,c2,...>` to verify nothing in the original is left unassigned. If the original was already deleted and `--commit` is omitted, check-split reads it from the pre-split commit recorded in Split history.
+      - Step 6: if the original was kept, delete it with `openspec-aihero changeset finalize-split --repo . --original <orig>`, which runs check-split and deletes the original only when it passes. Never archive the original, because ADRs and glossary terms must not promote before code merges. Nested splits are flat: use `changeset update --slug <slug> --split <child>:<a,b>` to add siblings to the same change set and update the build order (never create a change set inside a change set).
+
+      **What `x-change-set` means and when it applies**:
+      - `x-change-set: <slug>` is a custom metadata key in a child change's `.openspec.yaml` (the `x-` prefix avoids collision with core OpenSpec fields) linking that change to `openspec/changesets/<slug>/`.
+      - Make sure `.openspec.yaml` has `x-change-set: <slug>` on every smaller change created when decomposing an oversized proposal (changeset create normally sets it; don't add a second copy). Do NOT set it on standalone single-capability changes.
+      - Run (requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`):
+        `openspec-aihero changeset create --repo . --slug <slug> --changes c1,c2,... --replace-change <orig-id> --plan <plan.json>`
+      - When all member changes are archived, the project lifecycle's `change.archive.completed` action, written by setup, moves `openspec/changesets/<slug>` to `openspec/changesets/archive/<slug>`. From the terminal, `openspec-aihero archive --repo . --change <id>` performs the whole archive sequence. The folder location is the only state: `openspec/changesets/<slug>` is active and `openspec/changesets/archive/<slug>` is archived. Do not record a separate change-set status.
+
+      **Dynamic change-set check (required at end of proposal stage for related changes)**:
+      - If this change has `x-change-set: <slug>` in `.openspec.yaml`, check before finishing the proposal whether `openspec/changesets/<slug>` needs an add, remove, reorder, or further split.
+      - Run `openspec-aihero changeset update --repo . --slug <slug> [--add ...] [--remove ...] [--reorder ...] [--split id:a,b]` (requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`) so both the index and all affected `x-change-set` fields stay in sync.
+      - Splitting commits the source change as-is and records its path and commit sha in the change set Split history. It removes the source right away only when it holds nothing beyond `.openspec.yaml` and/or `proposal.md`; otherwise the source stays until `changeset finalize-split` deletes it after check-split passes. `changeset create --replace-change` preserves the replaced change the same way.
+    requires: []
+  - id: grilling
+    generates: grilling-context.md
+    description: Persisted AI Hero grilling context, plus optional glossary-delta.md and unnumbered adrs/*.md
+    template: grilling-context.md
+    instruction: |-
+      Run AI Hero grilling to sharpen the design before writing specs.
+
+      If .openspec.yaml contains x-promoted-from, this change was promoted from a golden-path schema: any existing delta specs came from the golden path and must be revisited after grilling.
+
+      **How to invoke**: Invoke `/grilling` and `/domain-modeling`. Do NOT modify the upstream skill files.
+
+      **Overrides (only these two)**:
+      1. Output paths: write `glossary-delta.md` and `adrs/<slug>.md` in `openspec/changes/<id>/` instead of the stock locations. Do not edit root `GLOSSARY.md` or `docs/adr/`.
+      2. Output formats: record glossary changes under ADDED/MODIFIED/REMOVED/RENAMED Terms in AI Hero's term format; name ADRs without the `NNNN-` prefix.
+      Every other step in grilling and domain-modeling applies unchanged; the rest only adds; on an apparent conflict, follow both or ask the user.
+
+      **Glossary delta** (omit the file when the change does not touch the glossary):
+      ```
+      # Glossary Delta
+
+      ## ADDED Terms
+
+      **Term**:
+      One or two sentence definition, with other glossary terms in **bold**.
+      _Avoid_: Other words for the same concept
+
+      ## MODIFIED Terms
+
+      ## REMOVED Terms
+
+      ## RENAMED Terms
+
+      FROM: Old term
+      TO: New term
+      ```
+      Under ADDED Terms, write terms as they look in GLOSSARY.md: directly under the heading, or under a `### <Subheading>`. An ungrouped ADDED term goes under `## Language`, before the first subheading. After a rename, record the definitions whose bold cross-references change under MODIFIED Terms.
+
+      **Observable contracts**: Treat every observable behavior as a contract (Hyrum's Law): an API, an event, a stored schema, a log or metric field, or a side effect that someone may depend on. For each thing the change touches, explore the codebase for its other producers and consumers, and ask about any of them the user hasn't addressed; don't ask about contracts the change doesn't reach. Ask only about decisions on contracts the change reaches, including how long other consumers may keep the old behavior. Describe each contract by what others observe, not by file or code structure. Existing observable contracts stay as they are unless the proposal asks to change them, so a recommendation must not change an existing endpoint, event payload, stored state or report output on its own; when changing an existing contract seems warranted, raise it as its own explicit question rather than folding it into a recommendation. Record untouched contracts on the Not affected line without asking the user to confirm them, and when no question remains, ask the user once to confirm the shared understanding.
+
+      **Architecture alignment**: By default, settle what the system must do (observable behavior, including any behavior question whose answer decides the architecture, such as durability or consistency expectations) before settling technical details (API shapes, events, stored schema, error codes, or log/metric fields), because the right architecture depends on the behavior and the technical details depend on the architecture. Adapt this flow to each change—skip, merge, or reorder whenever the change does not need it (for example, when there is no architecture question at all or the architecture is already obvious). Once the architecture-deciding behavior is clear, judge whether the change can reuse the existing architecture as it stands. If it can, do not invent alternatives: state in one line which existing component or pattern it reuses (grounded in the codebase) and move on so the owner can object if they disagree. Only when the existing architecture cannot satisfy the agreed behavior or a genuine constraint from the proposal, the code, or the owner's own words (not merely the owner agreeing to your own recommendation)—for instance, when the change needs a new component, infrastructure, cross-cutting layer, or changed data/flow boundary—present two or three grounded approaches with their concrete trade-offs and implied contracts, recommend one, and let the owner choose (or explore another grounded approach if the owner rejects them) before asking design-contract questions that depend on that choice. Do not ask about internal-only choices such as libraries or code structure; those belong to design. Record the outcome in `grilling-context.md` (either the one-line reuse grounding, or the chosen approach alongside the rejected alternatives and one-line reasons) so `design.md` can build on it.
+
+      **Input and state edges**: Consider how the observable behavior changes when the inputs and states this change introduces or relies on are missing, empty, invalid, at a boundary, repeated, or arrive concurrently, and ask only about outcomes the change does not already settle.
+
+      **Grounded recommendations**: The owner can only judge a recommendation if they can tell whether it rests on something already decided. Every recommended answer either cites where it comes from (a file path, a proposal section, a glossary term, or an existing convention in the code) or, when it is your own guess, is explicitly marked "Assumption". The closing shared-understanding summary lists the assumptions the owner is accepting under a separate heading, "Assumptions you're accepting", and `grilling-context.md` records that list as part of the closing round in the session log.
+
+      **Record** the session in `openspec/changes/<id>/grilling-context.md` (the input to `/to-spec`): under `## Session log` only (no separate `## Shared understanding` section), every round verbatim, with each question's recommended answer labeled "Recommended:" and then the user's reply. The last round is the closing shared-understanding confirmation the user said yes to, and it serves as the settled summary (the decisions, with the contract and its consumers where relevant, the Not affected line, and the agreed testing seams).
+
+      **Scope check (end of grilling)**: Run Addy Osmani's Phase 0 scope check again against the decisions made during grilling. Also confirm that the proposal's capability list covers every capability the agreed behavior touches, and if it does not, raise that with the user. If the change should be split into a change set, follow the 7-step split workflow (Steps 0–6 from the proposal stage: commit original, propose children/dependencies/build order, present the allocation table for every grilling decision, ADR, and glossary term, confirm in one reply, move items into children with settled grilling decisions, run `openspec-aihero changeset check-split`, and delete the original without archiving; nested splits stay flat in the same change set).
+
+      Before completing this stage, run `openspec-aihero validate-grilling --repo . --change <id>`. It checks structure only.
+    requires:
+      - proposal
+  - id: specs
+    generates: specs/**/*.md
+    description: OpenSpec delta specification files defining observable behavior contracts
+    template: spec.md
+    instruction: |-
+      Create specification files that define WHAT the system should do.
+
+      A spec is a behavior contract, not an implementation plan.
+
+      Good spec content:
+      - Observable behavior users or downstream systems rely on
+      - Inputs, outputs, and error conditions
+      - External constraints (security, privacy, reliability, compatibility)
+      - Scenarios that can be tested or explicitly validated
+
+      Avoid in specs:
+      - Internal class/function names
+      - Library or framework choices
+      - Step-by-step implementation details
+      - Detailed execution plans (those belong in design.md or tasks.md)
+
+      Quick test: if the implementation can change without changing externally
+      visible behavior, it likely does not belong in the spec.
+
+      Create one spec file per capability listed in the proposal's Capabilities section.
+      `<capability-path>` is the spec directory relative to `specs/` (for example,
+      `user-auth` or `identity/user-auth`). Preserve the full path:
+      - New capabilities: use the exact path from the proposal at `specs/<capability-path>/spec.md`. Any path segment newly introduced in the proposal must be kebab-case. Follow the project's existing organization; do not add a new domain level when the project uses a flat layout.
+      - Modified capabilities: use the exact existing path from `openspec/specs/<capability-path>/` when creating the delta at `specs/<capability-path>/spec.md`. Run `openspec list --specs` to confirm that path before writing the delta, appending `--store "<id>"` only for a registered standalone store - a mistyped or invented path targets a capability that does not exist rather than the one you meant. Do not move or rename the capability.
+
+      Write the spec files one at a time, so the user sees progress and an
+      interrupted run keeps the files it already wrote:
+      - Before writing anything, compare the capabilities the proposal lists
+        with the `specs/<capability-path>/spec.md` files that already exist,
+        and start with the first capability that has no file. Do not rewrite
+        an existing file unless the user asks you to.
+      - Before each file, say in one line which capability you are writing.
+      - Write each file as soon as you have drafted it. Do not plan every file
+        before writing the first.
+      - Stop when every capability the proposal lists has its file.
+
+      There must be at least one spec file unless the change's `.openspec.yaml`
+      sets `skip_specs: true` (no spec-level behavior change) - `openspec validate`
+      rejects a zero-delta change without that marker. If the proposal lists no
+      capabilities and `skip_specs` is not set, revisit the proposal first.
+
+      Delta operations (use ## headers):
+      - **ADDED Requirements**: New capabilities
+      - **MODIFIED Requirements**: Changed behavior - MUST include full updated content
+      - **REMOVED Requirements**: Deprecated features - MUST include **Reason** and **Migration**
+      - **RENAMED Requirements**: Name changes only - use FROM:/TO: format
+
+      Format requirements:
+      - Each requirement: `### Requirement: <name>` followed by description
+      - Use SHALL/MUST for normative requirements (avoid should/may)
+      - Each scenario: `#### Scenario: <name>` with WHEN/THEN format
+      - **CRITICAL**: Scenarios MUST use exactly 4 hashtags (`####`). Using 3 hashtags or bullets will fail silently.
+      - Every requirement MUST have at least one scenario.
+      - Every scenario MUST have a WHEN/GIVEN step (its trigger) and a THEN step (its outcome). A scenario with only AND lines or plain prose still counts as a scenario, but `openspec validate` flags it as a warning: normal validation still passes, but `openspec validate --strict` fails on it.
+      - Keep each requirement's description (the text between `### Requirement:` and its first scenario) to 500 characters or fewer. `openspec validate` flags longer descriptions in ADDED requirements and in the main spec. This is a warning: normal validation still passes, but `openspec validate --strict` fails on it. When writing a new requirement, state one behavior per requirement: move examples and edge cases into scenarios, and split a requirement that covers several behaviors into separate `### Requirement:` blocks, each with its own scenarios. Under MODIFIED, keep the existing requirement block whole; never split, trim or rewrite existing text just to meet the length. Split an existing long requirement only when the user asks for it, in a change made for that purpose: under MODIFIED, keep its header and every scenario and cut its description down to one behavior without changing its meaning, then add each behavior you removed as its own ADDED requirement with its own scenarios.
+
+      New capabilities only: the delta spec's first section is `## Purpose` -
+      one or two sentences (50+ characters, or `openspec validate --strict`
+      reports it as too brief) describing what the capability is for. Archive
+      copies it into the main spec it creates; without it the new main spec is
+      left with a `TBD ... Update Purpose after archive` placeholder to fill in
+      by hand. Do NOT add `## Purpose` to a delta for an existing capability -
+      that spec already has one and the delta's is ignored. To change an
+      existing capability's Purpose - including a leftover `TBD` placeholder -
+      edit `<planningHome.root>/openspec/specs/<capability-path>/spec.md`
+      directly. `planningHome.root` comes from the `openspec instructions ...
+      --json` response. Always use it rather than a repo-relative path: it
+      resolves to the store whenever the change lives in one - whether that
+      came from `--store`, a project `store:` pointer, or a global default
+      store - and to the current repository otherwise. Do not try to work out
+      which case applies; the field already has.
+
+      MODIFIED requirements workflow:
+      1. Locate the existing requirement in `<planningHome.root>/openspec/specs/<capability-path>/spec.md` (the same store-aware root as above)
+      2. Copy the ENTIRE requirement block (from `### Requirement:` through all scenarios)
+      3. Paste under `## MODIFIED Requirements` and edit to reflect new behavior
+      4. Ensure header text matches exactly (whitespace-insensitive)
+
+      Common pitfall: Using MODIFIED with partial content loses detail at archive time.
+      If adding new concerns without changing existing behavior, use ADDED instead.
+
+      Example (a new capability, so its first section is `## Purpose`):
+      ```
+      # Spec Delta
+
+      ## Purpose
+
+      Lets users take their data out of the product in a portable format.
+
+      ## ADDED Requirements
+
+      ### Requirement: User can export data
+      The system SHALL allow users to export their data in CSV format.
+
+      #### Scenario: Successful export
+      - **WHEN** user clicks "Export" button
+      - **THEN** system downloads a CSV file with all user data
+
+      ## REMOVED Requirements
+
+      ### Requirement: Legacy export
+      **Reason**: Replaced by new export system
+      **Migration**: Use new export endpoint at /api/v2/export
+      ```
+
+      Specs should be testable - each scenario is a potential test case.
+
+      **aihero additions**:
+      - Ground the specs in `openspec/changes/<id>/grilling-context.md`.
+      - Observable decisions (API/interface, errors, SLA, consumer-facing events, behavior) get concrete scenarios with real values.
+    requires:
+      - grilling
+  - id: design
+    generates: design.md
+    description: AI Hero to-spec synthesis grounded in grilling-context.md
+    template: aihero-spec.md
+    instruction: |-
+      Synthesize `openspec/changes/<id>/design.md` using AI Hero's `/to-spec` process.
+
+      **How to invoke**:
+      - `to-spec` sets `disable-model-invocation: true`, so read `to-spec/SKILL.md` directly and follow its synthesis template without re-interviewing the user.
+
+      **Precedence rule (only these three overrides)**:
+      1. Input: `openspec/changes/<id>/grilling-context.md` replaces the conversation as `/to-spec`'s input. Also read the delta specs under `openspec/changes/<id>/specs/`.
+      2. Output: write `openspec/changes/<id>/design.md` (at the change root) instead of publishing to the project issue tracker.
+      3. No publishing or triage label: do not publish to GitHub/GitLab issues and do not apply a triage label.
+      Every other step in `to-spec/SKILL.md` (repo exploration, domain glossary, ADRs) applies unchanged.
+
+      **Seams**:
+      - If `/to-spec`'s seams match the testing seams agreed in `grilling-context.md`, that agreement is the check; ask the user only about seams that differ.
+
+      **Internal decisions**:
+      - Record internal decisions (DB and migration, rollout and flags, observability) under `## Implementation Decisions`, with post-release checks under `## Testing Decisions`.
+      - Every confirmed grilling decision that isn't a spec scenario appears there.
+
+      **Update path (`openspec-update-change`)**:
+      - Whenever requirements change mid-flight via `openspec-update-change`, do NOT hand-patch `design.md`.
+      - Augment `grilling-context.md` and delete stale `design.md` by running (requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`):
+        `openspec-aihero update-regrill --repo . --change <id> --delta "..."`
+      - Then re-run `/to-spec` so a fresh `design.md` is synthesized from the updated `grilling-context.md`.
+      - Also update the delta specs under `openspec/changes/<id>/specs/` so they match the changed requirements. Do not only regenerate `design.md` and the tickets.
+      - Git is the record of the tickets before the update. Before running `update-regrill`, make sure `openspec/changes/<id>/tickets/` has no uncommitted changes; `update-regrill` refuses otherwise, and refuses if the project is not a git repository. Record the current commit (`git rev-parse HEAD`) if the update may be committed before it is checked.
+      - After re-running `/to-spec`, re-run `/to-tickets` against the fresh `design.md` and update `openspec/changes/<id>/tickets/NN-<slug>.md` under these ticket update rules (these instructions take precedence over `to-tickets/SKILL.md`, which has no rerun mode):
+        - **Done tickets are frozen.** A ticket with `Status: done` or with all acceptance boxes ticked is never edited, deleted, or renumbered. If the update invalidates done work, add a new rework ticket that references the old ticket (for example "Rework of 02").
+        - **Not-started tickets may be rewritten.** An obsolete not-started ticket is NOT deleted: set `**Status:** superseded`, add a one-line `**Reason:** <why>`, and convert its `- [ ]` checkboxes to plain `- ` bullets so they do not block archive.
+        - **New tickets** are numbered after the highest existing NN, and may list done tickets as blockers.
+        - **In-progress tickets** (`Status: in-progress`, or some boxes ticked): STOP and ask the user before changing them.
+      - Then verify the ticket update rules (requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`):
+        `openspec-aihero check-tickets --repo . --change <id>`
+        By default it compares the current ticket files against git `HEAD`. Run it before committing the ticket update. If the update was already committed, pass the commit recorded before the update: `openspec-aihero check-tickets --repo . --change <id> --base <ref>`.
+        It fails if a done ticket changed, was deleted, or was renumbered, if any ticket was deleted, if a superseded ticket still has open checkboxes or no reason, or if numbering was reused or a new ticket was not numbered after the highest existing number.
+
+      Verify before completing this stage (requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`):
+      `openspec-aihero validate-grilling --repo . --change <id> --check-spec`
+    requires:
+      - specs
+  - id: tickets
+    generates: tickets/*.md
+    description: AI Hero vertical-slice tickets with acceptance criteria
+    template: ticket.md
+    instruction: |-
+      Break `openspec/changes/<id>/design.md` into vertical-slice tickets using AI Hero's `/to-tickets` process.
+
+      **Precedence rule**: These schema instructions take precedence over any conflicting step in upstream `to-tickets/SKILL.md`.
+
+      **How to invoke**:
+      - `to-tickets` sets `disable-model-invocation: true`, so read `to-tickets/SKILL.md` directly and follow its vertical-slice breakdown process.
+
+      **Path and format overrides**:
+      - Write one local ticket file per ticket at `openspec/changes/<id>/tickets/NN-<slug>.md`, numbered from `01` with blockers first (never `.scratch/`, never `gh issue create` / `glab issue create`).
+      - Use AI Hero's local ticket template in each file: a `# NN: <Ticket title>` heading, `**What to build:**`, `**Blocked by:**` (ticket numbers/titles, or "None (can start immediately)"), `**Status:** ready-for-agent`, and one `- [ ]` acceptance-criterion checkbox per line.
+      - Do NOT create `openspec/changes/<id>/tasks.md` and do NOT write a combined ticket file. OpenSpec tracks the `- [ ]` / `- [x]` acceptance checkboxes across every `tickets/*.md` file directly (`apply.tracks: tickets/*.md`).
+
+      **Traceability**:
+      - Observable decisions go to spec scenarios, then ticket acceptance criteria, then tests.
+      - Internal decisions go to design `Implementation Decisions`, then ticket acceptance criteria, then tests.
+      - Ticket acceptance criteria come from the scenarios and implementation decisions the ticket covers. They are observable and testable, and never merely "implement X" or "add tests".
+
+      After writing tickets, compare every delta-spec requirement against the tickets' `What to build` and acceptance criteria, and add or fix tickets for any gap.
+    requires:
+      - design
+apply:
+  requires:
+    - tickets
+  tracks: tickets/*.md
+  instruction: |-
+    Implement the vertical-slice tickets in `openspec/changes/<id>/tickets/NN-<slug>.md` using AI Hero's `/implement-spec` process.
+
+    **How to invoke**:
+    - `implement-spec` sets `disable-model-invocation: true`, so read `implement-spec/SKILL.md` directly and follow its loop over the local tickets in `openspec/changes/<id>/tickets/`.
+
+    **Overrides**:
+    - Check layout and coverage before implementing (requires `openspec-aihero` CLI >= 0.1.0; if missing, run `openspec-aihero doctor`):
+      `openspec-aihero check-layout --repo . --change <id>`
+      `openspec-aihero check-spec-coverage --repo . --change <id>`
+    - If this change has `x-change-set: <slug>` in `.openspec.yaml`, check build order before implementing:
+      `openspec-aihero changeset check-order --repo . --change <id>`
+      If an earlier member is not done, stop and ask the user whether to finish it first or reorder the change set.
+    - Read tickets from `openspec/changes/<id>/tickets/NN-<slug>.md` in order, honoring `Blocked by:`, and tick each `- [ ]` acceptance checkbox to `- [x]` and update `**Status:** done` as each ticket completes.
+    - NEVER open a regular PR; at most open a draft PR and NEVER mark a draft PR ready for review.
+    - Run AI Hero's stock `code-review` step from `implement-spec` and fix its findings.
+
+    **Verify and retro (after implementation and code-review)**:
+    - Run OpenSpec verify (`openspec-verify-change`). Its scenario coverage handles the traceability chain (observable decisions -> spec scenarios -> ticket criteria -> tests; internal decisions -> design Implementation Decisions -> ticket criteria -> tests).
+      - Code gaps: fix them and re-verify.
+      - Spec or design wrong or ambiguous: escalate to the user and use the `openspec-update-change` flow.
+      - Still failing after one fix: escalate to the user.
+    - Once OpenSpec verify passes, run `/retro` on the current session. `retro` sets `disable-model-invocation: true`, so read `retro/SKILL.md` directly. If `writing-for-agents`, which step 1 of retro calls, cannot be invoked, read `writing-for-agents/SKILL.md` directly. Write findings to `openspec/changes/<id>/retro.md`. Start `retro.md` with a short `Sources read:` line listing what you actually read, for example the current session, the git history of the change folder and touched code, and the verify report. Give each finding a category from the retro skill, a severity, evidence from the session, and the proposed change; order findings by severity as the retro skill's step 4 says, and list only categories that apply. If nothing qualifies, write a single `No findings: <reason>` line. Findings are proposals only: do not edit the harness, AGENTS.md, or skills in this feature change. Each finding the user approves becomes its own OpenSpec change.
+      Use this skeleton:
+      ```
+      Sources read: <list only what you actually read, for example the current session, the git history of the change folder and touched code, and the verify report>
+
+      ## Findings
+
+      ### Finding 1
+
+      - **Category:** <category from the retro skill>
+      - **Severity:** <severity>
+      - **Evidence:** <evidence from the current session>
+      - **Proposed change:** <proposed change>
+      ```

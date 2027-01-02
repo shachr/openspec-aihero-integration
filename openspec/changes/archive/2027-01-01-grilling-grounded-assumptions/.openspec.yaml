@@ -1,0 +1,3 @@
+preset: aihero
+created: 2027-01-01
+x-classification-reason: "Updates grilling behavior in schemas/aihero/schema.yaml and adds contract-grilling-rules requirements"

@@ -1,0 +1,16 @@
+schema: bugfix
+lifecycle:
+  actions:
+    golden-path-preflight:
+      title: Check layout and judge golden-path fit before implementation
+      description: Runs the layout audit and asks the agent to judge whether the change still fits the golden path before implementation starts.
+      instructions: |
+        Requires openspec-aihero CLI >= 0.1.0 (if missing, run openspec-aihero doctor).
+        Before implementing, run:
+        openspec-aihero check-layout --repo . --change <change-id>
+        If it fails, fix the reported layout violations and rerun it. Do not start implementation until it passes.
+        Then judge whether the change still fits: re-read the proposal and any delta specs and judge them against these disqualifiers: a new capability, a new API or endpoint, an event, a DB migration or schema change, or non-trivial design decisions (alternatives, architecture). State a one-line verdict with a reason. If any disqualifier applies, stop and run openspec-aihero classify-schema --promote <change-id> --reason "<reason>", then resume at grilling.
+  triggers:
+    - on: change.apply.before
+      action: golden-path-preflight
+      mode: auto

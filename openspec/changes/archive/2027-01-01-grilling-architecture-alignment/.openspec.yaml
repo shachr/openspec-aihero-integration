@@ -1,0 +1,3 @@
+preset: aihero
+created: 2027-01-01
+x-classification-reason: "Adds gated architecture-alignment guidance to schemas/aihero/schema.yaml and contract-grilling-rules"

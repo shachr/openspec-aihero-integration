@@ -1,15 +1,31 @@
 {
   "name": "openspec-aihero-integration",
   "version": "0.1.0",
-  "private": true,
+  "private": false,
   "type": "module",
-  "description": "OpenSpec + AI Hero (mattpocock/skills) integration: custom schemas, lifecycle triggers, scripts, setup skill, and deterministic evals",
+  "description": "OpenSpec + AI Hero (mattpocock/skills) integration: global CLI (openspec-aihero) and OpenSpec preset collection",
+  "bin": {
+    "openspec-aihero": "./bin/openspec-aihero.mjs"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "presets/",
+    "schemas/",
+    "skills/",
+    "templates/",
+    "vendor/"
+  ],
   "scripts": {
-    "test": "node --test evals/**/*.test.mjs",
-    "evals": "node --test evals/**/*.test.mjs",
-    "openspec:validate": "openspec validate --all --strict"
+    "test": "node --test --import ./test/helpers/isolate-openspec-env.mjs test/*.test.mjs",
+    "openspec:validate": "openspec validate --all --strict",
+    "vendor:bump": "node scripts/vendor-bump.mjs",
+    "vendor:check": "node scripts/vendor-bump.mjs --check"
   },
   "devDependencies": {
     "@fission-ai/openspec": "^2.5.0"
+  },
+  "dependencies": {
+    "yaml": "^2.9.1"
   }
 }
