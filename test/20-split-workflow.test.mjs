@@ -190,6 +190,30 @@ test("aihero proposal and grilling instructions describe the 7-step split workfl
   assert.match(grill, /check-split/);
 });
 
+test("Step 4 tells the agent to write each child's proposal because the split creates none", (t) => {
+  const doc = parse(fs.readFileSync(path.join(ROOT, "schemas", "aihero", "schema.yaml"), "utf8"));
+  const prop = doc.artifacts.find((a) => a.id === "proposal").instruction.replaceAll("`", "");
+  assert.ok(prop.includes("Write each child a vanilla proposal narrowed to its slice (the command does not create proposal.md)."));
+  assert.ok(!prop.includes("Each child gets a vanilla proposal"));
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aihero-cli-29-child-proposal-"));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  initRepo(tmp);
+  const orig = path.join(tmp, "openspec", "changes", "big");
+  fs.mkdirSync(orig, { recursive: true });
+  fs.writeFileSync(path.join(orig, ".openspec.yaml"), "preset: aihero\n");
+  fs.writeFileSync(path.join(orig, "proposal.md"), "# Proposal\n\nBig.\n");
+  git(tmp, "add", "-A");
+  git(tmp, "commit", "-q", "-m", "proposal-end original");
+
+  const created = runCli(["changeset", "create", "--repo", tmp, "--slug", "suite", "--changes", "part-a,part-b", "--replace-change", "big", "--plan", planFor(["part-a", "part-b"])]);
+  assert.equal(created.status, 0, created.stdout + created.stderr);
+  for (const id of ["part-a", "part-b"]) {
+    const dir = path.join(tmp, "openspec", "changes", id);
+    assert.deepEqual(fs.readdirSync(dir), [".openspec.yaml"]);
+  }
+});
+
 function initRepo(tmp) {
   git(tmp, "init", "-q");
   git(tmp, "config", "user.name", "Test");
