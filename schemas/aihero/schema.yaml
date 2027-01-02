@@ -92,12 +92,12 @@ artifacts:
 
       If .openspec.yaml contains x-promoted-from, this change was promoted from a golden-path schema: any existing delta specs came from the golden path and must be revisited after grilling.
 
-      **How to invoke**: Invoke `/grilling` and `/domain-modeling` (this is exactly what `/grill-with-docs` does). Do NOT modify the upstream skill files.
+      **How to invoke**: Invoke `/grilling` and `/domain-modeling`. Do NOT modify the upstream skill files.
 
       **Overrides (only these two)**:
       1. Output paths: write `glossary-delta.md` and `adrs/<slug>.md` in `openspec/changes/<id>/` instead of the stock locations. Do not edit root `GLOSSARY.md` or `docs/adr/`.
       2. Output formats: record glossary changes under ADDED/MODIFIED/REMOVED/RENAMED Terms in AI Hero's term format; name ADRs without the `NNNN-` prefix.
-      Every other step in grilling, grill-with-docs and domain-modeling applies unchanged; the rest only adds; on an apparent conflict, follow both or ask the user.
+      Every other step in grilling and domain-modeling applies unchanged; the rest only adds; on an apparent conflict, follow both or ask the user.
 
       **Glossary delta** (omit the file when the change does not touch the glossary):
       ```
