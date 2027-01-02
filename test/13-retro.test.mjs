@@ -30,10 +30,8 @@ test("review instructions run retro after verify and retro findings stay proposa
     assert.match(text, /retro\.md/);
     assert.match(text, /proposals only/);
     assert.match(text, /own OpenSpec change/);
+    assert.match(text, /## Findings/);
   }
-  const template = fs.readFileSync(path.join(REPO_ROOT, "schemas", "aihero", "templates", "retro.md"), "utf8");
-  assert.match(template, /## Findings/);
-  assert.match(template, /proposals only/);
 });
 
 test("archive reminds without blocking when an aihero change has no retro.md", (t) => {
@@ -123,8 +121,6 @@ test("retro uses the current session, records sources, and defines proposal find
   const preset = parse(read("presets", "aihero.yaml"));
   const schemaText = [].concat(schema.apply.instruction).join("\n");
   const presetText = preset.lifecycle.actions["verify-and-retro"].instructions;
-  const template = read("schemas", "aihero", "templates", "retro.md");
-  assert.ok(template.startsWith("Sources read: "));
   for (const text of [schemaText, presetText]) {
     const instruction = text.split("\n").find((line) => line.includes("/retro"));
     assert.ok(instruction);
@@ -134,17 +130,49 @@ test("retro uses the current session, records sources, and defines proposal find
       assert.ok(instruction.includes(phrase), phrase + " missing from: " + instruction);
     }
   }
+  const retroSkill = read("vendor", "mattpocock-skills", "retro", "SKILL.md");
   for (const category of ["Navigation", "Automated checks", "Coding standards", "Global AGENTS.md", "Tool economy", "No-ops", "Information access"]) {
-    assert.ok(template.includes(category), category);
+    assert.ok(retroSkill.includes(category), category);
   }
-  for (const field of ["Category", "Severity", "Evidence", "Proposed change"]) {
-    assert.ok(template.includes("**" + field + ":**"), field);
-  }
-  assert.match(template, /most to least severe/);
-  assert.match(template, /No findings: <reason>/);
-  assert.match(template, /proposals only/);
   assert.match(read("src", "retro-reminder.mjs"), /Run \/retro on the current session/);
 
+});
+
+test("both retro instructions include the retro skeleton inline exactly once", () => {
+  const schema = parse(fs.readFileSync(path.join(REPO_ROOT, "schemas", "aihero", "schema.yaml"), "utf8"));
+  const preset = parse(fs.readFileSync(path.join(REPO_ROOT, "presets", "aihero.yaml"), "utf8"));
+  const skeleton = [
+    "Sources read: <list only what you actually read, for example the current session, the git history of the change folder and touched code, and the verify report>",
+    "",
+    "## Findings",
+    "",
+    "### Finding 1",
+    "",
+    "- **Category:** <category from the retro skill>",
+    "- **Severity:** <severity>",
+    "- **Evidence:** <evidence from the current session>",
+    "- **Proposed change:** <proposed change>"
+  ].join("\n");
+  for (const text of [schema.apply.instruction, preset.lifecycle.actions["verify-and-retro"].instructions]) {
+    const normalized = text.replace(/^  (.*)$/gm, "$1");
+    assert.equal(normalized.split(skeleton).length - 1, 1);
+    assert.equal(text.split("### Finding 1").length - 1, 1);
+    assert.doesNotMatch(text.replaceAll("`", ""), /schema template retro\.md/);
+    assert.doesNotMatch(text, /templates\/retro\.md/);
+  }
+  assert.equal(fs.existsSync(path.join(REPO_ROOT, "schemas", "aihero", "templates", "retro.md")), false);
+});
+
+test("proposal replace-change commands all include the required plan", () => {
+  const schema = parse(fs.readFileSync(path.join(REPO_ROOT, "schemas", "aihero", "schema.yaml"), "utf8"));
+  const proposal = schema.artifacts.find((a) => a.id === "proposal").instruction;
+  const tick = "`";
+  const commands = proposal.split(tick).filter((part, i) => i % 2 === 1)
+    .filter((part) => part.startsWith("openspec-aihero changeset create ") && part.includes("--replace-change"));
+  assert.ok(commands.length >= 2, "expected both replace-change examples");
+  for (const command of commands) {
+    assert.equal(command.split("--plan <plan.json>").length - 1, 1, command);
+  }
 });
 
 test("README links to deferred work pointer with backlog issue guidance and valid local references", () => {

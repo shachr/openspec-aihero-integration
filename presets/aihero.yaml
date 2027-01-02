@@ -24,7 +24,20 @@ lifecycle:
         - Code gaps: fix them and re-verify.
         - Spec or design wrong or ambiguous: escalate to the user and use the openspec-update-change flow.
         - Still failing after one fix: escalate to the user.
-        Once OpenSpec verify passes, run `/retro` (the vendored retro skill; it sets disable-model-invocation: true, so read retro/SKILL.md directly) on the current session. If writing-for-agents, which step 1 of retro calls, cannot be invoked, read writing-for-agents/SKILL.md directly. Write findings to openspec/changes/<change-id>/retro.md from the schema template retro.md. Start retro.md with a short Sources read: line listing what you actually read, for example the current session, the git history of the change folder and touched code, and the verify report. Give each finding a category from the retro skill, a severity, evidence from the session, and the proposed change; order findings by severity as the retro skill's step 4 says, and list only categories that apply. If nothing qualifies, write a single No findings: <reason> line. Findings are proposals only: do not edit the harness, AGENTS.md, or skills in this feature change. Each finding the user approves becomes its own OpenSpec change.
+        Once OpenSpec verify passes, run `/retro` (the vendored retro skill; it sets disable-model-invocation: true, so read retro/SKILL.md directly) on the current session. If writing-for-agents, which step 1 of retro calls, cannot be invoked, read writing-for-agents/SKILL.md directly. Write findings to openspec/changes/<change-id>/retro.md. Start retro.md with a short Sources read: line listing what you actually read, for example the current session, the git history of the change folder and touched code, and the verify report. Give each finding a category from the retro skill, a severity, evidence from the session, and the proposed change; order findings by severity as the retro skill's step 4 says, and list only categories that apply. If nothing qualifies, write a single No findings: <reason> line. Findings are proposals only: do not edit the harness, AGENTS.md, or skills in this feature change. Each finding the user approves becomes its own OpenSpec change.
+        Use this skeleton:
+        ```
+        Sources read: <list only what you actually read, for example the current session, the git history of the change folder and touched code, and the verify report>
+
+        ## Findings
+
+        ### Finding 1
+
+        - **Category:** <category from the retro skill>
+        - **Severity:** <severity>
+        - **Evidence:** <evidence from the current session>
+        - **Proposed change:** <proposed change>
+        ```
     archive-promote:
       title: Promote accepted ADRs and glossary delta to root
       description: Numbers and moves accepted unnumbered ADRs from openspec/changes/<id>/adrs/ into docs/adr/ and merges glossary-delta.md into root GLOSSARY.md.
